@@ -1,0 +1,44 @@
+{
+  "name": "overlay-ai",
+  "productName": "Overlay",
+  "version": "1.0.0",
+  "description": "A floating AI helper for calls and interviews that screen share can't see. Free local AI with Ollama + whisper.cpp.",
+  "license": "MIT",
+  "private": true,
+  "main": "dist/electron/main.js",
+  "scripts": {
+    "build": "tsc -p .",
+    "start": "npm run build && electron .",
+    "test": "npm run build && node --test \"dist/test/*.test.js\"",
+    "typecheck": "tsc -p . --noEmit",
+    "app": "npm run build && electron-builder --mac dir",
+    "dmg": "npm run build && electron-builder --mac dmg"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "electron": "^45.5.0",
+    "electron-builder": "^26.0.0",
+    "typescript": "^5.9.0"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.14.0"
+  },
+  "build": {
+    "appId": "com.overlay.ai",
+    "productName": "Overlay",
+    "directories": { "output": "release" },
+    "files": ["dist/electron/**", "renderer/**", "package.json"],
+    "mac": {
+      "category": "public.app-category.productivity",
+      "target": ["dir"],
+      "identity": null,
+      "hardenedRuntime": false,
+      "extendInfo": {
+        "LSUIElement": true,
+        "NSMicrophoneUsageDescription": "Overlay listens to your side of the call to transcribe it.",
+        "NSAudioCaptureUsageDescription": "Overlay listens to the other side of the call to transcribe it.",
+        "NSScreenCaptureDescription": "Overlay reads your screen when you take a screenshot, and captures system audio."
+      }
+    }
+  }
+}

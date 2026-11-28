@@ -1,0 +1,100 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; connect-src 'self' wss://*.rt.speechmatics.com; style-src 'self' 'unsafe-inline'; img-src 'self' data:">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="card">
+    <!-- ============ main view ============ -->
+    <section id="main">
+      <div class="bar">
+        <span id="priv" class="pill"></span>
+        <span id="who" class="pill"></span>
+        <span id="stt" class="pill">listening: starting…</span>
+        <span class="grow"></span>
+        <button id="pauseBtn" class="interactive" title="Pause / resume listening">pause</button>
+        <button id="settingsBtn" class="interactive" title="Settings (⌘⇧,)">settings</button>
+        <button id="quitBtn" class="interactive">quit</button>
+      </div>
+      <div id="notice"></div>
+      <div id="transcript"></div>
+      <div id="answer" class="interactive-scroll"></div>
+      <div class="foot">
+        <button id="prevBtn" class="interactive" title="Previous answer (⌃⌘←)">‹</button>
+        <span id="pos"></span>
+        <button id="nextBtn" class="interactive" title="Next answer (⌃⌘→)">›</button>
+        <span id="by"></span>
+        <span class="grow"></span>
+        <button id="copyBtn" class="interactive">copy</button>
+      </div>
+      <input id="chat" class="interactive" placeholder="Ask anything · Enter to send · Esc to close">
+      <div class="hint">⌘↵ answer · ⌘⌥↵ screenshot · ⌘⇧Space type · ⌘⇧P hidden on/off · ⌘⇧H hide · ⌘⇧, settings · ⌃⌘N new session</div>
+    </section>
+
+    <!-- ============ settings view ============ -->
+    <section id="settings" hidden>
+      <div class="bar"><b>Settings</b><span class="grow"></span><button id="doneBtn">done</button></div>
+      <div class="scroll">
+        <h3>AI model</h3>
+        <label class="row"><input type="radio" name="provider" value="ollama"> Ollama: free, runs on this Mac</label>
+        <label class="row"><input type="radio" name="provider" value="cloud"> Free cloud API (Gemini, Groq, OpenRouter)</label>
+        <label class="row"><input type="radio" name="provider" value="claude"> Claude (paid API)</label>
+
+        <div data-for="ollama" class="box">
+          <div id="ollamaStatus" class="muted"></div>
+          <label>Answer model <select id="ollamaModel"></select></label>
+          <label>Screenshot model (needs vision) <select id="ollamaVisionModel"></select></label>
+          <div class="muted">Install more with <code>ollama pull &lt;name&gt;</code>, e.g. <code>qwen2.5-coder:7b</code> (coding), <code>gemma3:4b</code> (vision).</div>
+        </div>
+
+        <div data-for="cloud" class="box">
+          <label>Service <select id="cloudPreset"></select></label>
+          <div class="keyrow"><input id="cloudKey" type="password" placeholder="Paste API key"><button id="cloudKeySave">save</button><a href="#" id="cloudKeyLink">get a free key</a></div>
+          <div id="cloudKeyStatus" class="muted"></div>
+          <label>Model <select id="cloudModel"></select></label>
+          <div id="cloudModelStatus" class="muted"></div>
+        </div>
+
+        <div data-for="claude" class="box">
+          <label>Model <select id="claudeModel">
+            <option value="claude-opus-5-5">Claude Opus 5.5 (best)</option>
+            <option value="claude-sonnet-5-5">Claude Sonnet 5.5 (faster)</option>
+            <option value="claude-haiku-5-5">Claude Haiku 5.5 (cheapest)</option>
+          </select></label>
+          <div class="keyrow"><input id="anthropicKey" type="password" placeholder="sk-ant-…"><button id="anthropicKeySave">save</button><a href="#" data-url="https://console.anthropic.com/settings/keys">get a key</a></div>
+          <div id="anthropicKeyStatus" class="muted"></div>
+        </div>
+
+        <h3>Answer style</h3>
+        <select id="mode">
+          <option value="general">General: short points to say out loud</option>
+          <option value="coding">Coding: approach, code, complexity</option>
+          <option value="behavioral">Behavioral: STAR stories from your resume</option>
+        </select>
+
+        <h3>Listening</h3>
+        <label class="row"><input type="radio" name="stt" value="local"> Local whisper: free, offline</label>
+        <label class="row"><input type="radio" name="stt" value="speechmatics"> Speechmatics (cloud, free monthly hours)</label>
+        <label class="row"><input type="radio" name="stt" value="off"> Off (type questions with ⌘⇧Space)</label>
+        <div id="localSttStatus" class="muted"></div>
+        <div class="keyrow" data-stt="speechmatics"><input id="speechmaticsKey" type="password" placeholder="Speechmatics API key"><button id="speechmaticsKeySave">save</button><a href="#" data-url="https://portal.speechmatics.com/">get a free key</a></div>
+        <div class="muted">Wear headphones, or your mic also hears the other person.</div>
+
+        <h3>About you (optional)</h3>
+        <label>Resume <textarea id="resume" rows="4" placeholder="Paste your resume as text"></textarea></label>
+        <label>Job description <textarea id="jobDescription" rows="3" placeholder="Paste the job description"></textarea></label>
+
+        <h3>Window</h3>
+        <label class="row"><input type="checkbox" id="hiddenFromCapture"> Hidden from screen share and recordings</label>
+        <label class="row"><input type="checkbox" id="showTray"> Menu bar icon (◐)</label>
+        <label>Opacity <input type="range" id="opacity" min="0.3" max="1" step="0.05"></label>
+      </div>
+    </section>
+  </div>
+  <script src="markdown.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
