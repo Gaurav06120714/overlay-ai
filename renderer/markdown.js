@@ -26,3 +26,5 @@ function renderMarkdown(src) {
   });
   return out.join("");
 }
+
+if (typeof module !== "undefined") module.exports = { renderMarkdown };

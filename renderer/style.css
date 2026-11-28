@@ -37,3 +37,16 @@ select, input[type=password], textarea { width: 100%; box-sizing: border-box; ma
 .box { margin: 6px 0 0 22px; }
 .muted { color: #888; font-size: 11.5px; margin: 3px 0; }
 code { font: 11.5px ui-monospace, Menlo, monospace; }
+.logo { width: 20px; height: 20px; }
+.perm { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 5px 0; color: #ccc; }
+.progress { height: 5px; background: rgba(255,255,255,0.1); border-radius: 3px; margin: 6px 0; overflow: hidden; }
+.progress > div { height: 100%; width: 0; background: linear-gradient(90deg, #8ab4ff, #a98bff); transition: width .2s; }
+.mono { font-family: ui-monospace, Menlo, monospace; font-size: 10.5px; max-height: 32px; overflow: hidden; }
+.finish { display: flex; justify-content: flex-end; margin: 14px 0 4px; }
+button.primary { background: linear-gradient(90deg, #6f8fe8, #8b6fe0); color: #fff; padding: 6px 14px; font-size: 12px; }
+button.keycap, .sc button.keycap { font: 12px ui-monospace, Menlo, monospace; min-width: 70px; }
+button.recording { background: #8b6fe0; color: #fff; }
+.sc { display: flex; align-items: center; gap: 8px; margin: 4px 0; color: #ccc; }
+.sc span:first-child { flex: 1; }
+.sc .state { font-size: 11px; min-width: 90px; }
+section a { color: #8ab4ff; }

@@ -1,7 +1,8 @@
 {
   "name": "overlay-ai",
   "productName": "Overlay",
-  "version": "1.0.0",
+  "version": "1.1.0",
+  "author": "Gaurav",
   "description": "A floating AI helper for calls and interviews that screen share can't see. Free local AI with Ollama + whisper.cpp.",
   "license": "MIT",
   "private": true,
@@ -11,8 +12,7 @@
     "start": "npm run build && electron .",
     "test": "npm run build && node --test \"dist/test/*.test.js\"",
     "typecheck": "tsc -p . --noEmit",
-    "app": "npm run build && electron-builder --mac dir",
-    "dmg": "npm run build && electron-builder --mac dmg"
+    "dmg": "bash scripts/build-mac.sh"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",
@@ -27,11 +27,13 @@
     "appId": "com.overlay.ai",
     "productName": "Overlay",
     "directories": { "output": "release" },
-    "files": ["dist/electron/**", "renderer/**", "package.json"],
+    "files": ["dist/electron/**", "renderer/**", "assets/*.png", "package.json"],
+    "artifactName": "Overlay.${ext}",
     "mac": {
+      "icon": "assets/icon.icns",
       "category": "public.app-category.productivity",
-      "target": ["dir"],
-      "identity": "-",
+      "target": [{ "target": "dir", "arch": ["arm64"] }],
+      "identity": null,
       "hardenedRuntime": false,
       "extendInfo": {
         "LSUIElement": true,

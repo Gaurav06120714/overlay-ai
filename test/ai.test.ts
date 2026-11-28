@@ -1,0 +1,73 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { streamAnswer, warmOllama, ollamaModels, systemPrompt, userText, type AiSettings } from "../electron/ai";
+
+const base: AiSettings = {
+  provider: "ollama", ollamaModel: "qwen2.5-coder:7b", ollamaVisionModel: "gemma3:4b",
+  claudeModel: "claude-opus-5-5", cloudPreset: "gemini", cloudModel: "", mode: "general", resume: "", jobDescription: "",
+};
+const noKeys = () => "";
+
+test("prompt includes answer style, resume and job description", () => {
+  const p = systemPrompt({ ...base, mode: "behavioral", resume: "Built a BLE messenger in Rust", jobDescription: "Backend intern" });
+  assert.match(p, /STAR/);
+  assert.match(p, /Built a BLE messenger in Rust/);
+  assert.match(p, /Backend intern/);
+});
+
+test("only the last 24 transcript lines are sent", () => {
+  const transcript = Array.from({ length: 30 }, (_, i) => ({ who: "them" as const, text: `line ${i}` }));
+  const t = userText({ transcript });
+  assert.ok(!t.includes("line 5\n") && t.includes("line 6") && t.includes("line 29"));
+});
+
+test("missing keys give a clear message instead of a crash", async () => {
+  const ac = new AbortController();
+  await assert.rejects(streamAnswer({ transcript: [] }, { settings: { ...base, provider: "claude" }, key: noKeys }, () => {}, ac.signal), /Anthropic API key/);
+  await assert.rejects(streamAnswer({ transcript: [] }, { settings: { ...base, provider: "cloud" }, key: noKeys }, () => {}, ac.signal), /free Google Gemini key/);
+});
+
+// ---------------- live: needs Ollama running with an installed model ----------------
+
+async function installed() { try { return await ollamaModels(); } catch { return null; } }
+
+async function timedAnswer(settings: AiSettings, question: string, screenshot?: string) {
+  const start = performance.now();
+  let first = 0, text = "";
+  const by = await streamAnswer({ transcript: [{ who: "them", text: question }], screenshot }, { settings, key: noKeys },
+    t => { if (!first) first = performance.now(); text += t; }, new AbortController().signal);
+  return { by, text, firstMs: first - start, totalMs: performance.now() - start };
+}
+
+test("Ollama: streams a real answer, and warming up makes the first word come faster", async t => {
+  const models = await installed();
+  if (!models?.length) return t.skip("Ollama not running or no models installed");
+  const model = models.some(m => m.name === base.ollamaModel) ? base.ollamaModel : models[0].name;
+  const settings = { ...base, ollamaModel: model };
+
+  // Cold: unload the model first.
+  await fetch("http://127.0.0.1:11434/api/generate", { method: "POST", body: JSON.stringify({ model, keep_alive: 0 }) }).then(r => r.text());
+  const cold = await timedAnswer(settings, "What is 2 + 2? Reply with just the number.");
+  assert.match(cold.text, /4/);
+  assert.match(cold.by, new RegExp(model.replace(/[.:]/g, "\\$&")));
+
+  // Warm: what Overlay does at startup / model change.
+  assert.equal(await warmOllama(model), true);
+  const warm = await timedAnswer(settings, "What is the capital of France? One word.");
+  assert.match(warm.text, /Paris/i);
+  t.diagnostic(`${model}: first word cold ${(cold.firstMs / 1000).toFixed(2)} s, warm ${(warm.firstMs / 1000).toFixed(2)} s; full warm answer ${(warm.totalMs / 1000).toFixed(2)} s`);
+  assert.ok(warm.firstMs < cold.firstMs, "warm should start faster than cold");
+  assert.ok(warm.firstMs < 3000, `warm first word took ${warm.firstMs} ms`);
+});
+
+test("Ollama: screenshots go to a vision model, or the answer says why they were skipped", async t => {
+  const models = await installed();
+  if (!models?.length) return t.skip("Ollama not running or no models installed");
+  // 1×1 white PNG
+  const png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=";
+  const textModel = models.find(m => !m.vision)?.name ?? models[0].name;
+  const r = await timedAnswer({ ...base, ollamaModel: textModel }, "What color is this image? One word.", png);
+  const vision = models.find(m => m.vision);
+  if (vision) assert.match(r.by, new RegExp(vision.name.replace(/[.:]/g, "\\$&")));
+  else assert.match(r.text, /No vision model installed/);
+});

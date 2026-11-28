@@ -17,7 +17,7 @@ export class PhraseChunker {
 
   // ponytail: plain energy threshold, no real VAD; swap for Silero VAD if noisy rooms cut phrases badly.
   constructor(private onPhrase: (pcm: Int16Array) => void, opts: ChunkerOptions = {}) {
-    this.o = { speechRms: 500, silenceMs: 700, maxMs: 12000, minSpeechMs: 300, ...opts };
+    this.o = { speechRms: 500, silenceMs: 500, maxMs: 12000, minSpeechMs: 300, ...opts };
   }
 
   push(frame: Int16Array) {

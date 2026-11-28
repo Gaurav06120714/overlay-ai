@@ -19,7 +19,7 @@ Overlay is an Electron app with two processes:
           ┌──────────────────┴───────────────────┐
    Local whisper                          Speechmatics
    frames → IPC → PhraseChunker            frames → WebSocket per speaker
-   (cut at 700 ms pause / 12 s max)        (temporary key fetched by main)
+   (cut at 500 ms pause / 12 s max)        (temporary key fetched by main)
    → WAV → whisper-server /inference
           └──────────────────┬───────────────────┘
                              ▼
@@ -69,19 +69,47 @@ Claude requests use low effort for a fast first token and turn on the server-sid
 (`server-side-fallback-2026-07-01`, `fallbacks: "default"`) for Opus and Sonnet.
 
 The system prompt is built from the answer style (General / Coding / Behavioral) plus the resume and job
-description from settings. The user message is the last 40 transcript lines.
+description from settings. The user message is the last 24 transcript lines.
 
 A new ⌘↵ aborts the answer still streaming.
 
 ## Local transcription (`electron/stt.ts`, `electron/chunker.ts`)
 
-- `whisper-server` (from `brew install whisper-cpp`) is started on `127.0.0.1:8178` with
-  `ggml-base.en.bin` (or `small.en` / `tiny.en` if present) from `~/Library/Application Support/Overlay/models`.
+- `whisper-server` (from `brew install whisper-cpp`) is started on a free `127.0.0.1` port picked at start
+  (so two copies never collide) with `ggml-base.en.bin` (or `small.en` / `tiny.en` if present) from
+  `~/Library/Application Support/Overlay/models`. A half-second of silence is transcribed right away to
+  warm it up; the first inference is the slow one.
 - `PhraseChunker` keeps one frame of lead-in, collects frames once loudness passes a threshold, and emits a
-  phrase after 700 ms of quiet or 12 s total. Blips under 300 ms are dropped.
+  phrase after 500 ms of quiet or 12 s total. Blips under 300 ms are dropped.
 - Each phrase becomes a WAV file posted to `/inference`; whisper's non-speech tags such as `[BLANK_AUDIO]`
-  are removed.
+  are removed. A failed request is retried once (restarting whisper if it died) and logged, never silently
+  dropped.
 - Phrases are transcribed in order per speaker, so lines never arrive out of order.
+- Before answering, the page calls `flushLocalStt()`: whatever was said since the last pause is transcribed
+  and delivered first, so pressing answer mid-sentence still includes the question.
+
+## Shortcuts
+
+- Stored as Electron accelerators in `settings.shortcuts` (`DEFAULT_SHORTCUTS` in `settings.ts`).
+- `applyShortcuts()` unregisters everything and registers each action, returning `ok`, `taken` (another
+  app owns it), `invalid` or `off` per action; Settings and Setup show these states.
+- While you record a new one, all shortcuts are suspended so pressing an existing combination doesn't fire it.
+  `renderer/shortcuts.js` turns the key event into an accelerator using the physical key (`e.code`), so
+  Option+letter records as `Alt+P`, not `Alt+π`.
+
+## First-run setup
+
+Shown while `settings.setupDone` is false: shortcut choice, permission status via
+`systemPreferences.getMediaAccessStatus` (polled every 2 s while open), Ollama model download via
+`/api/pull` with progress, whisper.cpp install via `brew install whisper-cpp`, and a streamed download of the
+speech model. Listening starts only after setup, so permission prompts appear when you ask for them.
+
+## Speed
+
+- Ollama model warmed at startup and on model change with the same `options` as answers (a different
+  `num_ctx` reloads the model). Measured: first word 0.14 s warm vs 4–15 s cold.
+- Last 24 transcript lines only; streaming everywhere; screenshots scaled to 1600 px wide; a new question
+  aborts the previous stream.
 
 ## Settings and keys (`electron/settings.ts`)
 

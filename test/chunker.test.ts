@@ -10,9 +10,9 @@ test("one phrase is emitted after speech followed by a pause", () => {
   const c = new PhraseChunker(p => out.push(p));
   for (let i = 0; i < 5; i++) c.push(quiet());
   for (let i = 0; i < 10; i++) c.push(loud());
-  for (let i = 0; i < 7; i++) c.push(quiet());
+  for (let i = 0; i < 5; i++) c.push(quiet()); // default pause is 500 ms
   assert.equal(out.length, 1);
-  assert.equal(out[0].length, 1600 * (1 + 10 + 7)); // one lead-in frame + speech + trailing quiet
+  assert.equal(out[0].length, 1600 * (1 + 10 + 5)); // one lead-in frame + speech + trailing quiet
 });
 
 test("silence and short blips produce nothing", () => {

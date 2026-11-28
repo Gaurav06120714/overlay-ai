@@ -7,7 +7,24 @@ export type CloudPreset = "gemini" | "groq" | "openrouter";
 export type Stt = "local" | "speechmatics" | "off";
 export type Mode = "general" | "coding" | "behavioral";
 
+export type Action = "toggle" | "answer" | "screenshot" | "chat" | "settings" | "hidden" | "prev" | "next" | "newSession";
+export type Shortcuts = Record<Action, string>; // Electron accelerators, "" = turned off
+
+export const DEFAULT_SHORTCUTS: Shortcuts = {
+  toggle: "Alt+Space",
+  answer: "CommandOrControl+Enter",
+  screenshot: "CommandOrControl+Alt+Enter",
+  chat: "CommandOrControl+Shift+Space",
+  settings: "CommandOrControl+Shift+,",
+  hidden: "CommandOrControl+Shift+P",
+  prev: "Control+Command+Left",
+  next: "Control+Command+Right",
+  newSession: "Control+Command+N",
+};
+
 export interface Settings {
+  setupDone: boolean;
+  shortcuts: Shortcuts;
   provider: Provider;
   ollamaModel: string;
   ollamaVisionModel: string;
@@ -28,6 +45,8 @@ export type KeyName = "anthropic" | "gemini" | "groq" | "openrouter" | "speechma
 export const KEY_NAMES: KeyName[] = ["anthropic", "gemini", "groq", "openrouter", "speechmatics"];
 
 const DEFAULTS: Settings = {
+  setupDone: false,
+  shortcuts: DEFAULT_SHORTCUTS,
   provider: "ollama",
   ollamaModel: "qwen2.5-coder:7b",
   ollamaVisionModel: "gemma3:4b",
@@ -50,8 +69,10 @@ let cache: Settings | undefined;
 
 export function getSettings(): Settings {
   if (!cache) {
-    try { cache = { ...DEFAULTS, ...JSON.parse(fs.readFileSync(file(), "utf8")) }; }
-    catch { cache = { ...DEFAULTS }; }
+    try {
+      const saved = JSON.parse(fs.readFileSync(file(), "utf8"));
+      cache = { ...DEFAULTS, ...saved, shortcuts: { ...DEFAULT_SHORTCUTS, ...saved.shortcuts } }; // new actions get defaults
+    } catch { cache = { ...DEFAULTS }; }
   }
   return cache!;
 }

@@ -8,19 +8,31 @@ let pendingShot = null;
 let paused = false;
 let sessionName = newSessionName();
 
-// ================= click-through: only controls take the mouse =================
+// ================= views: main (click-through) · setup · settings (take the mouse and keyboard) =================
+let view = "main";
+function showView(name) {
+  view = name;
+  for (const v of ["main", "setup", "settings"]) $(v).hidden = v !== name;
+  const interactive = name !== "main";
+  overlay.setClickThrough(!interactive);
+  overlay.setFocusable(interactive);
+}
+
+// Only controls take the mouse on the main view; everything else passes clicks through.
 for (const el of document.querySelectorAll(".interactive, #answer")) {
   el.addEventListener("mouseenter", () => overlay.setClickThrough(false));
-  el.addEventListener("mouseleave", () => { if (!chatOpen() && $("settings").hidden) overlay.setClickThrough(true); });
+  el.addEventListener("mouseleave", () => { if (!chatOpen() && view === "main") overlay.setClickThrough(true); });
 }
 
 // ================= status pills =================
 function showStatus() {
   $("priv").textContent = S.hiddenFromCapture ? "hidden" : "VISIBLE";
-  $("priv").title = S.hiddenFromCapture ? "Hidden from screen share and recordings (⌘⇧P)" : "Visible in screen share (⌘⇧P)";
+  $("priv").title = (S.hiddenFromCapture ? "Hidden from screen share and recordings" : "Visible in screen share") + ` (${prettyAccelerator(S.shortcuts.hidden)})`;
   $("priv").className = "pill " + (S.hiddenFromCapture ? "on" : "off");
   const model = S.provider === "ollama" ? S.ollamaModel : S.provider === "claude" ? S.claudeModel : (S.cloudModel || "pick a model");
   $("who").textContent = `${{ ollama: "Ollama", claude: "Claude", cloud: "Cloud" }[S.provider]} · ${model}`;
+  const k = a => prettyAccelerator(S.shortcuts[a]);
+  $("hint").textContent = `${k("answer")} answer · ${k("screenshot")} screenshot · ${k("chat")} type · ${k("toggle")} show/hide · ${k("hidden")} hidden on/off · ${k("settings")} settings`;
 }
 // Short label in the pill; a failure's full explanation goes in the notice line under the bar.
 function setStt(text, cls) {
@@ -77,7 +89,7 @@ async function stopListening() {
 
 async function startListening() {
   await stopListening();
-  if (S.stt === "off") return setStt("listening off · ⌘⇧Space to type", "warn");
+  if (S.stt === "off") return setStt(`listening off · ${prettyAccelerator(S.shortcuts.chat)} to type`, "warn");
   setStt("listening: starting…", "");
   try {
     if (S.stt === "local") {
@@ -123,22 +135,30 @@ function showAnswer(i) {
 }
 
 let streaming = null;
+let firstChunkHook = null;
 overlay.on("answer:chunk", t => {
   if (!streaming) return;
+  firstChunkHook?.();
   streaming.md += t;
   if (answers[idx] === streaming) { $("answer").innerHTML = renderMarkdown(streaming.md); $("answer").scrollTop = $("answer").scrollHeight; }
 });
 
 async function ask() {
+  // Transcribe whatever was said since the last pause first, so the question just asked is included.
+  if (S.stt === "local" && live.contexts.length) await overlay.flushStt();
   const lastThem = [...transcript].reverse().find(t => t.who === "them");
   const a = { md: "", by: "", question: lastThem?.text ?? "(screenshot)" };
   answers.push(a); streaming = a; showAnswer(answers.length - 1);
   $("answer").innerHTML = `<p class="muted">Thinking${pendingShot ? " (with screenshot)" : ""}…</p>`;
+  const started = performance.now();
+  let firstAt = 0;
+  const onFirst = () => { if (!firstAt) firstAt = performance.now(); };
+  firstChunkHook = onFirst;
   const shot = pendingShot; pendingShot = null;
   const r = await overlay.ask({ transcript: transcript.slice(-40), screenshot: shot });
   if (r.cancelled) { a.md ||= "_(cancelled)_"; }
   else if (!r.ok) a.md += `\n\n**Couldn't answer:** ${r.error}`;
-  else a.by = r.by;
+  else a.by = `${r.by} · first word ${(((firstAt || performance.now()) - started) / 1000).toFixed(1)} s`;
   if (streaming === a) streaming = null;
   if (answers[idx] === a) showAnswer(idx);
   saveSession();
@@ -188,7 +208,7 @@ overlay.on("hotkey", async name => {
   if (name === "new-session") newSession();
   if (name === "screenshot") {
     pendingShot = await overlay.screenshot();
-    $("answer").innerHTML = pendingShot ? `<p>Screenshot added. Press <b>⌘↵</b> to ask.</p>` : `<p class="off">Screenshot failed. Allow Screen Recording in System Settings.</p>`;
+    $("answer").innerHTML = pendingShot ? `<p>Screenshot added. Press <b>${prettyAccelerator(S.shortcuts.answer)}</b> to ask.</p>` : `<p class="off">Screenshot failed. Allow Screen Recording in System Settings.</p>`;
   }
 });
 
@@ -197,14 +217,11 @@ let info = null;
 async function openSettings() {
   info = await overlay.getSettings();
   S = info.settings;
-  $("main").hidden = true; $("settings").hidden = false;
-  overlay.setClickThrough(false); overlay.setFocusable(true);
+  showView("settings");
   fillSettings();
+  renderShortcutList(); // setup.js
 }
-function closeSettings() {
-  $("settings").hidden = true; $("main").hidden = false;
-  overlay.setFocusable(false); overlay.setClickThrough(true);
-}
+const closeSettings = () => showView("main");
 
 async function fillSettings() {
   document.querySelector(`input[name=provider][value=${S.provider}]`).checked = true;
@@ -217,8 +234,8 @@ async function fillSettings() {
   $("anthropicKeyStatus").textContent = info.keys.anthropic ? "Key saved (encrypted in your Keychain)." : "No key saved.";
   const ls = info.localStt;
   $("localSttStatus").innerHTML = ls.ok ? `Local whisper ready.`
-    : !ls.binary ? `Needs whisper-cpp: run <code>brew install whisper-cpp</code>`
-    : `Needs the speech model <code>ggml-base.en.bin</code> in <code>${info.modelDir}</code>`;
+    : `Local whisper needs ${!ls.binary ? "whisper-cpp" : "the speech model"}: open <a href="#" id="fixStt">setup</a> to install it with one click.`;
+  $("fixStt")?.addEventListener("click", e => { e.preventDefault(); openSetup(); });
   showProviderBoxes();
   await fillOllama();
   await fillCloud();
@@ -276,7 +293,7 @@ document.querySelectorAll("a[data-url]").forEach(a => a.onclick = e => { e.preve
 $("doneBtn").onclick = closeSettings;
 $("settingsBtn").onclick = openSettings;
 $("quitBtn").onclick = () => overlay.quit();
-document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("settings").hidden) closeSettings(); });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && view === "settings" && !recording) closeSettings(); });
 overlay.on("open-settings", openSettings);
 overlay.on("settings-changed", s => { S = s; showStatus(); });
 
@@ -285,6 +302,7 @@ overlay.on("settings-changed", s => { S = s; showStatus(); });
   info = await overlay.getSettings();
   S = info.settings;
   showStatus();
-  $("answer").innerHTML = `<p class="muted">Press <b>⌘↵</b> to answer what was just said, <b>⌘⌥↵</b> to add a screenshot, <b>⌘⇧Space</b> to type.</p>`;
-  startListening();
+  const k = a => prettyAccelerator(S.shortcuts[a]);
+  $("answer").innerHTML = `<p class="muted">Press <b>${k("answer")}</b> to answer what was just said, <b>${k("screenshot")}</b> to add a screenshot, <b>${k("chat")}</b> to type.</p>`;
+  if (S.setupDone) startListening(); // during first-run setup, listening starts when setup finishes
 })();

@@ -16,27 +16,59 @@
         <span id="stt" class="pill">listening: starting…</span>
         <span class="grow"></span>
         <button id="pauseBtn" class="interactive" title="Pause / resume listening">pause</button>
-        <button id="settingsBtn" class="interactive" title="Settings (⌘⇧,)">settings</button>
+        <button id="settingsBtn" class="interactive">settings</button>
         <button id="quitBtn" class="interactive">quit</button>
       </div>
       <div id="notice"></div>
       <div id="transcript"></div>
-      <div id="answer" class="interactive-scroll"></div>
+      <div id="answer"></div>
       <div class="foot">
-        <button id="prevBtn" class="interactive" title="Previous answer (⌃⌘←)">‹</button>
+        <button id="prevBtn" class="interactive" title="Previous answer">‹</button>
         <span id="pos"></span>
-        <button id="nextBtn" class="interactive" title="Next answer (⌃⌘→)">›</button>
+        <button id="nextBtn" class="interactive" title="Next answer">›</button>
         <span id="by"></span>
         <span class="grow"></span>
         <button id="copyBtn" class="interactive">copy</button>
       </div>
       <input id="chat" class="interactive" placeholder="Ask anything · Enter to send · Esc to close">
-      <div class="hint">⌘↵ answer · ⌘⌥↵ screenshot · ⌘⇧Space type · ⌘⇧P hidden on/off · ⌘⇧H hide · ⌘⇧, settings · ⌃⌘N new session</div>
+      <div id="hint" class="hint"></div>
+    </section>
+
+    <!-- ============ first-run setup ============ -->
+    <section id="setup" hidden>
+      <div class="bar"><img src="../assets/icon.png" class="logo" alt=""><b>Set up Overlay</b><span class="grow"></span><button id="setupSkip">skip</button></div>
+      <div class="scroll">
+        <h3>1 · Shortcut to show / hide Overlay</h3>
+        <label class="row"><input type="radio" name="mainKey" value="Alt+Space"> <b>⌥ Space</b>&nbsp;(Option + Space)</label>
+        <label class="row"><input type="radio" name="mainKey" value="Control+Space"> <b>⌃ Space</b>&nbsp;(Control + Space)</label>
+        <label class="row"><input type="radio" name="mainKey" value="custom"> Custom: <button id="setupRecord" class="keycap">record</button></label>
+        <div id="mainKeyStatus" class="muted"></div>
+        <div class="muted">⌥Space is also the ChatGPT app's shortcut. ⌃Space switches keyboard languages if you have more than one. Every shortcut can be changed later in Settings.</div>
+
+        <h3>2 · Permissions</h3>
+        <div class="perm"><span>Microphone <span id="permMic" class="muted"></span></span><button id="permMicBtn">allow</button></div>
+        <div class="perm"><span>Screen Recording <span id="permScreen" class="muted"></span></span><button id="permScreenBtn">open settings</button></div>
+        <div class="muted">Screen Recording lets Overlay hear the other side of the call and read screenshots. After turning it on, <a href="#" id="restartLink">restart Overlay</a>.</div>
+
+        <h3>3 · AI (free, on this Mac)</h3>
+        <div id="setupOllama" class="muted"></div>
+        <div id="setupOllamaActions"></div>
+        <div class="progress" id="ollamaProgress" hidden><div></div></div>
+        <div class="muted">Prefer a cloud model? Add a free Gemini, Groq or OpenRouter key in Settings later.</div>
+
+        <h3>4 · Listening (free, on this Mac)</h3>
+        <div class="perm"><span>whisper.cpp <span id="setupWhisper" class="muted"></span></span><button id="setupWhisperBtn">install</button></div>
+        <div class="perm"><span>Speech model, 148 MB <span id="setupModel" class="muted"></span></span><button id="setupModelBtn">download</button></div>
+        <div class="progress" id="speechProgress" hidden><div></div></div>
+        <div id="setupLog" class="muted mono"></div>
+
+        <div class="finish"><button id="setupDone" class="primary">Finish setup</button></div>
+      </div>
     </section>
 
     <!-- ============ settings view ============ -->
     <section id="settings" hidden>
-      <div class="bar"><b>Settings</b><span class="grow"></span><button id="doneBtn">done</button></div>
+      <div class="bar"><b>Settings</b><span class="grow"></span><button id="rerunSetup">setup…</button><button id="doneBtn">done</button></div>
       <div class="scroll">
         <h3>AI model</h3>
         <label class="row"><input type="radio" name="provider" value="ollama"> Ollama: free, runs on this Mac</label>
@@ -62,7 +94,7 @@
           <label>Model <select id="claudeModel">
             <option value="claude-opus-5-5">Claude Opus 5.5 (best)</option>
             <option value="claude-sonnet-5-5">Claude Sonnet 5.5 (faster)</option>
-            <option value="claude-haiku-5-5">Claude Haiku 5.5 (cheapest)</option>
+            <option value="claude-haiku-5-5">Claude Haiku 5.5 (fastest, cheapest)</option>
           </select></label>
           <div class="keyrow"><input id="anthropicKey" type="password" placeholder="sk-ant-…"><button id="anthropicKeySave">save</button><a href="#" data-url="https://console.anthropic.com/settings/keys">get a key</a></div>
           <div id="anthropicKeyStatus" class="muted"></div>
@@ -75,10 +107,15 @@
           <option value="behavioral">Behavioral: STAR stories from your resume</option>
         </select>
 
+        <h3>Shortcuts</h3>
+        <div class="muted">Click a shortcut, then press the new keys. Esc cancels, Backspace turns it off.</div>
+        <div id="shortcutList"></div>
+        <button id="resetShortcuts">reset to defaults</button>
+
         <h3>Listening</h3>
         <label class="row"><input type="radio" name="stt" value="local"> Local whisper: free, offline</label>
         <label class="row"><input type="radio" name="stt" value="speechmatics"> Speechmatics (cloud, free monthly hours)</label>
-        <label class="row"><input type="radio" name="stt" value="off"> Off (type questions with ⌘⇧Space)</label>
+        <label class="row"><input type="radio" name="stt" value="off"> Off (type questions instead)</label>
         <div id="localSttStatus" class="muted"></div>
         <div class="keyrow" data-stt="speechmatics"><input id="speechmaticsKey" type="password" placeholder="Speechmatics API key"><button id="speechmaticsKeySave">save</button><a href="#" data-url="https://portal.speechmatics.com/">get a free key</a></div>
         <div class="muted">Wear headphones, or your mic also hears the other person.</div>
@@ -89,12 +126,14 @@
 
         <h3>Window</h3>
         <label class="row"><input type="checkbox" id="hiddenFromCapture"> Hidden from screen share and recordings</label>
-        <label class="row"><input type="checkbox" id="showTray"> Menu bar icon (◐)</label>
+        <label class="row"><input type="checkbox" id="showTray"> Menu bar icon</label>
         <label>Opacity <input type="range" id="opacity" min="0.3" max="1" step="0.05"></label>
       </div>
     </section>
   </div>
   <script src="markdown.js"></script>
+  <script src="shortcuts.js"></script>
   <script src="app.js"></script>
+  <script src="setup.js"></script>
 </body>
 </html>

@@ -1,10 +1,17 @@
 import Anthropic from "@anthropic-ai/sdk";
-import { getKey, getSettings, type CloudPreset, type Mode } from "./settings";
+import type { CloudPreset, KeyName, Mode, Settings } from "./settings";
 
 export type Line = { who: "me" | "them"; text: string };
 export interface AskRequest { transcript: Line[]; screenshot?: string | null }
 
+/** What the providers need. Passed in (instead of read from Electron) so tests can run this file in plain Node. */
+export type AiSettings = Pick<Settings, "provider" | "ollamaModel" | "ollamaVisionModel" | "claudeModel" | "cloudPreset" | "cloudModel" | "mode" | "resume" | "jobDescription">;
+export interface AiConfig { settings: AiSettings; key: (name: KeyName) => string }
+
 const OLLAMA = "http://127.0.0.1:11434";
+// Warm-up and answers must use identical options: a different num_ctx makes Ollama reload the whole model.
+const OLLAMA_OPTIONS = { num_ctx: 8192 };
+const HISTORY_LINES = 24; // enough context for the latest question; fewer tokens = faster first word
 
 export const CLOUD: Record<CloudPreset, { name: string; baseURL: string; keyUrl: string }> = {
   gemini: { name: "Google Gemini", baseURL: "https://generativelanguage.googleapis.com/v1beta/openai", keyUrl: "https://aistudio.google.com/apikey" },
@@ -18,23 +25,43 @@ const MODES: Record<Mode, string> = {
   behavioral: "This is a behavioral interview. Answer the latest question as a short STAR story (Situation, Task, Action, Result) the user can say in about a minute, using the resume for real details. Never invent employers, numbers or projects that aren't in the resume.",
 };
 
-function systemPrompt(): string {
-  const s = getSettings();
+export function systemPrompt(s: AiSettings): string {
   const ctx = [s.resume && `User's resume:\n${s.resume}`, s.jobDescription && `Job description:\n${s.jobDescription}`].filter(Boolean).join("\n\n");
   return `You help the user during a live conversation. The transcript labels the user "Me" and the other person "Them".\n${MODES[s.mode]}\nUse Markdown. Put code in fenced code blocks.${ctx ? `\n\n${ctx}` : ""}`;
 }
 
-function userText(req: AskRequest): string {
-  const convo = req.transcript.slice(-40).map(t => `${t.who === "me" ? "Me" : "Them"}: ${String(t.text)}`).join("\n");
+export function userText(req: AskRequest): string {
+  const convo = req.transcript.slice(-HISTORY_LINES).map(t => `${t.who === "me" ? "Me" : "Them"}: ${String(t.text)}`).join("\n");
   return convo ? `Conversation so far:\n${convo}` : "No conversation yet. Help with what's on the screenshot.";
 }
 
 /** Streams an answer from the selected provider. Calls onText for each piece; resolves with a short label of who answered. */
-export async function streamAnswer(req: AskRequest, onText: (t: string) => void, signal: AbortSignal): Promise<string> {
-  const s = getSettings();
-  if (s.provider === "claude") return streamClaude(req, onText, signal);
-  if (s.provider === "cloud") return streamCloud(req, onText, signal);
-  return streamOllama(req, onText, signal);
+export async function streamAnswer(req: AskRequest, cfg: AiConfig, onText: (t: string) => void, signal: AbortSignal): Promise<string> {
+  if (cfg.settings.provider === "claude") return streamClaude(req, cfg, onText, signal);
+  if (cfg.settings.provider === "cloud") return streamCloud(req, cfg, onText, signal);
+  return streamOllama(req, cfg.settings, onText, signal);
+}
+
+/** Downloads an Ollama model, reporting progress 0..1 and Ollama's status text. */
+export async function pullOllama(model: string, onProgress: (fraction: number, status: string) => void): Promise<void> {
+  let r: Response;
+  try { r = await fetch(`${OLLAMA}/api/pull`, { method: "POST", body: JSON.stringify({ model, stream: true }) }); }
+  catch { throw new Error("Ollama isn't running. Install it from ollama.com and open it first."); }
+  if (!r.ok || !r.body) throw new Error(`Ollama error ${r.status}`);
+  await readLines(r.body, line => {
+    const m = JSON.parse(line) as { status?: string; total?: number; completed?: number; error?: string };
+    if (m.error) throw new Error(m.error);
+    onProgress(m.total ? (m.completed ?? 0) / m.total : 0, m.status ?? "");
+  });
+}
+
+/** Loads an Ollama model into memory ahead of time so the first answer doesn't wait for it. */
+export async function warmOllama(model: string): Promise<boolean> {
+  try {
+    const r = await fetch(`${OLLAMA}/api/generate`, { method: "POST", body: JSON.stringify({ model, prompt: "", keep_alive: "30m", options: OLLAMA_OPTIONS }) });
+    await r.text();
+    return r.ok;
+  } catch { return false; }
 }
 
 // ---------------- Ollama (local, free) ----------------
@@ -45,8 +72,7 @@ export async function ollamaModels(): Promise<{ name: string; vision: boolean }[
   return models.map(m => ({ name: m.name, vision: !!m.capabilities?.includes("vision") }));
 }
 
-async function streamOllama(req: AskRequest, onText: (t: string) => void, signal: AbortSignal): Promise<string> {
-  const s = getSettings();
+async function streamOllama(req: AskRequest, s: AiSettings, onText: (t: string) => void, signal: AbortSignal): Promise<string> {
   let models: { name: string; vision: boolean }[];
   try { models = await ollamaModels(); }
   catch { throw new Error("Ollama isn't running. Open the Ollama app (or run `ollama serve`) and try again."); }
@@ -67,8 +93,8 @@ async function streamOllama(req: AskRequest, onText: (t: string) => void, signal
     method: "POST", signal,
     body: JSON.stringify({
       model, stream: true, keep_alive: "30m", // keep the model loaded so the next answer starts fast
-      options: { num_ctx: 8192 },
-      messages: [{ role: "system", content: systemPrompt() }, { role: "user", content: userText(req), images }],
+      options: OLLAMA_OPTIONS,
+      messages: [{ role: "system", content: systemPrompt(s) }, { role: "user", content: userText(req), images }],
     }),
   });
   if (!r.ok || !r.body) throw new Error(`Ollama error ${r.status}: ${await r.text()}`);
@@ -82,10 +108,10 @@ async function streamOllama(req: AskRequest, onText: (t: string) => void, signal
 
 // ---------------- Claude ----------------
 
-async function streamClaude(req: AskRequest, onText: (t: string) => void, signal: AbortSignal): Promise<string> {
-  const apiKey = getKey("anthropic");
-  if (!apiKey) throw new Error("Add your Anthropic API key in Settings (⌘⇧,).");
-  const model = getSettings().claudeModel;
+async function streamClaude(req: AskRequest, cfg: AiConfig, onText: (t: string) => void, signal: AbortSignal): Promise<string> {
+  const apiKey = cfg.key("anthropic");
+  if (!apiKey) throw new Error("Add your Anthropic API key in Settings.");
+  const model = cfg.settings.claudeModel;
   const content: Anthropic.Beta.BetaContentBlockParam[] = [];
   if (req.screenshot) content.push({ type: "image", source: { type: "base64", media_type: "image/png", data: req.screenshot } });
   content.push({ type: "text", text: userText(req) });
@@ -96,7 +122,7 @@ async function streamClaude(req: AskRequest, onText: (t: string) => void, signal
     output_config: { effort: "low" }, // fast first token; spoken answers don't need deep thinking
     // Server-side fallback re-runs a declined request on a fallback model. Haiku has no fallback option.
     ...(model.includes("haiku") ? {} : { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" as const }),
-    system: systemPrompt(),
+    system: systemPrompt(cfg.settings),
     messages: [{ role: "user", content }],
   }, { signal });
   stream.on("text", onText);
@@ -107,8 +133,7 @@ async function streamClaude(req: AskRequest, onText: (t: string) => void, signal
 
 // ---------------- Free cloud APIs (OpenAI-compatible: Gemini, Groq, OpenRouter) ----------------
 
-export async function cloudModels(preset: CloudPreset): Promise<string[]> {
-  const key = getKey(preset);
+export async function cloudModels(preset: CloudPreset, key: string): Promise<string[]> {
   if (!key) return [];
   const r = await fetch(`${CLOUD[preset].baseURL}/models`, { headers: { Authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(8000) });
   if (!r.ok) throw new Error(`${CLOUD[preset].name}: ${r.status} ${await r.text()}`);
@@ -116,11 +141,11 @@ export async function cloudModels(preset: CloudPreset): Promise<string[]> {
   return data.map(m => m.id.replace(/^models\//, "")).sort();
 }
 
-async function streamCloud(req: AskRequest, onText: (t: string) => void, signal: AbortSignal): Promise<string> {
-  const { cloudPreset: preset, cloudModel: model } = getSettings();
-  const key = getKey(preset);
-  if (!key) throw new Error(`Add your free ${CLOUD[preset].name} key in Settings (⌘⇧,). Get one at ${CLOUD[preset].keyUrl}`);
-  if (!model) throw new Error(`Pick a ${CLOUD[preset].name} model in Settings (⌘⇧,).`);
+async function streamCloud(req: AskRequest, cfg: AiConfig, onText: (t: string) => void, signal: AbortSignal): Promise<string> {
+  const { cloudPreset: preset, cloudModel: model } = cfg.settings;
+  const key = cfg.key(preset);
+  if (!key) throw new Error(`Add your free ${CLOUD[preset].name} key in Settings. Get one at ${CLOUD[preset].keyUrl}`);
+  if (!model) throw new Error(`Pick a ${CLOUD[preset].name} model in Settings.`);
 
   const user = req.screenshot
     ? [{ type: "image_url", image_url: { url: `data:image/png;base64,${req.screenshot}` } }, { type: "text", text: userText(req) }]
@@ -128,7 +153,7 @@ async function streamCloud(req: AskRequest, onText: (t: string) => void, signal:
   const r = await fetch(`${CLOUD[preset].baseURL}/chat/completions`, {
     method: "POST", signal,
     headers: { Authorization: `Bearer ${key}`, "content-type": "application/json" },
-    body: JSON.stringify({ model, stream: true, messages: [{ role: "system", content: systemPrompt() }, { role: "user", content: user }] }),
+    body: JSON.stringify({ model, stream: true, messages: [{ role: "system", content: systemPrompt(cfg.settings) }, { role: "user", content: user }] }),
   });
   if (!r.ok || !r.body) throw new Error(`${CLOUD[preset].name} error ${r.status}: ${await r.text()}`);
   await readLines(r.body, line => {
