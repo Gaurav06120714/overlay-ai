@@ -40,7 +40,9 @@ setInterval(() => {
 let live = { contexts: [], streams: [], sockets: [], mic: null, micSink: null };
 
 async function pcmStream(stream, onFrame) {
-  const ctx = new AudioContext();
+  // Capture at 16 kHz: Chromium resamples the mic / call audio with a proper filter, which whisper needs
+  // (dropping samples by hand aliased the audio and garbled transcripts).
+  const ctx = new AudioContext({ sampleRate: 16000 });
   await ctx.audioWorklet.addModule("pcm-worklet.js");
   const node = new AudioWorkletNode(ctx, "pcm-framer");
   node.port.onmessage = e => onFrame(e.data);

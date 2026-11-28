@@ -40,18 +40,24 @@ export const CLOUD: Record<CloudPreset, { name: string; baseURL: string; keyUrl:
 const MODES: Record<Mode, string> = {
   general: "Answer the latest thing \"Them\" said or asked. Start with 2-4 short bullet points the user can say out loud, then add detail only if it helps.",
   coding: "This is a coding conversation. If there is a problem (in the transcript or on the screenshot), give: the approach in 1-2 lines, clean working code in the language shown (default Python), and time/space complexity. Keep prose short.",
-  behavioral: "This is a behavioral interview. Answer the latest question as a short STAR story (Situation, Task, Action, Result) the user can say in about a minute, using the resume for real details. Never invent employers, numbers or projects that aren't in the resume.",
+  behavioral: "This is a behavioral interview. Answer the latest question as a short STAR story (Situation, Task, Action, Result) the user can say in about a minute, using the resume for real details. Never invent employers, numbers or projects that aren't in the resume. If the latest question is technical rather than about experience, just answer it directly.",
 };
 
 export function systemPrompt(s: AiSettings): string {
   const who = [s.name && `The user is ${s.name}.`, (s.role || s.company) && `They are interviewing for ${[s.role, s.company && `at ${s.company}`].filter(Boolean).join(" ")}.`].filter(Boolean).join(" ");
   const ctx = [who, s.resume && `User's resume:\n${s.resume}`, s.jobDescription && `Job description:\n${s.jobDescription}`].filter(Boolean).join("\n\n");
-  return `You help the user during a live conversation. The transcript labels the user "Me" and the other person "Them".\n${MODES[s.mode]}\nUse Markdown. Put code in fenced code blocks.${ctx ? `\n\n${ctx}` : ""}`;
+  // Long, stable context (resume, job) first and the short per-mode instructions last: Ollama reuses work on an
+  // unchanged prefix, so switching the interview type doesn't make it re-read the whole resume.
+  return `You help the user during a live conversation. The transcript labels the user "Me" and the other person "Them".${ctx ? `\n\n${ctx}` : ""}\n\n${MODES[s.mode]}\nWrite only what the user should say or know; don't start with "Me:" or repeat the transcript. Use Markdown. Put code in fenced code blocks.`;
 }
 
 export function userText(req: AskRequest): string {
-  const convo = req.transcript.slice(-HISTORY_LINES).map(t => `${t.who === "me" ? "Me" : "Them"}: ${String(t.text)}`).join("\n");
-  return convo ? `Conversation so far:\n${convo}` : "No conversation yet. Help with what's on the screenshot.";
+  const lines = req.transcript.slice(-HISTORY_LINES);
+  const convo = lines.map(t => `${t.who === "me" ? "Me" : "Them"}: ${String(t.text)}`).join("\n");
+  if (!convo) return "No conversation yet. Help with what's on the screenshot.";
+  // Small local models drift back to earlier questions; name the one to answer explicitly.
+  const latest = [...lines].reverse().find(t => t.who === "them");
+  return `Conversation so far:\n${convo}${latest ? `\n\nAnswer this latest question from Them: "${latest.text}"` : ""}`;
 }
 
 const sysOf = (req: AskRequest, s: AiSettings) => req.prompt?.system ?? systemPrompt(s);
@@ -123,10 +129,15 @@ export async function startOllama(): Promise<boolean> {
   return false;
 }
 
-/** Loads an Ollama model into memory ahead of time so the first answer doesn't wait for it. */
-export async function warmOllama(model: string): Promise<boolean> {
+/** Loads an Ollama model into memory ahead of time so the first answer doesn't wait for it.
+ *  With `system`, Ollama also reads the system prompt (resume, job description) now and reuses that work for the
+ *  first real question, which then only has to read the new lines. */
+export async function warmOllama(model: string, system = ""): Promise<boolean> {
   try {
-    const r = await fetch(`${OLLAMA}/api/generate`, { method: "POST", body: JSON.stringify({ model, prompt: "", keep_alive: "30m", options: OLLAMA_OPTIONS }) });
+    const r = system
+      ? await fetch(`${OLLAMA}/api/chat`, { method: "POST", body: JSON.stringify({ model, stream: false, keep_alive: "30m",
+          options: { ...OLLAMA_OPTIONS, num_predict: 1 }, messages: [{ role: "system", content: system }, { role: "user", content: "Ready." }] }) })
+      : await fetch(`${OLLAMA}/api/generate`, { method: "POST", body: JSON.stringify({ model, prompt: "", keep_alive: "30m", options: OLLAMA_OPTIONS }) });
     await r.text();
     return r.ok;
   } catch { return false; }

@@ -33,6 +33,14 @@ test("a custom prompt (the recap) replaces the interview prompt", async () => {
   assert.ok(!calls[0].includes("live conversation"));
 });
 
+test("the latest question from Them is named explicitly", () => {
+  const t = userText({ transcript: [
+    { who: "them", text: "Tell me about a project." }, { who: "me", text: "Sure." },
+    { who: "them", text: "What is the time complexity of binary search?" }, { who: "me", text: "Hmm." },
+  ] });
+  assert.match(t, /Answer this latest question from Them: "What is the time complexity of binary search\?"$/);
+});
+
 test("only the last 24 transcript lines are sent", () => {
   const transcript = Array.from({ length: 30 }, (_, i) => ({ who: "them" as const, text: `line ${i}` }));
   const t = userText({ transcript });

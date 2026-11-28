@@ -196,6 +196,7 @@ Measured on an M2 Pro (16 GB) with `qwen2.5-coder:7b` and whisper `base.en` by t
 | | |
 |---|---|
 | First word of an answer, model warmed (normal case) | **~0.15 s** |
+| First answer of an interview with a 650-word resume loaded | **~0.4 s** (the resume is pre-read when you press Start) |
 | Short answer, start to finish | ~0.5–2 s |
 | First word when the model has to load from disk | 4–15 s (only after switching models) |
 | Transcribing a spoken sentence (warm) | ~0.1 s |
@@ -277,9 +278,16 @@ wraps it in a drag-to-Applications DMG with `hdiutil`.
 ## Tests
 
 ```bash
-npm test     # 30 unit + live tests
-npm run e2e  # 18 end-to-end checks on the real app (needs Ollama running)
+npm test               # 31 unit + live tests
+npm run e2e            # 18 end-to-end checks on the real app (needs Ollama running)
+RESUME=~/resume.pdf npm run test:features   # 37 checks of every feature with your resume and real speech
 ```
+
+`test:features` uses a throwaway profile, uploads your resume, feeds spoken sentences through the app's real
+recording pipeline (mic → "You", call audio → "Them"), checks answers use the resume, coding answers have code,
+typed questions, history, copy (your clipboard is restored), screenshots, mic mute, minimize, two-click end,
+the saved session and the AI recap, shortcut clashes and hidden-from-capture. It prints a ✔/◐/✖ line per
+feature and writes a JSON report.
 
 | Test | Checks |
 |---|---|

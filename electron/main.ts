@@ -2,7 +2,7 @@ import { app, BrowserWindow, globalShortcut, ipcMain, desktopCapturer, screen, s
 import fs from "node:fs";
 import path from "node:path";
 import { getSettings, updateSettings, setKey, getKey, keyStatus, DEFAULT_SHORTCUTS, ALWAYS_ON, type Settings, type KeyName, type CloudPreset, type Action } from "./settings";
-import { streamAnswer, ollamaModels, cloudModels, warmOllama, pullOllama, deleteOllama, ollamaStatus, installOllama, startOllama, CLOUD, RECAP_SYSTEM, type AskRequest } from "./ai";
+import { streamAnswer, ollamaModels, cloudModels, warmOllama, pullOllama, deleteOllama, ollamaStatus, installOllama, startOllama, systemPrompt, CLOUD, RECAP_SYSTEM, type AskRequest } from "./ai";
 import { startLocalStt, stopLocalStt, pushFrame, flushLocalStt, speechmaticsToken, localSttStatus, modelDir, downloadSpeechModel, installWhisper } from "./stt";
 import { knownShortcuts, canonical } from "./conflicts";
 import { readResume, RESUME_TYPES } from "./resume";
@@ -81,7 +81,7 @@ function startInterview() {
   app.dock?.hide();
   createOverlay();
   applyShortcuts();
-  warmUp();
+  warmUp(true);
   refreshTray();
 }
 
@@ -183,11 +183,15 @@ function applyShortcuts(): Record<Action, ShortcutInfo> {
 // ================= helpers =================
 
 let warmed = "";
-function warmUp() {
+/** Loads the Ollama model; at interview start also pre-reads the full prompt (resume etc.) so the first answer is fast. */
+function warmUp(withPrompt = false) {
   const s = getSettings();
-  if (s.provider !== "ollama" || warmed === s.ollamaModel) return;
-  warmed = s.ollamaModel;
-  warmOllama(s.ollamaModel).then(ok => { if (!ok) warmed = ""; });
+  if (s.provider !== "ollama") return;
+  const system = withPrompt ? systemPrompt(s) : "";
+  const key = `${s.ollamaModel}\n${system}`;
+  if (warmed === key) return;
+  warmed = key;
+  warmOllama(s.ollamaModel, system).then(ok => { if (!ok) warmed = ""; });
 }
 
 const permissions = () => ({
