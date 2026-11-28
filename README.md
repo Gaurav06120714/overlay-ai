@@ -332,6 +332,10 @@ docs/           ARCHITECTURE.md, screenshots
 - Local whisper finds phrases with a loudness threshold; very noisy rooms can split or merge sentences.
 - Speaker labels come from the audio source (mic vs system audio), not voice recognition.
 
+## Changelog
+
+See [CHANGELOG.md](CHANGELOG.md) for what changed in each version.
+
 ## License
 
 [MIT](LICENSE)
