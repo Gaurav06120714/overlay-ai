@@ -5,14 +5,32 @@ import { streamAnswer, warmOllama, ollamaModels, systemPrompt, userText, type Ai
 const base: AiSettings = {
   provider: "ollama", ollamaModel: "qwen2.5-coder:7b", ollamaVisionModel: "gemma3:4b",
   claudeModel: "claude-opus-5-5", cloudPreset: "gemini", cloudModel: "", mode: "general", resume: "", jobDescription: "",
+  name: "", role: "", company: "",
 };
 const noKeys = () => "";
 
-test("prompt includes answer style, resume and job description", () => {
-  const p = systemPrompt({ ...base, mode: "behavioral", resume: "Built a BLE messenger in Rust", jobDescription: "Backend intern" });
+test("prompt includes answer style, name, role, company, resume and job description", () => {
+  const p = systemPrompt({ ...base, mode: "behavioral", resume: "Built a BLE messenger in Rust", jobDescription: "Backend intern", name: "Gaurav", role: "SDE intern", company: "Acme" });
   assert.match(p, /STAR/);
+  assert.match(p, /The user is Gaurav\./);
+  assert.match(p, /interviewing for SDE intern at Acme/);
   assert.match(p, /Built a BLE messenger in Rust/);
   assert.match(p, /Backend intern/);
+});
+
+test("a custom prompt (the recap) replaces the interview prompt", async () => {
+  const calls: string[] = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = (async (_url: string, init: RequestInit) => {
+    calls.push(String(init.body));
+    throw new Error("stop here");
+  }) as typeof fetch;
+  try {
+    await streamAnswer({ transcript: [], prompt: { system: "RECAP-SYS", user: "RECAP-USER" } },
+      { settings: { ...base, provider: "cloud", cloudModel: "m" }, key: () => "k" }, () => {}, new AbortController().signal).catch(() => {});
+  } finally { globalThis.fetch = realFetch; }
+  assert.ok(calls[0].includes("RECAP-SYS") && calls[0].includes("RECAP-USER"));
+  assert.ok(!calls[0].includes("live conversation"));
 });
 
 test("only the last 24 transcript lines are sent", () => {

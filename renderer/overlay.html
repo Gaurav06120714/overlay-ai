@@ -1,0 +1,43 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; connect-src 'self' wss://*.rt.speechmatics.com; style-src 'self' 'unsafe-inline'; img-src 'self' data:">
+  <link rel="stylesheet" href="overlay.css">
+</head>
+<body>
+  <div id="card">
+    <div class="bar">
+      <span id="timer" class="pill rec">● 00:00</span>
+      <span id="priv" class="pill"></span>
+      <span id="who" class="pill"></span>
+      <span id="stt" class="pill">listening: starting…</span>
+      <span class="grow"></span>
+      <button id="muteBtn" class="interactive icon" title="Mute microphone">mic on</button>
+      <button id="collapseBtn" class="interactive icon" title="Minimize">–</button>
+      <button id="endBtn" class="interactive icon end" title="End interview">✕</button>
+    </div>
+    <div class="body">
+      <div id="notice"></div>
+      <div id="transcript"></div>
+      <div id="answer"></div>
+      <div class="foot">
+        <button id="prevBtn" class="interactive" title="Previous answer">‹</button>
+        <span id="pos"></span>
+        <button id="nextBtn" class="interactive" title="Next answer">›</button>
+        <span id="by"></span>
+        <span class="grow"></span>
+        <button id="shotBtn" class="interactive">screenshot</button>
+        <button id="askBtn" class="interactive">answer</button>
+        <button id="copyBtn" class="interactive">copy</button>
+      </div>
+      <input id="chat" class="interactive" placeholder="Ask anything · Enter to send · Esc to close">
+      <div id="hint" class="hint"></div>
+    </div>
+  </div>
+  <script src="markdown.js"></script>
+  <script src="shortcuts.js"></script>
+  <script src="overlay.js"></script>
+</body>
+</html>

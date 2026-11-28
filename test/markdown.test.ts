@@ -16,6 +16,11 @@ test("code fences become escaped <pre> blocks without the language tag", () => {
   assert.ok(!html.includes("python"));
 });
 
+test("_underscore italics_ render, snake_case words don't", () => {
+  assert.ok(renderMarkdown("_Ollama · qwen2.5-coder:7b_").includes("<i>Ollama · qwen2.5-coder:7b</i>"));
+  assert.ok(!renderMarkdown("use my_var_name here").includes("<i>"));
+});
+
 test("bullets, numbered lists, bold, inline code and headings", () => {
   const html = renderMarkdown("## Plan\n- **fast** path\n- uses `O(n)`\n1. one");
   assert.ok(html.includes("<h3>Plan</h3>"));

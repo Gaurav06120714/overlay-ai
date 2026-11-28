@@ -1,11 +1,29 @@
 import Anthropic from "@anthropic-ai/sdk";
+import { spawn } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
 import type { CloudPreset, KeyName, Mode, Settings } from "./settings";
 
 export type Line = { who: "me" | "them"; text: string };
-export interface AskRequest { transcript: Line[]; screenshot?: string | null }
+export interface AskRequest {
+  transcript: Line[];
+  screenshot?: string | null;
+  /** Replaces the interview prompt (used for the after-interview recap). */
+  prompt?: { system: string; user: string };
+}
 
 /** What the providers need. Passed in (instead of read from Electron) so tests can run this file in plain Node. */
-export type AiSettings = Pick<Settings, "provider" | "ollamaModel" | "ollamaVisionModel" | "claudeModel" | "cloudPreset" | "cloudModel" | "mode" | "resume" | "jobDescription">;
+export type AiSettings = Pick<Settings, "provider" | "ollamaModel" | "ollamaVisionModel" | "claudeModel" | "cloudPreset" | "cloudModel" | "mode" | "resume" | "jobDescription" | "name" | "role" | "company">;
+
+export const RECAP_SYSTEM = `You are an interview coach. You get the transcript of a finished interview ("Them" is the interviewer, "Me" is the candidate) and the answers that were suggested during it.
+Write, in Markdown:
+## Questions asked
+A numbered list of the interviewer's questions.
+## Stronger answers
+For each question, 2-3 bullet points the candidate could say next time.
+## Work on
+Three specific things to improve.
+Be concise and concrete. Don't invent facts about the candidate.`;
 export interface AiConfig { settings: AiSettings; key: (name: KeyName) => string }
 
 const OLLAMA = "http://127.0.0.1:11434";
@@ -26,7 +44,8 @@ const MODES: Record<Mode, string> = {
 };
 
 export function systemPrompt(s: AiSettings): string {
-  const ctx = [s.resume && `User's resume:\n${s.resume}`, s.jobDescription && `Job description:\n${s.jobDescription}`].filter(Boolean).join("\n\n");
+  const who = [s.name && `The user is ${s.name}.`, (s.role || s.company) && `They are interviewing for ${[s.role, s.company && `at ${s.company}`].filter(Boolean).join(" ")}.`].filter(Boolean).join(" ");
+  const ctx = [who, s.resume && `User's resume:\n${s.resume}`, s.jobDescription && `Job description:\n${s.jobDescription}`].filter(Boolean).join("\n\n");
   return `You help the user during a live conversation. The transcript labels the user "Me" and the other person "Them".\n${MODES[s.mode]}\nUse Markdown. Put code in fenced code blocks.${ctx ? `\n\n${ctx}` : ""}`;
 }
 
@@ -34,6 +53,9 @@ export function userText(req: AskRequest): string {
   const convo = req.transcript.slice(-HISTORY_LINES).map(t => `${t.who === "me" ? "Me" : "Them"}: ${String(t.text)}`).join("\n");
   return convo ? `Conversation so far:\n${convo}` : "No conversation yet. Help with what's on the screenshot.";
 }
+
+const sysOf = (req: AskRequest, s: AiSettings) => req.prompt?.system ?? systemPrompt(s);
+const userOf = (req: AskRequest) => req.prompt?.user ?? userText(req);
 
 /** Streams an answer from the selected provider. Calls onText for each piece; resolves with a short label of who answered. */
 export async function streamAnswer(req: AskRequest, cfg: AiConfig, onText: (t: string) => void, signal: AbortSignal): Promise<string> {
@@ -55,6 +77,52 @@ export async function pullOllama(model: string, onProgress: (fraction: number, s
   });
 }
 
+/** Deletes an installed Ollama model (frees its disk space). */
+export async function deleteOllama(model: string): Promise<void> {
+  const r = await fetch(`${OLLAMA}/api/delete`, { method: "DELETE", body: JSON.stringify({ model }) });
+  if (!r.ok) throw new Error(`Couldn't delete ${model}: ${r.status}`);
+}
+
+const OLLAMA_BINS = ["/opt/homebrew/bin/ollama", "/usr/local/bin/ollama", "/Applications/Ollama.app/Contents/Resources/ollama"];
+const BREWS = ["/opt/homebrew/bin/brew", "/usr/local/bin/brew"];
+
+/** Is Ollama installed, running, and can we install it with Homebrew? Plus free disk space for model downloads. */
+export async function ollamaStatus() {
+  const binary = OLLAMA_BINS.find(b => fs.existsSync(b));
+  const running = await fetch(`${OLLAMA}/api/version`, { signal: AbortSignal.timeout(1500) }).then(r => r.ok, () => false);
+  const { bavail, bsize } = fs.statfsSync(os.homedir());
+  return { installed: !!binary, running, app: fs.existsSync("/Applications/Ollama.app"), brew: !!BREWS.find(b => fs.existsSync(b)), freeBytes: bavail * bsize };
+}
+
+/** Installs Ollama with Homebrew (no admin password needed), reporting brew's output lines. */
+export function installOllama(onLine: (line: string) => void): Promise<void> {
+  const brew = BREWS.find(b => fs.existsSync(b));
+  if (!brew) return Promise.reject(new Error("Homebrew isn't installed. Download Ollama from ollama.com instead."));
+  return new Promise((resolve, reject) => {
+    const p = spawn(brew, ["install", "ollama"], { env: { ...process.env, HOMEBREW_NO_AUTO_UPDATE: "1" } });
+    const feed = (d: Buffer) => d.toString().split("\n").filter(Boolean).forEach(onLine);
+    p.stdout.on("data", feed);
+    p.stderr.on("data", feed);
+    p.on("exit", code => (code === 0 ? resolve() : reject(new Error(`brew exited with code ${code}`))));
+  });
+}
+
+/** Starts Ollama in the background (the Ollama app if present, else `ollama serve`) and waits until it answers. */
+export async function startOllama(): Promise<boolean> {
+  if ((await ollamaStatus()).running) return true;
+  if (fs.existsSync("/Applications/Ollama.app")) spawn("open", ["-a", "Ollama"], { detached: true, stdio: "ignore" }).unref();
+  else {
+    const bin = OLLAMA_BINS.find(b => fs.existsSync(b));
+    if (!bin) return false;
+    spawn(bin, ["serve"], { detached: true, stdio: "ignore" }).unref(); // keeps running after Overlay quits, like the Ollama app
+  }
+  for (let i = 0; i < 40; i++) {
+    await new Promise(r => setTimeout(r, 250));
+    if ((await ollamaStatus()).running) return true;
+  }
+  return false;
+}
+
 /** Loads an Ollama model into memory ahead of time so the first answer doesn't wait for it. */
 export async function warmOllama(model: string): Promise<boolean> {
   try {
@@ -66,10 +134,10 @@ export async function warmOllama(model: string): Promise<boolean> {
 
 // ---------------- Ollama (local, free) ----------------
 
-export async function ollamaModels(): Promise<{ name: string; vision: boolean }[]> {
+export async function ollamaModels(): Promise<{ name: string; vision: boolean; size: number }[]> {
   const r = await fetch(`${OLLAMA}/api/tags`, { signal: AbortSignal.timeout(2000) });
-  const { models } = (await r.json()) as { models: { name: string; capabilities?: string[] }[] };
-  return models.map(m => ({ name: m.name, vision: !!m.capabilities?.includes("vision") }));
+  const { models } = (await r.json()) as { models: { name: string; size: number; capabilities?: string[] }[] };
+  return models.map(m => ({ name: m.name, size: m.size, vision: !!m.capabilities?.includes("vision") }));
 }
 
 async function streamOllama(req: AskRequest, s: AiSettings, onText: (t: string) => void, signal: AbortSignal): Promise<string> {
@@ -94,7 +162,7 @@ async function streamOllama(req: AskRequest, s: AiSettings, onText: (t: string) 
     body: JSON.stringify({
       model, stream: true, keep_alive: "30m", // keep the model loaded so the next answer starts fast
       options: OLLAMA_OPTIONS,
-      messages: [{ role: "system", content: systemPrompt(s) }, { role: "user", content: userText(req), images }],
+      messages: [{ role: "system", content: sysOf(req, s) }, { role: "user", content: userOf(req), images }],
     }),
   });
   if (!r.ok || !r.body) throw new Error(`Ollama error ${r.status}: ${await r.text()}`);
@@ -114,7 +182,7 @@ async function streamClaude(req: AskRequest, cfg: AiConfig, onText: (t: string) 
   const model = cfg.settings.claudeModel;
   const content: Anthropic.Beta.BetaContentBlockParam[] = [];
   if (req.screenshot) content.push({ type: "image", source: { type: "base64", media_type: "image/png", data: req.screenshot } });
-  content.push({ type: "text", text: userText(req) });
+  content.push({ type: "text", text: userOf(req) });
 
   const stream = new Anthropic({ apiKey }).beta.messages.stream({
     model,
@@ -122,7 +190,7 @@ async function streamClaude(req: AskRequest, cfg: AiConfig, onText: (t: string) 
     output_config: { effort: "low" }, // fast first token; spoken answers don't need deep thinking
     // Server-side fallback re-runs a declined request on a fallback model. Haiku has no fallback option.
     ...(model.includes("haiku") ? {} : { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" as const }),
-    system: systemPrompt(cfg.settings),
+    system: sysOf(req, cfg.settings),
     messages: [{ role: "user", content }],
   }, { signal });
   stream.on("text", onText);
@@ -148,12 +216,12 @@ async function streamCloud(req: AskRequest, cfg: AiConfig, onText: (t: string) =
   if (!model) throw new Error(`Pick a ${CLOUD[preset].name} model in Settings.`);
 
   const user = req.screenshot
-    ? [{ type: "image_url", image_url: { url: `data:image/png;base64,${req.screenshot}` } }, { type: "text", text: userText(req) }]
-    : userText(req);
+    ? [{ type: "image_url", image_url: { url: `data:image/png;base64,${req.screenshot}` } }, { type: "text", text: userOf(req) }]
+    : userOf(req);
   const r = await fetch(`${CLOUD[preset].baseURL}/chat/completions`, {
     method: "POST", signal,
     headers: { Authorization: `Bearer ${key}`, "content-type": "application/json" },
-    body: JSON.stringify({ model, stream: true, messages: [{ role: "system", content: systemPrompt(cfg.settings) }, { role: "user", content: user }] }),
+    body: JSON.stringify({ model, stream: true, messages: [{ role: "system", content: sysOf(req, cfg.settings) }, { role: "user", content: user }] }),
   });
   if (!r.ok || !r.body) throw new Error(`${CLOUD[preset].name} error ${r.status}: ${await r.text()}`);
   await readLines(r.body, line => {

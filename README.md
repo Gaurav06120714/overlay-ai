@@ -4,7 +4,7 @@
 
 <h1 align="center">Overlay</h1>
 
-<p align="center"><b>A floating AI helper for calls, meetings and interviews that you can see and screen share can't.</b></p>
+<p align="center"><b>Prepare in a normal Mac app. During the call, a small popup that you can see and screen share can't.</b></p>
 
 <p align="center">
   <a href="https://github.com/Gaurav06120714/overlay-ai/releases/latest/download/Overlay.dmg"><b>⬇ Download for Mac (Apple Silicon)</b></a>
@@ -13,18 +13,29 @@
 
 ---
 
-Overlay listens to both sides of a call, writes a live transcript, and answers the latest question in a
-small always-on-top panel with one shortcut. It can also read your screen (code, a question, a slide) and
-solve what's on it. The panel is excluded from screen sharing, screen recording and screenshots, so Zoom,
-Google Meet, Teams, Discord, OBS and QuickTime don't show it.
+Overlay is an AI helper for interviews, meetings and calls:
 
-It runs **fully free and offline**: answers from [Ollama](https://ollama.com) and transcription from
-[whisper.cpp](https://github.com/ggml-org/whisper.cpp), both on your Mac. Free cloud APIs (Gemini, Groq,
-OpenRouter) and Claude are optional.
+1. **Get ready in the main window**: your name, the role, the company, your resume (drop a PDF or Word file),
+   the job description, which AI to use.
+2. **Press Start interview**: the main window goes away and a small popup appears. It listens to both sides
+   of the call, writes a live transcript, and answers the latest question when you press **⌘↵**. It can also
+   read your screen (a coding problem, a slide) and solve it.
+3. **Press ✕ to end**: the popup closes, the microphone turns off, and the main window comes back with the
+   saved session and an **AI recap** of how it went.
+
+Both windows are excluded from screen sharing and recording, so Zoom, Google Meet, Teams, Discord, OBS and
+QuickTime don't show them. It runs **fully free and offline** with [Ollama](https://ollama.com) and
+[whisper.cpp](https://github.com/ggml-org/whisper.cpp); free cloud APIs (Gemini, Groq, OpenRouter) and Claude
+are optional.
 
 > **Use it honestly.** Hiding a window from capture is a standard macOS feature (password managers,
 > presenter notes and teleprompters use it). Using hidden AI help in a live interview or exam usually breaks
 > its rules and can get an offer withdrawn. You are responsible for how you use this.
+
+| Main window | Interview popup |
+|---|---|
+| ![Main window](docs/screenshots/1-main-window.png) | ![Interview popup](docs/screenshots/3-interview-popup.png) |
+| ![AI models](docs/screenshots/2-models.png) | ![Session with AI recap](docs/screenshots/5-session-recap.png) |
 
 - **macOS 13+, Apple Silicon** (M1 or newer). Intel Macs: build from source.
 - Electron 45 + TypeScript. No account, no telemetry, no server of ours.
@@ -34,7 +45,7 @@ OpenRouter) and Claude are optional.
 ## Contents
 
 - [Install](#install)
-- [First-run setup](#first-run-setup)
+- [Using it](#using-it)
 - [Features](#features)
 - [Free AI options and where to get keys](#free-ai-options-and-where-to-get-keys)
 - [Keyboard shortcuts](#keyboard-shortcuts)
@@ -61,26 +72,54 @@ curl -fsSL https://raw.githubusercontent.com/Gaurav06120714/overlay-ai/main/inst
 open it, drag **Overlay** onto **Applications**.
 
 Overlay isn't notarized by Apple (that needs a paid developer account), so the first time you open a
-downloaded copy macOS says it *can't verify* the app. To allow it: **System Settings → Privacy & Security**,
-scroll down, click **Open Anyway** next to Overlay, then confirm. You only do this once. The one-command
-install above skips this step.
+downloaded copy macOS says it *can't verify* the app. Allow it once: **System Settings → Privacy &
+Security**, scroll down, **Open Anyway**. The one-command install skips this.
 
 ---
 
-## First-run setup
+## Using it
 
-The first time Overlay opens, a setup panel walks you through everything:
+### 1. Get ready (main window)
 
-1. **Your shortcut to show / hide Overlay**: **⌥ Space** (Option + Space), **⌃ Space** (Control + Space),
-   or record your own. It tells you right away if another app already uses it
-   (the ChatGPT app also uses ⌥ Space; ⌃ Space switches keyboard languages if you have several).
-2. **Permissions**: Microphone (one click) and Screen Recording (opens System Settings; Overlay needs a
-   restart after you turn it on, and the panel has a restart link).
-3. **AI**: checks Ollama. If it isn't installed there's a link; if it has no models, one click downloads
-   `qwen2.5-coder:7b` (16 GB Macs) or `qwen2.5:3b` (8 GB Macs), plus `gemma3:4b` for reading screenshots.
-4. **Listening**: one click installs whisper.cpp (via Homebrew) and downloads the 148 MB speech model.
+- **Interview**: your name, the role, the company, the interview type (General / Coding / Behavioral),
+  your resume and the job description. Drop a **PDF, Word (.docx/.doc), RTF, ODT, HTML or text** file onto
+  the resume box (or *Choose file…*); the text is read on your Mac and you can edit it. The **Ready?** list
+  shows what works and links to fix anything missing.
+- **AI models**: pick Ollama, a free cloud API or Claude.
+  - **Ollama manager**: install Ollama with one click (Homebrew), start it, see installed models with their
+    size, choose which answers and which reads screenshots, delete models to free disk, and download
+    recommended ones. Downloads that don't fit on your disk are greyed out.
+- **Listening**: local whisper (one-click install + 148 MB speech model), Speechmatics, or off;
+  Microphone and Screen Recording permissions.
+- **Shortcuts**: the show/hide key and every interview shortcut, with clash warnings.
+- **Sessions**: every past interview, with an **AI recap** button.
+- **General**: hidden from screen share, menu bar icon, popup opacity.
 
-Open it again any time from the ◐ menu bar icon → **Setup…** or the **setup…** button in Settings.
+The main window **never opens your microphone**. Closing it keeps Overlay in the menu bar (◐); click the
+Dock icon or press your show/hide shortcut to bring it back.
+
+### 2. During the interview (popup)
+
+Press **Start interview**. The popup shows a timer, hidden/visible state, the model and listening status:
+
+| Control | Does |
+|---|---|
+| **answer** / ⌘↵ | Answer the latest question (transcribes your last words first) |
+| **screenshot** / ⌥⌘↵ | Attach the screen to the next question |
+| **mic on / off** / ⌃⌘M | Turn your microphone completely off (macOS mic indicator goes off) and back on; you still hear the other side |
+| **–** | Minimize to a thin bar; **+** expands it again |
+| **✕** | End the interview (click twice: the first click asks *end?*) |
+| ‹ › / ⌃⌘← ⌃⌘→ | Earlier / later answers |
+| ⇧⌘Space | Type a question instead of speaking |
+
+The popup floats above everything (including full-screen Zoom), clicks pass through it except on its
+buttons, and it doesn't steal focus from the meeting app.
+
+### 3. After the interview
+
+The popup and the microphone turn off, and the main window opens **Sessions** with the transcript and every
+answer. Click **AI recap** for: the questions you were asked, stronger answers for each, and three things to
+work on. It's saved into the same file in `~/Documents/Overlay Sessions/`.
 
 ---
 
@@ -88,20 +127,21 @@ Open it again any time from the ◐ menu bar icon → **Setup…** or the **setu
 
 | | |
 |---|---|
-| **Hidden from screen share** | One toggle (on by default) removes the panel from every screen capture. A pill shows the current state. |
-| **Your own shortcuts** | Every shortcut can be re-recorded in Settings; conflicts with other apps are flagged. |
-| **Three kinds of AI** | Ollama (free, local), free cloud APIs (Gemini, Groq, OpenRouter) or Claude. Switch any time. |
-| **Fast local answers** | The Ollama model is loaded in the background when Overlay starts, so answers begin in about 0.15 s. |
-| **Free local transcription** | whisper.cpp on your Mac. Your mic is "You", system audio is "Them". Pressing answer transcribes the sentence still being spoken first, so the question isn't missed. |
-| **Screenshot answers** | Grab the screen under your cursor and send it with the next question. With Ollama a vision model is used automatically for screenshots. |
-| **Answer styles** | General (short points to say out loud), Coding (approach, code, complexity) or Behavioral (STAR stories from your resume). |
-| **Your context** | Paste your resume and the job description once; every answer uses them. |
-| **Answer history** | Flip through earlier answers, copy any of them. Each shows which model answered and how fast. |
-| **Saved sessions** | Transcript and answers saved as Markdown in `~/Documents/Overlay Sessions/` after every answer. |
-| **Typed questions** | A text box when you can't or don't want to speak. |
-| **Stays out of the way** | No Dock icon, floats above full-screen apps, follows you across desktops, clicks pass through it except on its buttons, doesn't steal focus from the meeting app. |
-| **Menu bar icon** | ◐ for Show/Hide, hidden mode, Settings, Setup, saved sessions and Quit (can be turned off). |
-| **Keys kept safe** | API keys are encrypted with your macOS Keychain and never reach the page. |
+| **Two windows** | A normal app to prepare and review; a tiny popup only while an interview runs. |
+| **Mic only during interviews** | Listening starts with *Start interview* and stops at ✕; the mic button switches the mic itself off mid-call. |
+| **Hidden from screen share** | Both windows are excluded from capture (on by default, one switch to turn off). |
+| **Resume upload** | PDF, Word, RTF, ODT, HTML, text: read locally, editable. |
+| **Knows who you are** | Name, role, company, resume and job description go into every answer. |
+| **Three kinds of AI** | Ollama (free, local), Gemini / Groq / OpenRouter free tiers, or Claude. |
+| **Ollama manager** | Install, start, download, choose and delete models from the app, with disk-space checks. |
+| **Fast** | The model is loaded in the background; answers begin in about 0.15 s. |
+| **Free local transcription** | whisper.cpp; your mic is "You", system audio is "Them". |
+| **Screenshot answers** | With Ollama, screenshots automatically go to a vision model. |
+| **Answer styles** | General, Coding (approach, code, complexity) or Behavioral (STAR stories from your resume). |
+| **Sessions + AI recap** | Every interview saved as Markdown; one click for a coaching recap. |
+| **Separate from ChatGPT** | Defaults to **⌃Space**, and warns when a key is already used by the ChatGPT app's quick bar (⌥Space), Spotlight or keyboard-language switching. |
+| **Shortcuts that stay out of the way** | Only show/hide is global; interview shortcuts switch on only while the popup is open. All re-recordable. |
+| **Keys kept safe** | API keys are encrypted with your macOS Keychain and never reach the pages. |
 
 ---
 
@@ -109,40 +149,43 @@ Open it again any time from the ◐ menu bar icon → **Setup…** or the **setu
 
 | Option | Cost | Key | Notes |
 |---|---|---|---|
-| **Ollama** (local) | Free | None | Runs on your Mac, works offline, nothing leaves your machine. Install from [ollama.com](https://ollama.com/download). |
-| **Google Gemini** | Free tier | [aistudio.google.com/apikey](https://aistudio.google.com/apikey) | Sign in with Google, *Create API key*. Generous free limits, reads screenshots. On the free tier Google may use prompts to improve its products. |
-| **Groq** | Free tier | [console.groq.com/keys](https://console.groq.com/keys) | Very fast open models (Llama, Qwen…). Rate-limited per minute/day. |
-| **OpenRouter** | Free models | [openrouter.ai/keys](https://openrouter.ai/keys) | One key for many providers. Overlay lists only the models ending in `:free`. |
-| **Claude** | Paid | [console.anthropic.com](https://console.anthropic.com/settings/keys) | Pay-as-you-go, no free tier. Best answer quality. `claude-opus-5-5` by default; Sonnet 5.5 and Haiku 5.5 selectable. |
+| **Ollama** (local) | Free | None | Runs on your Mac, offline, nothing leaves your machine. Install from the AI models page or [ollama.com](https://ollama.com/download). |
+| **Google Gemini** | Free tier | [aistudio.google.com/apikey](https://aistudio.google.com/apikey) | *Create API key*. Generous free limits, reads screenshots. On the free tier Google may use prompts to improve its products. |
+| **Groq** | Free tier | [console.groq.com/keys](https://console.groq.com/keys) | Very fast open models (Llama, Qwen…). Rate-limited. |
+| **OpenRouter** | Free models | [openrouter.ai/keys](https://openrouter.ai/keys) | One key for many providers; Overlay lists only `:free` models. |
+| **Claude** | Paid | [console.anthropic.com](https://console.anthropic.com/settings/keys) | Pay-as-you-go. `claude-opus-5-5` by default; Sonnet 5.5 / Haiku 5.5 selectable. |
 | **Speechmatics** (transcription) | Free monthly hours | [portal.speechmatics.com](https://portal.speechmatics.com/) | Cloud transcription, better than whisper `base.en` in noisy rooms. |
 
-Free tiers change often; check each provider's page for current limits. To use one: **Settings** → pick the
-provider → paste the key → **save** → choose a model.
+Free tiers change often; check each provider's page for current limits.
 
-**Which Ollama model?** 16 GB of RAM: `qwen2.5-coder:7b` (great at coding questions), `llama3.1:8b` or
-`qwen2.5:7b` (general). 8 GB: `qwen2.5:3b`, `gemma3:4b`. For screenshots: `gemma3:4b`.
+**Which Ollama model?** 16 GB RAM: `qwen2.5-coder:7b` (coding) or `llama3.1:8b` (general). 8 GB: `qwen2.5:3b`.
+Screenshots: `gemma3:4b`.
 
 ---
 
 ## Keyboard shortcuts
 
-Defaults below. **Every one can be changed** in Settings → Shortcuts (click it, press the new keys; Esc
-cancels, Backspace turns it off).
+**Always on** (change it in Shortcuts):
 
 | Default | Action |
 |---|---|
-| **⌥ Space** (chosen in setup) | Show / hide Overlay |
-| **⌘ ↵** | Answer the latest question |
-| **⌥⌘ ↵** | Add a screenshot to the next question |
-| **⇧⌘ Space** | Type a question |
-| **⇧⌘ P** | Hidden from screen share on / off |
-| **⇧⌘ ,** | Settings |
-| **⌃⌘ ← / →** | Previous / next answer |
-| **⌃⌘ N** | New session |
-| **⇧⌘ arrows** | Move the panel (fixed) |
+| **⌃ Space** | Open the main window, or show / hide the popup during an interview |
 
-Shortcuts are global: while Overlay runs, other apps don't receive them (e.g. ⌘↵ in a chat app). Change
-any that get in your way.
+Presets: ⌃Space, ⌥Space, ⌃⌥Space, or record your own. ⌥Space is the **ChatGPT app's** quick-bar key; if you
+pick it, both apps open, so Overlay labels it *used by ChatGPT quick bar*. Overlay reads ChatGPT's and macOS's
+shortcut settings to spot these clashes, because macOS lets two apps register the same key.
+
+**Only while an interview runs:**
+
+| Default | Action |
+|---|---|
+| **⌘ ↵** | Answer now |
+| **⌥⌘ ↵** | Add a screenshot |
+| **⇧⌘ Space** | Type a question |
+| **⌃⌘ M** | Microphone on / off |
+| **⇧⌘ P** | Hidden from screen share on / off |
+| **⌃⌘ ← / →** | Previous / next answer |
+| **⇧⌘ arrows** | Move the popup |
 
 ---
 
@@ -153,14 +196,13 @@ Measured on an M2 Pro (16 GB) with `qwen2.5-coder:7b` and whisper `base.en` by t
 | | |
 |---|---|
 | First word of an answer, model warmed (normal case) | **~0.15 s** |
-| Short answer, start to finish | ~0.7–2 s |
+| Short answer, start to finish | ~0.5–2 s |
 | First word when the model has to load from disk | 4–15 s (only after switching models) |
 | Transcribing a spoken sentence (warm) | ~0.1 s |
 
-What makes it fast: the model is loaded in the background at startup with the exact options used for
-answers (a different context size makes Ollama reload it); only the last 24 transcript lines are sent;
-answers stream word by word; screenshots are scaled to 1600 px; whisper is warmed up on start and phrases
-end after 0.5 s of silence; a new question cancels the one still streaming.
+The model is warmed at launch and when you start an interview, with the same options as answers; only the
+last 24 transcript lines are sent; answers stream; screenshots are scaled to 1600 px; whisper is warmed up
+and phrases end after 0.5 s of silence; a new question cancels the previous one.
 
 ---
 
@@ -171,14 +213,15 @@ macOS lets an app mark a window so the window server leaves it out of every capt
 ScreenCaptureKit, `screencapture`, ⌘⇧3/4/5 and every app that shares or records the screen through them see
 whatever is *behind* the window. You still see it on your display.
 
-The rest is window settings: a non-activating panel, screen-saver window level, visible on all desktops and
-over full-screen apps, hidden from Mission Control, no Dock icon, and click-through except over controls.
+The popup is also a non-activating panel at screen-saver level, on all desktops and over full-screen apps,
+hidden from Mission Control, with no Dock icon while an interview runs, and click-through except over its
+buttons.
 
 **It does not hide from:** a camera pointed at you or your screen, software that lists running apps,
 remote-desktop tools that read the display hardware directly, or the macOS microphone and screen-recording
-indicators. The ◐ menu bar icon is visible in screen shares; turn it off in Settings if that matters.
+indicators. The ◐ menu bar icon is visible in screen shares; turn it off in General if that matters.
 
-More detail in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+More in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ---
 
@@ -186,12 +229,13 @@ More detail in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 | Setup | What leaves your Mac |
 |---|---|
-| Ollama + local whisper | **Nothing.** Audio, transcript, screenshots and answers stay on your Mac. |
-| Free cloud API or Claude | The recent transcript (last 24 lines), your resume/job description and any screenshot you add go to that provider for each answer. |
-| Speechmatics | Live audio from your mic and system audio is streamed to Speechmatics while listening. |
+| Ollama + local whisper | **Nothing.** Audio, transcript, screenshots, resume and answers stay on your Mac. |
+| Free cloud API or Claude | For each answer: the recent transcript (24 lines), your name/role/company, resume, job description and any screenshot you add. For a recap: that session's text. |
+| Speechmatics | Live audio from your mic and system audio while an interview runs. |
 
-Sessions are saved in `~/Documents/Overlay Sessions/`; delete that folder to remove them. Settings live in
-`~/Library/Application Support/Overlay/` (`keys.bin` there is Keychain-encrypted). No analytics, no server.
+The microphone and system audio are only captured while an interview runs. Sessions are in
+`~/Documents/Overlay Sessions/` (*move to Trash* in the app sends them to the Trash, so they can be restored).
+Settings are in `~/Library/Application Support/Overlay/`; `keys.bin` there is Keychain-encrypted.
 
 ---
 
@@ -199,15 +243,16 @@ Sessions are saved in `~/Documents/Overlay Sessions/`; delete that folder to rem
 
 | Problem | Fix |
 |---|---|
-| "macOS can't verify Overlay" | System Settings → Privacy & Security → **Open Anyway**. Or install with the one-line command. |
-| A shortcut does nothing | Settings → Shortcuts shows "taken by another app" next to it. Record a different one. |
-| "Ollama isn't running" | Open the Ollama app (or `ollama serve`). |
-| Screenshot ignored with Ollama | No vision model: Setup → download `gemma3:4b`, or `ollama pull gemma3:4b`. |
-| "not listening" / no "Them" lines | Allow **Screen Recording** (system audio comes through it) and **Microphone**, then restart Overlay. |
-| Your own words show up as "Them" | Your speakers are feeding the mic. Wear headphones. |
-| The panel shows in a screen share | The pill says **VISIBLE**: press your hidden-mode shortcut (⇧⌘P). If it still shows, the sharing tool reads the display hardware directly. |
-| Can't find the panel | Your show/hide shortcut, or ◐ → Show / Hide. |
-| Permission prompt names "Terminal" or another app | You started Overlay from that app with `npm start`. Use the installed Overlay.app so permissions belong to Overlay. |
+| "macOS can't verify Overlay" | System Settings → Privacy & Security → **Open Anyway**, or install with the one-line command. |
+| ⌥Space opens ChatGPT too | That's ChatGPT's key. Shortcuts → pick **⌃ Space** (the default) or record another. |
+| A shortcut does nothing | Shortcuts shows *taken by another app* or *also used by …*. Record a different one. |
+| Main window doesn't appear | Press your show/hide shortcut or click Overlay in the Dock; it switches you to the window even from a full-screen app. |
+| "Ollama isn't running" | AI models → **Start Ollama** (or open the Ollama app). |
+| Screenshot ignored with Ollama | No vision model: AI models → download `gemma3:4b`. |
+| "not listening" / no "Them" lines | Listening → allow **Screen Recording** (system audio comes through it) and **Microphone**, then restart Overlay. |
+| Your own words show up as "Them" | Your speakers feed the mic. Wear headphones. |
+| Resume shows "No text found" | It's a scanned image PDF. Paste the text into the box instead. |
+| The popup shows in a screen share | The pill says **VISIBLE**: press ⇧⌘P, or turn hiding on in General. |
 
 ---
 
@@ -223,24 +268,29 @@ npm start          # run from source
 npm run dmg        # → release/Overlay.dmg and release/Overlay.app (ad-hoc signed)
 ```
 
-`scripts/build-mac.sh` packages with electron-builder, ad-hoc signs the app (electron-builder's own ad-hoc
-signing fails on recent macOS), and wraps it in a drag-to-Applications DMG with `hdiutil`.
+`scripts/build-mac.sh` packages with electron-builder, copies the app to a temp folder without extended
+attributes (iCloud-synced folders like Desktop add metadata that `codesign` rejects), ad-hoc signs it, and
+wraps it in a drag-to-Applications DMG with `hdiutil`.
 
 ---
 
 ## Tests
 
 ```bash
-npm test
+npm test     # 30 unit + live tests
+npm run e2e  # 18 end-to-end checks on the real app (needs Ollama running)
 ```
 
-| Test file | Checks |
+| Test | Checks |
 |---|---|
-| `chunker.test.ts` | Phrases are cut at pauses, short blips and silence are ignored, long speech is split, WAV header, whisper's `[BLANK_AUDIO]` tags removed |
-| `shortcuts.test.ts` | Recorded keys become correct accelerators (⌥Space, ⌃Space, Option-letters, arrows, punctuation); bare keys refused; labels in Apple's ⌃⌥⇧⌘ order |
-| `markdown.test.ts` | Model output can't inject HTML; code blocks, lists, bold, headings render |
-| `ai.test.ts` | Prompt contains style/resume/job; only 24 lines sent; clear errors without keys; **live:** real Ollama answer, warm start faster than cold and under 3 s, screenshot routed to a vision model or explained |
-| `stt.test.ts` | **live:** spoken audio (macOS `say`) transcribed and labelled by speaker; pressing answer mid-sentence still includes the last words |
+| `chunker.test.ts` | Phrases cut at pauses, blips and silence ignored, long speech split, WAV header, whisper tags removed |
+| `shortcuts.test.ts` | Recorded keys → accelerators (⌥Space, ⌃Space, Option-letters, arrows, punctuation); bare keys refused; ⌃⌥⇧⌘ labels |
+| `conflicts.test.ts` | ChatGPT's (Carbon) and macOS's (Cocoa) stored shortcuts decode correctly; **live:** finds this Mac's ChatGPT quick-bar key |
+| `resume.test.ts` | Reads text, a real PDF, Word and RTF; refuses unsupported, oversized and empty files |
+| `markdown.test.ts` | Model output can't inject HTML; code blocks, lists, bold, italics, headings |
+| `ai.test.ts` | Prompt has style/name/role/company/resume/job; 24-line limit; recap prompt replaces the interview prompt; clear errors without keys; **live:** real Ollama answer, warm start under 3 s, screenshots routed to a vision model |
+| `stt.test.ts` | **live:** spoken audio transcribed and labelled by speaker; answering mid-sentence keeps the last words |
+| `e2e.js` | Real app with a throwaway profile and the mic never opened: main window and Ready list → Start interview → popup and timer → live AI answer → minimize/expand → two-click end → session file → main window shows it → AI recap saved. `E2E_SHOTS=dir` saves the screenshots above. |
 
 Live tests skip themselves when Ollama or whisper.cpp isn't installed.
 
@@ -250,33 +300,35 @@ Live tests skip themselves when Ollama or whisper.cpp isn't installed.
 
 ```
 electron/
-  main.ts       window + invisibility, shortcuts, menu bar icon, permissions, system audio, screenshots, IPC
-  preload.ts    the small API the page is allowed to call
-  ai.ts         providers (Ollama, Gemini/Groq/OpenRouter, Claude), prompts, model warm-up and download
-  stt.ts        whisper-server process, per-speaker phrase queues, retry, speech-model download, Homebrew install
-  chunker.ts    splits 16 kHz audio into phrases at pauses; WAV encoding; transcript cleanup
-  settings.ts   settings.json, default shortcuts, Keychain-encrypted API keys
+  main.ts       main window + interview popup, start/end, shortcuts, menu bar, permissions, sessions, IPC
+  preload.ts    the small API the pages may call
+  ai.ts         providers (Ollama, Gemini/Groq/OpenRouter, Claude), prompts, recap, Ollama install/start/pull/delete
+  stt.ts        whisper-server process, phrase queues, retry, speech-model download, Homebrew install
+  chunker.ts    audio → phrases at pauses; WAV encoding; transcript cleanup
+  conflicts.ts  reads ChatGPT's and macOS's shortcuts to warn about clashes
+  resume.ts     PDF (unpdf) / Word / RTF (macOS textutil) / text → plain text
+  settings.ts   settings.json, default shortcuts, migration, Keychain-encrypted keys
 renderer/
-  index.html    main, setup and settings views
-  app.js        audio capture, transcription, answers, history, sessions, settings
-  setup.js      first-run setup and the shortcut recorder
+  home.html/js/css      the main window
+  overlay.html/js/css   the interview popup
   shortcuts.js  key press → accelerator, accelerator → ⌘⇧ label
   markdown.js   safe Markdown renderer
   pcm-worklet.js  audio → 16 kHz 16-bit PCM frames
-assets/         app icon (icns/png) and menu bar template icon
+assets/         app icon and menu bar icon
 scripts/build-mac.sh   build, sign, DMG
 install.sh      one-line installer
-test/           unit + live tests
-docs/ARCHITECTURE.md
+test/           unit, live and end-to-end tests
+docs/           ARCHITECTURE.md, screenshots
 ```
 
 ---
 
 ## Limitations
 
-- macOS on Apple Silicon only for the download. The code mostly works on Windows (content protection maps to
-  `WDA_EXCLUDEFROMCAPTURE`), but transcription, loopback audio and the build are Mac-only.
-- Not notarized by Apple, so the first launch of a downloaded copy needs **Open Anyway**.
+- Download is for Apple Silicon Macs. The code mostly works on Windows, but transcription, system audio and
+  the build are Mac-only.
+- Not notarized by Apple, so a downloaded copy needs **Open Anyway** once.
+- Scanned (image-only) PDF resumes have no text to read; paste the text instead.
 - Local whisper finds phrases with a loudness threshold; very noisy rooms can split or merge sentences.
 - Speaker labels come from the audio source (mic vs system audio), not voice recognition.
 

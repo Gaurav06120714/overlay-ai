@@ -7,24 +7,30 @@ export type CloudPreset = "gemini" | "groq" | "openrouter";
 export type Stt = "local" | "speechmatics" | "off";
 export type Mode = "general" | "coding" | "behavioral";
 
-export type Action = "toggle" | "answer" | "screenshot" | "chat" | "settings" | "hidden" | "prev" | "next" | "newSession";
+export type Action = "toggle" | "answer" | "screenshot" | "chat" | "hidden" | "prev" | "next" | "mute";
 export type Shortcuts = Record<Action, string>; // Electron accelerators, "" = turned off
 
+/** "toggle" works all the time; the rest only while an interview is running, so they never get in the way otherwise. */
+export const ALWAYS_ON: Action[] = ["toggle"];
+
 export const DEFAULT_SHORTCUTS: Shortcuts = {
-  toggle: "Alt+Space",
+  toggle: "Control+Space", // ⌥Space is the ChatGPT app's quick bar, so default to ⌃Space
   answer: "CommandOrControl+Enter",
   screenshot: "CommandOrControl+Alt+Enter",
   chat: "CommandOrControl+Shift+Space",
-  settings: "CommandOrControl+Shift+,",
   hidden: "CommandOrControl+Shift+P",
   prev: "Control+Command+Left",
   next: "Control+Command+Right",
-  newSession: "Control+Command+N",
+  mute: "Control+Command+M",
 };
 
 export interface Settings {
-  setupDone: boolean;
+  version: number;
   shortcuts: Shortcuts;
+  name: string;
+  role: string;
+  company: string;
+  resumeFile: string;
   provider: Provider;
   ollamaModel: string;
   ollamaVisionModel: string;
@@ -44,9 +50,14 @@ export interface Settings {
 export type KeyName = "anthropic" | "gemini" | "groq" | "openrouter" | "speechmatics";
 export const KEY_NAMES: KeyName[] = ["anthropic", "gemini", "groq", "openrouter", "speechmatics"];
 
+const VERSION = 2;
 const DEFAULTS: Settings = {
-  setupDone: false,
+  version: VERSION,
   shortcuts: DEFAULT_SHORTCUTS,
+  name: "",
+  role: "",
+  company: "",
+  resumeFile: "",
   provider: "ollama",
   ollamaModel: "qwen2.5-coder:7b",
   ollamaVisionModel: "gemma3:4b",
@@ -71,7 +82,11 @@ export function getSettings(): Settings {
   if (!cache) {
     try {
       const saved = JSON.parse(fs.readFileSync(file(), "utf8"));
-      cache = { ...DEFAULTS, ...saved, shortcuts: { ...DEFAULT_SHORTCUTS, ...saved.shortcuts } }; // new actions get defaults
+      const shortcuts = { ...DEFAULT_SHORTCUTS, ...saved.shortcuts }; // new actions get defaults
+      for (const k of Object.keys(shortcuts)) if (!(k in DEFAULT_SHORTCUTS)) delete shortcuts[k]; // drop removed actions
+      // v1 defaulted to ⌥Space, which also opens the ChatGPT app's quick bar: move existing installs to ⌃Space once.
+      if ((saved.version ?? 1) < 2 && shortcuts.toggle === "Alt+Space") shortcuts.toggle = DEFAULT_SHORTCUTS.toggle;
+      cache = { ...DEFAULTS, ...saved, shortcuts, version: VERSION };
     } catch { cache = { ...DEFAULTS }; }
   }
   return cache!;

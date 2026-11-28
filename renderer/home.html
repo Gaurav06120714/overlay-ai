@@ -1,0 +1,202 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:">
+  <title>Overlay</title>
+  <link rel="stylesheet" href="home.css">
+</head>
+<body>
+  <aside>
+    <div class="brand"><img src="../assets/icon.png" alt=""><b>Overlay</b></div>
+    <nav>
+      <a data-page="interview" class="active">Interview</a>
+      <a data-page="models">AI models</a>
+      <a data-page="listening">Listening</a>
+      <a data-page="shortcuts">Shortcuts</a>
+      <a data-page="sessions">Sessions</a>
+      <a data-page="general">General</a>
+    </nav>
+    <div class="aside-foot" id="version"></div>
+  </aside>
+
+  <main>
+    <div class="drag"></div>
+
+    <!-- ================= Interview ================= -->
+    <section id="page-interview">
+      <h1>Get ready</h1>
+      <p class="lead">Fill this in once. The small popup appears only when you start the interview, and your microphone is on only while it runs.</p>
+
+      <div class="grid">
+        <div class="card">
+          <h2>You</h2>
+          <label>Your name <input id="name" placeholder="e.g. Gaurav"></label>
+          <label>Role you're interviewing for <input id="role" placeholder="e.g. Software Engineer Intern"></label>
+          <label>Company <input id="company" placeholder="e.g. Google"></label>
+          <label>Interview type
+            <select id="mode">
+              <option value="general">General: short points to say out loud</option>
+              <option value="coding">Coding / technical: approach, code, complexity</option>
+              <option value="behavioral">Behavioral / HR: STAR stories from your resume</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="card">
+          <h2>Resume</h2>
+          <div id="drop" class="drop">
+            <div id="dropText">Drop your resume here<br><span class="muted">PDF, Word, RTF or text</span></div>
+            <button id="pickResume">Choose file…</button>
+          </div>
+          <div id="resumeInfo" class="muted"></div>
+          <textarea id="resume" rows="7" placeholder="…or paste your resume as text"></textarea>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Job description <span class="muted">(optional)</span></h2>
+        <textarea id="jobDescription" rows="4" placeholder="Paste the job posting so answers match what they're looking for"></textarea>
+      </div>
+
+      <div class="card">
+        <h2>Ready?</h2>
+        <div id="checks"></div>
+      </div>
+
+      <div class="start">
+        <button id="startBtn" class="primary big">Start interview</button>
+        <div class="muted" id="startHint"></div>
+      </div>
+    </section>
+
+    <!-- ================= AI models ================= -->
+    <section id="page-models" hidden>
+      <h1>AI models</h1>
+      <div class="card">
+        <label class="row"><input type="radio" name="provider" value="ollama"><span><b>Ollama</b>: free, runs on this Mac, works offline</span></label>
+        <label class="row"><input type="radio" name="provider" value="cloud"><span><b>Free cloud API</b>: Gemini, Groq or OpenRouter</span></label>
+        <label class="row"><input type="radio" name="provider" value="claude"><span><b>Claude</b>: paid API, best answers</span></label>
+      </div>
+
+      <div class="card" data-for="ollama">
+        <h2>Ollama</h2>
+        <div id="ollamaState"></div>
+        <div id="ollamaActions" class="actions"></div>
+        <div class="progress" id="ollamaProgress" hidden><div></div></div>
+        <div id="ollamaLog" class="muted mono"></div>
+        <h3>Installed models</h3>
+        <div id="ollamaInstalled"></div>
+        <h3>Download a model <span id="diskFree" class="muted"></span></h3>
+        <div id="ollamaRecommended"></div>
+      </div>
+
+      <div class="card" data-for="cloud">
+        <h2>Free cloud API</h2>
+        <label>Service <select id="cloudPreset"></select></label>
+        <div class="keyrow"><input id="cloudKey" type="password" placeholder="Paste API key"><button id="cloudKeySave">save</button><a href="#" id="cloudKeyLink">get a free key</a></div>
+        <div id="cloudKeyStatus" class="muted"></div>
+        <label>Model <select id="cloudModel"></select></label>
+        <div id="cloudModelStatus" class="muted"></div>
+      </div>
+
+      <div class="card" data-for="claude">
+        <h2>Claude</h2>
+        <label>Model <select id="claudeModel">
+          <option value="claude-opus-5-5">Claude Opus 5.5 (best)</option>
+          <option value="claude-sonnet-5-5">Claude Sonnet 5.5 (faster)</option>
+          <option value="claude-haiku-5-5">Claude Haiku 5.5 (fastest, cheapest)</option>
+        </select></label>
+        <div class="keyrow"><input id="anthropicKey" type="password" placeholder="sk-ant-…"><button id="anthropicKeySave">save</button><a href="#" data-url="https://console.anthropic.com/settings/keys">get a key</a></div>
+        <div id="anthropicKeyStatus" class="muted"></div>
+      </div>
+    </section>
+
+    <!-- ================= Listening ================= -->
+    <section id="page-listening" hidden>
+      <h1>Listening</h1>
+      <div class="card">
+        <label class="row"><input type="radio" name="stt" value="local"><span><b>Local whisper</b>: free, offline</span></label>
+        <label class="row"><input type="radio" name="stt" value="speechmatics"><span><b>Speechmatics</b>: cloud, free monthly hours</span></label>
+        <label class="row"><input type="radio" name="stt" value="off"><span><b>Off</b>: type questions instead</span></label>
+      </div>
+      <div class="card" data-stt="local">
+        <h2>Local whisper</h2>
+        <div class="line"><span>whisper.cpp <span id="whisperState"></span></span><button id="whisperBtn">install</button></div>
+        <div class="line"><span>English speech model, 148 MB <span id="modelState"></span></span><button id="modelBtn">download</button></div>
+        <div class="progress" id="speechProgress" hidden><div></div></div>
+        <div id="sttLog" class="muted mono"></div>
+      </div>
+      <div class="card" data-stt="speechmatics">
+        <h2>Speechmatics</h2>
+        <div class="keyrow"><input id="speechmaticsKey" type="password" placeholder="Speechmatics API key"><button id="speechmaticsKeySave">save</button><a href="#" data-url="https://portal.speechmatics.com/">get a free key</a></div>
+        <div id="speechmaticsKeyStatus" class="muted"></div>
+      </div>
+      <div class="card">
+        <h2>Permissions</h2>
+        <div class="line"><span>Microphone <span id="permMic"></span></span><button id="permMicBtn">allow</button></div>
+        <div class="line"><span>Screen Recording <span id="permScreen"></span></span><button id="permScreenBtn">open settings</button></div>
+        <p class="muted">Screen Recording lets Overlay hear the other side of the call and read screenshots. After turning it on, <a href="#" id="restartLink">restart Overlay</a>.
+        Asking for permission doesn't turn the mic on: it's only used while an interview runs. Wear headphones so your mic doesn't pick up the interviewer.</p>
+      </div>
+    </section>
+
+    <!-- ================= Shortcuts ================= -->
+    <section id="page-shortcuts" hidden>
+      <h1>Shortcuts</h1>
+      <div class="card">
+        <h2>Show / hide</h2>
+        <p class="muted">Works any time: opens this window, or shows / hides the popup during an interview.</p>
+        <div class="presets">
+          <button class="preset" data-accel="Control+Space">⌃ Space</button>
+          <button class="preset" data-accel="Alt+Space">⌥ Space</button>
+          <button class="preset" data-accel="Control+Alt+Space">⌃⌥ Space</button>
+        </div>
+        <div id="toggleState"></div>
+      </div>
+      <div class="card">
+        <h2>During an interview</h2>
+        <p class="muted">These only switch on while the popup is open, so they never get in the way otherwise. Click one, then press the new keys. Esc cancels, Backspace turns it off.</p>
+        <div id="shortcutList"></div>
+        <button id="resetShortcuts">reset all to defaults</button>
+      </div>
+    </section>
+
+    <!-- ================= Sessions ================= -->
+    <section id="page-sessions" hidden>
+      <h1>Sessions</h1>
+      <div class="sessions">
+        <div id="sessionList" class="list"></div>
+        <div class="viewer">
+          <div class="actions" id="sessionActions" hidden>
+            <button id="recapBtn" class="primary">AI recap</button>
+            <button id="revealBtn">show in Finder</button>
+            <button id="trashBtn">move to Trash</button>
+            <span id="recapState" class="muted"></span>
+          </div>
+          <div id="sessionView" class="md"><p class="muted">Pick a session. Each interview is saved here automatically.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= General ================= -->
+    <section id="page-general" hidden>
+      <h1>General</h1>
+      <div class="card">
+        <label class="row"><input type="checkbox" id="hiddenFromCapture"> Hide Overlay's windows from screen share and recordings</label>
+        <label class="row"><input type="checkbox" id="showTray"> Show the menu bar icon</label>
+        <label>Popup opacity <input type="range" id="opacity" min="0.3" max="1" step="0.05"></label>
+      </div>
+      <div class="card">
+        <h2>Where things are</h2>
+        <p class="muted">Sessions: <code>~/Documents/Overlay Sessions</code><br>Settings: <code>~/Library/Application Support/Overlay</code> (API keys are encrypted with your Keychain)</p>
+        <button id="quitBtn">Quit Overlay</button>
+      </div>
+    </section>
+  </main>
+
+  <script src="markdown.js"></script>
+  <script src="shortcuts.js"></script>
+  <script src="home.js"></script>
+</body>
+</html>

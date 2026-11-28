@@ -1,29 +1,46 @@
-import { contextBridge, ipcRenderer } from "electron";
+import { contextBridge, ipcRenderer, webUtils } from "electron";
 
 const call = (ch: string) => (...args: unknown[]) => ipcRenderer.invoke(ch, ...args);
 
-// Everything the page is allowed to do. The page never sees API keys.
+// Everything the pages are allowed to do. They never see API keys.
 contextBridge.exposeInMainWorld("overlay", {
   on: (ch: string, fn: (...args: unknown[]) => void) => ipcRenderer.on(ch, (_e, ...args) => fn(...args)),
+  // windows
   setClickThrough: call("set-click-through"),
   setFocusable: call("set-focusable"),
+  collapse: call("overlay:collapse"),
   quit: call("quit"),
   restart: call("restart"),
   copy: call("copy"),
   openUrl: call("open-url"),
+  // settings
   getSettings: call("settings:get"),
   setSettings: call("settings:set"),
   setKey: call("key:set"),
   applyShortcuts: call("shortcuts:apply"),
   setShortcut: call("shortcuts:set"),
   suspendShortcuts: call("shortcuts:suspend"),
+  knownShortcuts: call("shortcuts:known"),
   permissions: call("permissions:get"),
   requestPermission: call("permissions:request"),
+  // interview
+  startInterview: call("interview:start"),
+  endInterview: call("interview:end"),
+  requestEnd: call("interview:request-end"),
+  // resume
+  pickResume: call("resume:pick"),
+  readResumeFile: (file: File) => ipcRenderer.invoke("resume:read", webUtils.getPathForFile(file)),
+  // AI
   ollamaModels: call("models:ollama"),
   pullModel: call("models:pull"),
+  deleteModel: call("models:delete"),
   cloudModels: call("models:cloud"),
+  ollamaStatus: call("ollama:status"),
+  installOllama: call("ollama:install"),
+  startOllama: call("ollama:start"),
   ask: call("ask"),
   screenshot: call("screenshot"),
+  // transcription
   startLocalStt: call("stt:start-local"),
   stopLocalStt: call("stt:stop-local"),
   flushStt: call("stt:flush"),
@@ -31,5 +48,11 @@ contextBridge.exposeInMainWorld("overlay", {
   speechmaticsToken: call("stt:speechmatics-token"),
   downloadSpeechModel: call("stt:download-model"),
   installWhisper: call("stt:install-whisper"),
+  // sessions
   saveSession: call("session:save"),
+  listSessions: call("sessions:list"),
+  readSession: call("sessions:read"),
+  revealSession: call("sessions:reveal"),
+  trashSession: call("sessions:trash"),
+  recapSession: call("sessions:recap"),
 });

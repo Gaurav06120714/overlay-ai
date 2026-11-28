@@ -1,0 +1,243 @@
+// The interview popup. It only exists while an interview runs; the microphone is used only here.
+// `overlay` is the global from preload.ts; renderMarkdown and prettyAccelerator come from markdown.js / shortcuts.js.
+const $ = id => document.getElementById(id);
+let S = null;              // settings
+let started = Date.now();
+let transcript = [];       // { who: "me" | "them", text }
+let answers = [];          // { md, by, question }
+let idx = -1;
+let pendingShot = null;
+let micMuted = false;
+
+// ================= click-through: only controls take the mouse =================
+for (const el of document.querySelectorAll(".interactive, #answer")) {
+  el.addEventListener("mouseenter", () => overlay.setClickThrough(false));
+  el.addEventListener("mouseleave", () => { if (!chatOpen()) overlay.setClickThrough(true); });
+}
+
+// ================= status =================
+const k = a => prettyAccelerator(S.shortcuts[a]);
+function showStatus() {
+  $("priv").textContent = S.hiddenFromCapture ? "hidden" : "VISIBLE";
+  $("priv").className = "pill " + (S.hiddenFromCapture ? "on" : "off");
+  $("priv").title = (S.hiddenFromCapture ? "Hidden from screen share and recordings" : "Visible in screen share") + ` (${k("hidden")})`;
+  const model = S.provider === "ollama" ? S.ollamaModel : S.provider === "claude" ? S.claudeModel : (S.cloudModel || "pick a model");
+  $("who").textContent = model;
+  $("hint").textContent = `${k("answer")} answer · ${k("screenshot")} screenshot · ${k("chat")} type · ${k("mute")} mic · ${k("toggle")} show/hide · ${k("hidden")} hidden on/off`;
+}
+function setStt(text, cls) {
+  const failed = cls === "off";
+  $("stt").textContent = failed ? "not listening" : text;
+  $("stt").className = "pill " + cls;
+  $("notice").textContent = failed ? text : "";
+}
+setInterval(() => {
+  const s = Math.floor((Date.now() - started) / 1000);
+  $("timer").textContent = `● ${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+}, 1000);
+
+// ================= listening =================
+let live = { contexts: [], streams: [], sockets: [], mic: null, micSink: null };
+
+async function pcmStream(stream, onFrame) {
+  const ctx = new AudioContext();
+  await ctx.audioWorklet.addModule("pcm-worklet.js");
+  const node = new AudioWorkletNode(ctx, "pcm-framer");
+  node.port.onmessage = e => onFrame(e.data);
+  ctx.createMediaStreamSource(stream).connect(node);
+  live.contexts.push(ctx);
+  return ctx;
+}
+
+function speechmaticsSocket(who, jwt) {
+  const ws = new WebSocket(`wss://eu2.rt.speechmatics.com/v2?jwt=${encodeURIComponent(jwt)}`);
+  ws.binaryType = "arraybuffer";
+  ws.onopen = () => ws.send(JSON.stringify({
+    message: "StartRecognition",
+    audio_format: { type: "raw", encoding: "pcm_s16le", sample_rate: 16000 },
+    transcription_config: { language: "en", enable_partials: false, max_delay: 1 },
+  }));
+  ws.onmessage = e => {
+    const m = JSON.parse(e.data);
+    if (m.message === "AddTranscript" && m.metadata.transcript.trim()) addLine(who, m.metadata.transcript.trim());
+    if (m.message === "Error") setStt(`Speechmatics: ${m.reason}`, "off");
+  };
+  live.sockets.push(ws);
+  return frame => ws.readyState === 1 && ws.send(frame);
+}
+
+/** Opens the microphone. Muting stops the mic completely (the macOS mic indicator goes off), so unmuting opens it again. */
+async function startMic() {
+  const mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+  live.mic = { stream: mic, ctx: await pcmStream(mic, live.micSink) };
+}
+function stopMic() {
+  live.mic?.stream.getTracks().forEach(t => t.stop());
+  live.mic?.ctx.close();
+  live.mic = null;
+}
+
+async function startListening() {
+  if (S.stt === "off") return setStt(`listening off · ${k("chat")} to type`, "warn");
+  try {
+    let themSink;
+    if (S.stt === "local") {
+      const r = await overlay.startLocalStt();
+      if (!r.ok) return setStt(r.error, "off");
+      live.micSink = f => overlay.sttFrame("me", f);
+      themSink = f => overlay.sttFrame("them", f);
+    } else {
+      const r = await overlay.speechmaticsToken();
+      if (!r.ok) return setStt(r.error, "off");
+      live.micSink = speechmaticsSocket("me", r.jwt);
+      themSink = speechmaticsSocket("them", r.jwt);
+    }
+    if (!micMuted) await startMic();
+    const sys = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true }); // main process answers with system audio
+    sys.getVideoTracks().forEach(t => t.stop());
+    live.streams.push(sys);
+    await pcmStream(new MediaStream(sys.getAudioTracks()), themSink);
+    showListening();
+  } catch (e) {
+    setStt(`audio error: ${e.message}. Check Microphone + Screen Recording permission in the main window.`, "off");
+  }
+}
+function showListening() {
+  if (S.stt === "off") return;
+  setStt(micMuted ? "listening to them only" : "listening", micMuted ? "warn" : "on");
+}
+
+async function toggleMute() {
+  micMuted = !micMuted;
+  $("muteBtn").textContent = micMuted ? "mic off" : "mic on";
+  $("muteBtn").classList.toggle("muted", micMuted);
+  if (micMuted) stopMic(); else if (live.micSink) await startMic().catch(e => setStt(`mic: ${e.message}`, "off"));
+  showListening();
+}
+$("muteBtn").onclick = toggleMute;
+
+overlay.on("stt:text", (who, text) => addLine(who, text));
+function addLine(who, text) { transcript.push({ who, text }); renderTranscript(); saveSession(); }
+function renderTranscript() {
+  $("transcript").textContent = transcript.slice(-3).map(t => `${t.who === "me" ? "You" : "Them"}: ${t.text}`).join("\n");
+}
+
+// ================= answers =================
+function showAnswer(i) {
+  if (!answers.length) return;
+  idx = Math.max(0, Math.min(answers.length - 1, i));
+  const a = answers[idx];
+  $("answer").innerHTML = renderMarkdown(a.md);
+  $("pos").textContent = `${idx + 1}/${answers.length}`;
+  $("by").textContent = a.by ? `· ${a.by}` : "";
+}
+
+let streaming = null, firstAt = 0;
+overlay.on("answer:chunk", t => {
+  if (!streaming) return;
+  if (!firstAt) firstAt = performance.now();
+  streaming.md += t;
+  if (answers[idx] === streaming) { $("answer").innerHTML = renderMarkdown(streaming.md); $("answer").scrollTop = $("answer").scrollHeight; }
+});
+
+async function ask() {
+  // Transcribe whatever was said since the last pause first, so the question just asked is included.
+  if (S.stt === "local" && live.contexts.length) await overlay.flushStt();
+  const lastThem = [...transcript].reverse().find(t => t.who === "them");
+  const a = { md: "", by: "", question: lastThem?.text ?? (pendingShot ? "(screenshot)" : "(no question yet)") };
+  answers.push(a); streaming = a; showAnswer(answers.length - 1);
+  $("answer").innerHTML = `<p class="muted">Thinking${pendingShot ? " (with screenshot)" : ""}…</p>`;
+  const shot = pendingShot; pendingShot = null;
+  const t0 = performance.now(); firstAt = 0;
+  const r = await overlay.ask({ transcript: transcript.slice(-40), screenshot: shot });
+  if (r.cancelled) a.md ||= "_(cancelled)_";
+  else if (!r.ok) a.md += `\n\n**Couldn't answer:** ${r.error}`;
+  else a.by = `${r.by} · first word ${(((firstAt || performance.now()) - t0) / 1000).toFixed(1)} s`;
+  if (streaming === a) streaming = null;
+  if (answers[idx] === a) showAnswer(idx);
+  saveSession();
+}
+
+async function screenshot() {
+  pendingShot = await overlay.screenshot();
+  $("answer").innerHTML = pendingShot ? `<p>Screenshot added. Press <b>${k("answer")}</b> to ask.</p>` : `<p class="off">Screenshot failed. Allow Screen Recording in the main window.</p>`;
+}
+
+$("prevBtn").onclick = () => showAnswer(idx - 1);
+$("nextBtn").onclick = () => showAnswer(idx + 1);
+$("askBtn").onclick = ask;
+$("shotBtn").onclick = screenshot;
+$("copyBtn").onclick = () => { if (answers[idx]) { overlay.copy(answers[idx].md); flash($("copyBtn"), "copied"); } };
+function flash(el, text) { const old = el.textContent; el.textContent = text; setTimeout(() => (el.textContent = old), 1000); }
+
+// ================= session file (written by the main process) =================
+function sessionMarkdown() {
+  const who = [S.name, S.role && `for ${S.role}`, S.company && `at ${S.company}`].filter(Boolean).join(" ");
+  return [`# Interview ${new Date(started).toLocaleString()}`, who && `_${who}_`, "", "## Transcript", "",
+    ...transcript.map(t => `- **${t.who === "me" ? "You" : "Them"}:** ${t.text}`), "", "## Answers", "",
+    ...answers.flatMap((a, i) => [`### ${i + 1}. ${a.question}`, a.by ? `_${a.by}_` : "", "", a.md, ""])].join("\n");
+}
+let saveTimer;
+function saveSession() { clearTimeout(saveTimer); saveTimer = setTimeout(() => overlay.saveSession(sessionMarkdown()), 300); }
+
+// ================= minimize and end =================
+let collapsed = false;
+$("collapseBtn").onclick = () => {
+  collapsed = !collapsed;
+  document.body.classList.toggle("collapsed", collapsed);
+  $("collapseBtn").textContent = collapsed ? "+" : "–";
+  $("collapseBtn").title = collapsed ? "Expand" : "Minimize";
+  overlay.collapse(collapsed);
+};
+
+async function finish() {
+  clearTimeout(saveTimer);
+  if (transcript.length || answers.length) await overlay.saveSession(sessionMarkdown());
+  await overlay.endInterview();
+}
+// Two clicks so a stray click doesn't end the interview.
+let confirmTimer;
+$("endBtn").onclick = () => {
+  if ($("endBtn").classList.contains("confirm")) return finish();
+  $("endBtn").classList.add("confirm"); $("endBtn").textContent = "end?";
+  confirmTimer = setTimeout(() => { $("endBtn").classList.remove("confirm"); $("endBtn").textContent = "✕"; }, 3000);
+};
+overlay.on("request-end", finish);
+
+// ================= typed chat =================
+const chatOpen = () => $("chat").style.display === "block";
+function openChat() {
+  if (collapsed) $("collapseBtn").click();
+  $("chat").style.display = "block";
+  overlay.setClickThrough(false);
+  overlay.setFocusable(true).then(() => $("chat").focus());
+}
+function closeChat() {
+  $("chat").style.display = "none"; $("chat").value = "";
+  overlay.setFocusable(false); overlay.setClickThrough(true);
+}
+$("chat").addEventListener("keydown", e => {
+  if (e.key === "Escape") closeChat();
+  if (e.key === "Enter" && $("chat").value.trim()) { addLine("them", $("chat").value.trim()); closeChat(); ask(); }
+});
+
+// ================= hotkeys from main =================
+overlay.on("hotkey", name => {
+  if (name === "answer") { if (collapsed) $("collapseBtn").click(); ask(); }
+  if (name === "screenshot") screenshot();
+  if (name === "chat") openChat();
+  if (name === "prev") showAnswer(idx - 1);
+  if (name === "next") showAnswer(idx + 1);
+  if (name === "mute") toggleMute();
+});
+overlay.on("settings-changed", s => { S = s; showStatus(); });
+
+// ================= start =================
+(async () => {
+  const info = await overlay.getSettings();
+  S = info.settings;
+  started = info.interview?.started ?? Date.now();
+  showStatus();
+  $("answer").innerHTML = `<p class="muted">Press <b>${k("answer")}</b> (or the answer button) after a question. <b>${k("screenshot")}</b> adds a screenshot, <b>${k("chat")}</b> lets you type.</p>`;
+  startListening();
+})();

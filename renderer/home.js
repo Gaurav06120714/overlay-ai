@@ -1,0 +1,416 @@
+// The main app window. `overlay` is the global from preload.ts. This window never opens the microphone.
+const $ = id => document.getElementById(id);
+const $$ = sel => document.querySelectorAll(sel);
+let info = null, S = null;
+const GB = 1024 ** 3;
+
+async function refreshInfo() { info = await overlay.getSettings(); S = info.settings; }
+async function set(patch) { S = await overlay.setSettings(patch); }
+const debounce = (fn, ms = 400) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+
+// ================= navigation =================
+let page = "interview";
+function go(name) {
+  page = name;
+  $$("nav a").forEach(a => a.classList.toggle("active", a.dataset.page === name));
+  $$("main > section").forEach(s => (s.hidden = s.id !== `page-${name}`));
+  ({ interview: renderInterview, models: renderModels, listening: renderListening, shortcuts: renderShortcuts, sessions: renderSessions, general: renderGeneral })[name]();
+}
+$$("nav a").forEach(a => (a.onclick = () => go(a.dataset.page)));
+document.addEventListener("click", e => {
+  const a = e.target.closest("a[data-url]");
+  if (a) { e.preventDefault(); overlay.openUrl(a.dataset.url); }
+  const g = e.target.closest("a[data-go]");
+  if (g) { e.preventDefault(); go(g.dataset.go); }
+});
+
+// ================= Interview page =================
+for (const id of ["name", "role", "company", "resume", "jobDescription"]) $(id).oninput = debounce(() => set({ [id]: $(id).value }).then(renderChecks));
+$("mode").onchange = () => set({ mode: $("mode").value });
+
+async function renderInterview() {
+  await refreshInfo();
+  for (const id of ["name", "role", "company", "resume", "jobDescription", "mode"]) if (document.activeElement !== $(id)) $(id).value = S[id];
+  showResumeInfo();
+  renderChecks();
+  $("startHint").innerHTML = `Show / hide the popup any time with <b>${prettyAccelerator(S.shortcuts.toggle)}</b>.`;
+}
+
+function showResumeInfo() {
+  const words = S.resume.trim() ? S.resume.trim().split(/\s+/).length : 0;
+  $("resumeInfo").innerHTML = words ? `<span class="on">✓</span> ${esc(S.resumeFile || "Pasted resume")} · ${words} words read. You can edit the text below.` : "";
+}
+
+async function loadResume(promise) {
+  $("dropText").innerHTML = "Reading…";
+  const r = await promise;
+  $("dropText").innerHTML = `Drop your resume here<br><span class="muted">PDF, Word, RTF or text</span>`;
+  if (r.cancelled) return;
+  if (!r.ok) { $("resumeInfo").innerHTML = `<span class="off">${esc(r.error)}</span>`; return; }
+  S = r.settings;
+  $("resume").value = S.resume;
+  showResumeInfo();
+  renderChecks();
+}
+$("pickResume").onclick = () => loadResume(overlay.pickResume());
+const drop = $("drop");
+drop.ondragover = e => { e.preventDefault(); drop.classList.add("over"); };
+drop.ondragleave = () => drop.classList.remove("over");
+drop.ondrop = e => {
+  e.preventDefault(); drop.classList.remove("over");
+  const f = e.dataTransfer.files[0];
+  if (f) loadResume(overlay.readResumeFile(f));
+};
+document.addEventListener("dragover", e => e.preventDefault()); // don't navigate away when a file misses the box
+document.addEventListener("drop", e => e.preventDefault());
+
+/** The "Ready?" list: what works, what's missing, and a link to fix it. */
+async function renderChecks() {
+  const [ol, perms, known] = await Promise.all([overlay.ollamaStatus(), overlay.permissions(), overlay.knownShortcuts()]);
+  const models = ol.running ? (await overlay.ollamaModels()).models : [];
+  const checks = [];
+  const add = (state, what, fix = "") => checks.push(`<div class="check"><span class="dot ${state}"></span><span class="what">${what}</span>${fix}</div>`);
+  const fix = (pageName, label = "fix") => `<a href="#" data-go="${pageName}">${label}</a>`;
+
+  if (S.provider === "ollama") {
+    if (!ol.installed) add("off", "Ollama isn't installed", fix("models", "install"));
+    else if (!ol.running) add("warn", "Ollama is installed but not running", `<button id="startOllamaCheck">start it</button>`);
+    else if (!models.some(m => m.name === S.ollamaModel)) add("off", `Model <code>${esc(S.ollamaModel)}</code> isn't downloaded`, fix("models", "download one"));
+    else add("on", `AI: Ollama · <code>${esc(S.ollamaModel)}</code> (free, on this Mac)`);
+  } else if (S.provider === "cloud") {
+    const p = info.cloud[S.cloudPreset];
+    add(info.keys[S.cloudPreset] && S.cloudModel ? "on" : "off", info.keys[S.cloudPreset] && S.cloudModel ? `AI: ${p.name} · <code>${esc(S.cloudModel)}</code>` : `${p.name} needs a key and a model`, fix("models"));
+  } else add(info.keys.anthropic ? "on" : "off", info.keys.anthropic ? `AI: Claude · <code>${esc(S.claudeModel)}</code>` : "Claude needs an API key", fix("models"));
+
+  if (S.stt === "local") add(info.localStt.ok ? "on" : "off", info.localStt.ok ? "Listening: local whisper (free, on this Mac)" : "Local listening isn't set up", fix("listening", "set up"));
+  else if (S.stt === "speechmatics") add(info.keys.speechmatics ? "on" : "off", info.keys.speechmatics ? "Listening: Speechmatics" : "Speechmatics needs a key", fix("listening"));
+  else add("warn", "Listening is off: you'll type questions", fix("listening", "change"));
+
+  add(perms.microphone === "granted" ? "on" : "warn", perms.microphone === "granted" ? "Microphone allowed" : "Microphone permission not given yet", fix("listening", "allow"));
+  add(perms.screen === "granted" ? "on" : "warn", perms.screen === "granted" ? "Screen Recording allowed (hears the interviewer, reads screenshots)" : "Screen Recording not allowed: Overlay can't hear the interviewer or take screenshots", fix("listening", "allow"));
+  add(S.resume.trim() ? "on" : "warn", S.resume.trim() ? "Resume added" : "No resume yet (optional, but answers get much better with it)");
+  const clash = known[canonicalAccel(S.shortcuts.toggle)];
+  add(clash ? "warn" : "on", clash ? `${prettyAccelerator(S.shortcuts.toggle)} is also used by ${esc(clash)}` : `Show / hide shortcut: ${prettyAccelerator(S.shortcuts.toggle)}`, clash ? fix("shortcuts", "change") : "");
+  add(S.hiddenFromCapture ? "on" : "warn", S.hiddenFromCapture ? "Hidden from screen share" : "Overlay is VISIBLE in screen share", S.hiddenFromCapture ? "" : fix("general", "turn on"));
+
+  $("checks").innerHTML = checks.join("");
+  $("startOllamaCheck")?.addEventListener("click", async e => { e.target.disabled = true; e.target.textContent = "starting…"; await overlay.startOllama(); renderChecks(); });
+}
+
+/** Same normalisation as the main process uses for conflicts. */
+function canonicalAccel(a) {
+  if (!a) return "";
+  const parts = a.split("+"); const key = parts.pop().toUpperCase().replace(/^RETURN$/, "ENTER");
+  const map = { CommandOrControl: "Command", CmdOrCtrl: "Command", Cmd: "Command", Meta: "Command", Ctrl: "Control", Option: "Alt" };
+  const mods = new Set(parts.map(m => map[m] ?? m));
+  return [...["Command", "Control", "Alt", "Shift"].filter(m => mods.has(m)), key].join("+");
+}
+
+$("startBtn").onclick = () => overlay.startInterview();
+
+// ================= AI models page =================
+const RECOMMENDED = [
+  { name: "qwen2.5-coder:7b", gb: 4.7, note: "best for coding questions · 16 GB Macs" },
+  { name: "llama3.1:8b", gb: 4.9, note: "good all-rounder · 16 GB Macs" },
+  { name: "qwen2.5:3b", gb: 1.9, note: "fast and small · 8 GB Macs" },
+  { name: "gemma3:4b", gb: 3.3, note: "reads screenshots (vision)" },
+];
+
+$$("input[name=provider]").forEach(r => (r.onchange = async () => { await set({ provider: r.value }); renderModels(); }));
+$("claudeModel").onchange = () => set({ claudeModel: $("claudeModel").value });
+$("cloudPreset").onchange = async () => { await set({ cloudPreset: $("cloudPreset").value, cloudModel: "" }); renderCloud(); };
+$("cloudModel").onchange = () => set({ cloudModel: $("cloudModel").value });
+$("cloudKeyLink").onclick = e => { e.preventDefault(); overlay.openUrl(info.cloud[S.cloudPreset].keyUrl); };
+
+async function saveKey(name, inputId) {
+  const v = $(inputId).value;
+  if (!v.trim()) return;
+  info.keys = await overlay.setKey(name, v);
+  $(inputId).value = "";
+}
+$("anthropicKeySave").onclick = async () => { await saveKey("anthropic", "anthropicKey"); renderModels(); };
+$("cloudKeySave").onclick = async () => { await saveKey(S.cloudPreset, "cloudKey"); renderCloud(); };
+$("speechmaticsKeySave").onclick = async () => { await saveKey("speechmatics", "speechmaticsKey"); renderListening(); };
+
+async function renderModels() {
+  await refreshInfo();
+  document.querySelector(`input[name=provider][value=${S.provider}]`).checked = true;
+  $$("[data-for]").forEach(c => (c.hidden = c.dataset.for !== S.provider));
+  $("claudeModel").value = S.claudeModel;
+  $("anthropicKeyStatus").textContent = info.keys.anthropic ? "Key saved (encrypted in your Keychain)." : "No key saved.";
+  if (S.provider === "ollama") renderOllama();
+  if (S.provider === "cloud") renderCloud();
+}
+
+async function renderOllama() {
+  const st = await overlay.ollamaStatus();
+  const acts = $("ollamaActions"); acts.innerHTML = "";
+  const btn = (label, fn, cls = "") => { const b = document.createElement("button"); b.textContent = label; b.className = cls; b.onclick = fn; acts.append(b); return b; };
+  if (!st.installed) {
+    $("ollamaState").innerHTML = `<span class="off">Ollama isn't installed.</span> It's free and runs AI models on your Mac.`;
+    if (st.brew) btn("Install Ollama", installOllama, "primary");
+    btn("Download from ollama.com", () => overlay.openUrl("https://ollama.com/download"));
+  } else if (!st.running) {
+    $("ollamaState").innerHTML = `<span class="warn">Ollama is installed but not running.</span>`;
+    btn("Start Ollama", async e => { e.target.disabled = true; e.target.textContent = "starting…"; await overlay.startOllama(); renderOllama(); }, "primary");
+  } else $("ollamaState").innerHTML = `<span class="on">✓ Ollama is running.</span>`;
+
+  $("diskFree").textContent = `· ${(st.freeBytes / GB).toFixed(1)} GB free on this Mac`;
+  const r = st.running ? await overlay.ollamaModels() : { models: [] };
+  $("ollamaInstalled").innerHTML = r.models.length ? "" : `<p class="muted">${st.running ? "None yet. Download one below." : "Start Ollama to see your models."}</p>`;
+  for (const m of r.models) {
+    const row = document.createElement("div");
+    row.className = "model";
+    const isAns = m.name === S.ollamaModel, isVis = m.name === S.ollamaVisionModel;
+    row.innerHTML = `<span class="name"><code>${esc(m.name)}</code> <span class="muted">${(m.size / GB).toFixed(1)} GB</span>${m.vision ? '<span class="tag">vision</span>' : ""}${isAns ? '<span class="tag use">answers</span>' : ""}${isVis ? '<span class="tag use">screenshots</span>' : ""}</span>`;
+    const mk = (label, fn, cls = "") => { const b = document.createElement("button"); b.textContent = label; b.className = cls; b.onclick = fn; row.append(b); };
+    if (!isAns) mk("use for answers", async () => { await set({ ollamaModel: m.name }); renderOllama(); });
+    if (m.vision && !isVis) mk("use for screenshots", async () => { await set({ ollamaVisionModel: m.name }); renderOllama(); });
+    mk("delete", async e => {
+      if (e.target.textContent !== "sure?") { e.target.textContent = "sure?"; setTimeout(() => (e.target.textContent = "delete"), 3000); return; }
+      const d = await overlay.deleteModel(m.name);
+      if (!d.ok) $("ollamaLog").textContent = d.error;
+      renderOllama();
+    }, "danger");
+    $("ollamaInstalled").append(row);
+  }
+
+  $("ollamaRecommended").innerHTML = "";
+  for (const rec of RECOMMENDED.filter(x => !r.models.some(m => m.name === x.name))) {
+    const row = document.createElement("div");
+    row.className = "model";
+    const fits = st.freeBytes / GB > rec.gb + 1; // keep 1 GB spare so the Mac doesn't run out of room
+    row.innerHTML = `<span class="name"><code>${rec.name}</code> <span class="muted">${rec.gb} GB · ${rec.note}</span>${fits ? "" : ' <span class="off">· not enough free disk</span>'}</span>`;
+    const b = document.createElement("button");
+    b.textContent = "download"; b.disabled = !st.running || !fits;
+    b.onclick = () => pull(rec.name);
+    row.append(b);
+    $("ollamaRecommended").append(row);
+  }
+}
+
+async function installOllama() {
+  $$("#ollamaActions button").forEach(b => (b.disabled = true));
+  $("ollamaLog").textContent = "Installing with Homebrew… this takes a minute or two.";
+  const r = await overlay.installOllama();
+  $("ollamaLog").textContent = r.ok ? "" : r.error;
+  renderOllama();
+}
+
+async function pull(model) {
+  $$("#ollamaRecommended button").forEach(b => (b.disabled = true));
+  $("ollamaProgress").hidden = false;
+  const r = await overlay.pullModel(model);
+  $("ollamaProgress").hidden = true;
+  $("ollamaLog").textContent = r.ok ? `✓ ${model} downloaded.` : r.error;
+  if (r.ok) {
+    const installed = (await overlay.ollamaModels()).models;
+    const m = installed.find(x => x.name === model);
+    if (m?.vision) await set({ ollamaVisionModel: model }); else await set({ ollamaModel: model });
+  }
+  renderOllama();
+}
+
+async function renderCloud() {
+  await refreshInfo();
+  const preset = S.cloudPreset;
+  $("cloudPreset").innerHTML = Object.entries(info.cloud).map(([k, v]) => `<option value="${k}" ${k === preset ? "selected" : ""}>${v.name}</option>`).join("");
+  $("cloudKeyStatus").textContent = info.keys[preset] ? "Key saved (encrypted in your Keychain)." : `No ${info.cloud[preset].name} key saved.`;
+  $("cloudModel").innerHTML = "";
+  if (!info.keys[preset]) { $("cloudModelStatus").textContent = "Save a key to load the model list."; return; }
+  $("cloudModelStatus").textContent = "Loading models…";
+  const r = await overlay.cloudModels(preset);
+  if (!r.ok) { $("cloudModelStatus").textContent = r.error; return; }
+  const list = preset === "openrouter" ? r.models.filter(m => m.endsWith(":free")) : r.models;
+  $("cloudModel").innerHTML = `<option value="">choose…</option>` + list.map(m => `<option ${m === S.cloudModel ? "selected" : ""}>${esc(m)}</option>`).join("");
+  $("cloudModelStatus").textContent = `${list.length} models${preset === "openrouter" ? " (free ones only)" : ""}.`;
+}
+
+// ================= Listening page =================
+$$("input[name=stt]").forEach(r => (r.onchange = async () => { await set({ stt: r.value }); renderListening(); }));
+
+async function renderListening() {
+  await refreshInfo();
+  document.querySelector(`input[name=stt][value=${S.stt}]`).checked = true;
+  $$("[data-stt]").forEach(c => (c.hidden = c.dataset.stt !== S.stt));
+  const st = info.localStt;
+  $("whisperState").innerHTML = st.binary ? `<span class="on">✓ installed</span>` : st.brew ? `<span class="warn">not installed</span>` : `<span class="off">needs Homebrew (brew.sh)</span>`;
+  $("whisperBtn").hidden = !!st.binary || !st.brew;
+  $("modelState").innerHTML = st.model ? `<span class="on">✓ downloaded</span>` : `<span class="warn">not downloaded</span>`;
+  $("modelBtn").hidden = !!st.model;
+  $("speechmaticsKeyStatus").textContent = info.keys.speechmatics ? "Key saved (encrypted in your Keychain)." : "No key saved.";
+  showPermissions(info.permissions);
+}
+$("whisperBtn").onclick = async () => {
+  $("whisperBtn").disabled = true;
+  $("sttLog").textContent = "Installing with Homebrew… this can take a minute.";
+  const r = await overlay.installWhisper();
+  $("whisperBtn").disabled = false;
+  $("sttLog").textContent = r.ok ? "" : r.error;
+  renderListening();
+};
+$("modelBtn").onclick = async () => {
+  $("modelBtn").disabled = true; $("speechProgress").hidden = false;
+  const r = await overlay.downloadSpeechModel();
+  $("modelBtn").disabled = false; $("speechProgress").hidden = true;
+  $("sttLog").textContent = r.ok ? "" : r.error;
+  renderListening();
+};
+
+function showPermissions(p) {
+  const txt = s => s === "granted" ? `<span class="on">✓ allowed</span>` : s === "denied" ? `<span class="off">blocked</span>` : `<span class="warn">not set</span>`;
+  $("permMic").innerHTML = txt(p.microphone);
+  $("permScreen").innerHTML = txt(p.screen);
+  $("permMicBtn").hidden = p.microphone === "granted";
+  $("permScreenBtn").hidden = p.screen === "granted";
+}
+$("permMicBtn").onclick = async () => {
+  const p = await overlay.requestPermission("microphone");
+  if (p.microphone === "denied") overlay.openUrl("x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone");
+  showPermissions(p);
+};
+$("permScreenBtn").onclick = async () => showPermissions(await overlay.requestPermission("screen"));
+$("restartLink").onclick = e => { e.preventDefault(); overlay.restart(); };
+setInterval(async () => { if (page === "listening" && document.hasFocus()) showPermissions(await overlay.permissions()); }, 2000);
+
+// ================= Shortcuts page =================
+const ACTION_LABELS = {
+  answer: "Answer now", screenshot: "Add screenshot", chat: "Type a question", mute: "Microphone on / off",
+  hidden: "Hidden from screen share on / off", prev: "Previous answer", next: "Next answer",
+};
+let recording = false;
+
+function recordShortcut(btn) {
+  return new Promise(async resolve => {
+    recording = true;
+    const label = btn.textContent;
+    btn.textContent = "press keys…"; btn.classList.add("recording");
+    await overlay.suspendShortcuts(); // so pressing an existing shortcut doesn't fire it
+    const onKey = e => {
+      e.preventDefault(); e.stopPropagation();
+      const acc = toAccelerator(e);
+      if (acc === null && e.code !== "Escape") return;
+      document.removeEventListener("keydown", onKey, true);
+      recording = false;
+      btn.classList.remove("recording"); btn.textContent = label;
+      resolve(e.code === "Escape" ? null : acc);
+    };
+    document.addEventListener("keydown", onKey, true);
+  });
+}
+
+function stateText(i) {
+  const clash = i.conflict ? ` <span class="warn">also used by ${esc(i.conflict)}</span>` : "";
+  return ({ ok: '<span class="on">✓ active</span>', waiting: '<span class="muted">active during interviews</span>', taken: '<span class="off">taken by another app</span>', invalid: '<span class="off">not allowed</span>', off: '<span class="muted">off</span>' })[i.status] + clash;
+}
+
+async function renderShortcuts(states) {
+  await refreshInfo();
+  states ??= await overlay.applyShortcuts();
+  const known = await overlay.knownShortcuts();
+  $$(".preset").forEach(b => {
+    b.classList.toggle("selected", b.dataset.accel === S.shortcuts.toggle);
+    const clash = known[canonicalAccel(b.dataset.accel)];
+    b.textContent = prettyAccelerator(b.dataset.accel).replace("Space", " Space") + (clash ? ` · used by ${clash}` : "");
+  });
+  $("toggleState").innerHTML = `Now: <b>${prettyAccelerator(S.shortcuts.toggle)}</b> · ${stateText(states.toggle)} <button id="recordToggle" class="keycap">record your own</button>`;
+  $("recordToggle").onclick = async e => changeShortcut("toggle", e.currentTarget);
+  const list = $("shortcutList"); list.innerHTML = "";
+  for (const [action, label] of Object.entries(ACTION_LABELS)) {
+    const row = document.createElement("div");
+    row.className = "sc";
+    row.innerHTML = `<span>${label}</span><button class="keycap">${prettyAccelerator(S.shortcuts[action])}</button><span class="state">${stateText(states[action])}</span>`;
+    row.querySelector("button").onclick = e => changeShortcut(action, e.currentTarget);
+    list.append(row);
+  }
+}
+async function changeShortcut(action, btn) {
+  const acc = await recordShortcut(btn);
+  renderShortcuts(acc === null ? await overlay.applyShortcuts() : await overlay.setShortcut(action, acc));
+}
+$$(".preset").forEach(b => (b.onclick = async () => renderShortcuts(await overlay.setShortcut("toggle", b.dataset.accel))));
+$("resetShortcuts").onclick = async () => { await set({ shortcuts: info.defaults }); renderShortcuts(); };
+
+// ================= Sessions page =================
+let current = null;
+async function renderSessions(select) {
+  const sessions = await overlay.listSessions();
+  const list = $("sessionList");
+  list.innerHTML = sessions.length ? "" : `<p class="muted" style="padding:8px">No interviews yet.</p>`;
+  for (const s of sessions) {
+    const a = document.createElement("a");
+    a.innerHTML = `${esc(s.name.replace(/\.md$/, "").replace(/^\d{4}-\d\d-\d\d \d\d-\d\d ?/, "") || "Interview")}<div class="when">${new Date(s.mtime).toLocaleString()}</div>`;
+    a.onclick = () => openSession(s.name);
+    a.dataset.name = s.name;
+    list.append(a);
+  }
+  if (select || current) openSession(select || current);
+}
+async function openSession(name) {
+  if (name !== current) $("recapState").textContent = ""; // keep "✓ saved" when re-showing the same session
+  current = name;
+  $$("#sessionList a").forEach(a => a.classList.toggle("active", a.dataset.name === name));
+  const md = await overlay.readSession(name);
+  if (!md) { $("sessionView").innerHTML = `<p class="muted">This session is gone.</p>`; $("sessionActions").hidden = true; return; }
+  $("sessionActions").hidden = false;
+  $("sessionView").innerHTML = renderMarkdown(md);
+}
+let recapText = "";
+$("recapBtn").onclick = async () => {
+  if (!current) return;
+  $("recapBtn").disabled = true; $("recapState").textContent = "Writing the recap…";
+  const before = (await overlay.readSession(current)).split("\n## Recap\n")[0];
+  recapText = "";
+  const view = $("sessionView");
+  const onChunk = t => { recapText += t; view.innerHTML = renderMarkdown(`${before}\n\n## Recap\n\n${recapText}`); view.parentElement.scrollTop = view.parentElement.scrollHeight; };
+  recapListener = onChunk;
+  const r = await overlay.recapSession(current);
+  recapListener = null;
+  $("recapBtn").disabled = false;
+  $("recapState").textContent = r.ok ? `✓ saved · ${r.by}` : r.error;
+  if (r.ok) openSession(current);
+};
+let recapListener = null;
+overlay.on("recap:chunk", t => recapListener?.(t));
+$("revealBtn").onclick = () => current && overlay.revealSession(current);
+$("trashBtn").onclick = async e => {
+  if (e.target.textContent !== "sure?") { e.target.textContent = "sure?"; setTimeout(() => (e.target.textContent = "move to Trash"), 3000); return; }
+  await overlay.trashSession(current);
+  current = null;
+  $("sessionView").innerHTML = `<p class="muted">Moved to the Trash.</p>`;
+  $("sessionActions").hidden = true;
+  e.target.textContent = "move to Trash";
+  renderSessions();
+};
+
+// ================= General page =================
+async function renderGeneral() {
+  await refreshInfo();
+  $("hiddenFromCapture").checked = S.hiddenFromCapture;
+  $("showTray").checked = S.showTray;
+  $("opacity").value = S.opacity;
+}
+$("hiddenFromCapture").onchange = () => set({ hiddenFromCapture: $("hiddenFromCapture").checked });
+$("showTray").onchange = () => set({ showTray: $("showTray").checked });
+$("opacity").oninput = () => set({ opacity: Number($("opacity").value) });
+$("quitBtn").onclick = () => overlay.quit();
+
+// ================= events from the main process =================
+overlay.on("progress", (kind, fraction, status) => {
+  if (kind === "whisper") { $("sttLog").textContent = status; return; }
+  if (kind === "ollama-install") { $("ollamaLog").textContent = status; return; }
+  const bar = $(kind === "ollama" ? "ollamaProgress" : "speechProgress");
+  bar.firstElementChild.style.width = `${Math.round(Math.max(0, fraction) * 100)}%`;
+  if (kind === "ollama" && status) $("ollamaLog").textContent = `${status}${fraction > 0 ? ` ${Math.round(fraction * 100)}%` : ""}`;
+});
+overlay.on("interview-ended", file => { go("sessions"); renderSessions(file); });
+overlay.on("settings-changed", s => { S = s; });
+window.addEventListener("focus", () => { if (page === "interview") renderChecks(); });
+
+// ================= start =================
+(async () => {
+  await refreshInfo();
+  $("version").textContent = `Version ${info.version}`;
+  go("interview");
+})();

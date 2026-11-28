@@ -1,134 +1,186 @@
-import { app, BrowserWindow, globalShortcut, ipcMain, desktopCapturer, screen, session, shell, Tray, Menu, nativeImage, clipboard, systemPreferences } from "electron";
+import { app, BrowserWindow, globalShortcut, ipcMain, desktopCapturer, screen, session, shell, Tray, Menu, nativeImage, clipboard, systemPreferences, dialog } from "electron";
 import fs from "node:fs";
 import path from "node:path";
-import { getSettings, updateSettings, setKey, getKey, keyStatus, DEFAULT_SHORTCUTS, type Settings, type KeyName, type CloudPreset, type Action } from "./settings";
-import { streamAnswer, ollamaModels, cloudModels, warmOllama, pullOllama, CLOUD, type AskRequest } from "./ai";
+import { getSettings, updateSettings, setKey, getKey, keyStatus, DEFAULT_SHORTCUTS, ALWAYS_ON, type Settings, type KeyName, type CloudPreset, type Action } from "./settings";
+import { streamAnswer, ollamaModels, cloudModels, warmOllama, pullOllama, deleteOllama, ollamaStatus, installOllama, startOllama, CLOUD, RECAP_SYSTEM, type AskRequest } from "./ai";
 import { startLocalStt, stopLocalStt, pushFrame, flushLocalStt, speechmaticsToken, localSttStatus, modelDir, downloadSpeechModel, installWhisper } from "./stt";
+import { knownShortcuts, canonical } from "./conflicts";
+import { readResume, RESUME_TYPES } from "./resume";
 
 app.setName("Overlay"); // keeps settings in ~/Library/Application Support/Overlay for dev and packaged builds
 
-let win: BrowserWindow;
-let tray: Tray | undefined;
-let answering: AbortController | undefined;
+const RENDERER = path.join(__dirname, "../../renderer");
 const ASSETS = path.join(__dirname, "../../assets");
+const sessionsDir = () => path.join(app.getPath("documents"), "Overlay Sessions");
 
-const send = (ch: string, ...args: unknown[]) => { if (win && !win.isDestroyed()) win.webContents.send(ch, ...args); };
+let home: BrowserWindow | undefined;      // the main app: profile, resume, models, settings, sessions
+let overlay: BrowserWindow | undefined;   // the mini popup, only while an interview runs
+let tray: Tray | undefined;
+let quitting = false;
+let answering: AbortController | undefined;
+let interview: { started: number; file: string } | undefined;
 
-// ---------------- window ----------------
+const alive = (w?: BrowserWindow): w is BrowserWindow => !!w && !w.isDestroyed();
+const toHome = (ch: string, ...a: unknown[]) => { if (alive(home)) home.webContents.send(ch, ...a); };
+const toOverlay = (ch: string, ...a: unknown[]) => { if (alive(overlay)) overlay.webContents.send(ch, ...a); };
+const logConsole = (w: BrowserWindow, tag: string) =>
+  w.webContents.on("console-message", (e: Electron.Event<Electron.WebContentsConsoleMessageEventParams>) => console.log(`[${tag}] ${e.message} (line ${e.lineNumber})`));
+
+// ================= main app window =================
+
+function showHome() {
+  if (!alive(home)) {
+    home = new BrowserWindow({
+      width: 1040, height: 720, minWidth: 860, minHeight: 580, show: false,
+      titleBarStyle: "hiddenInset", backgroundColor: "#121216", title: "Overlay",
+      webPreferences: { preload: path.join(__dirname, "preload.js") },
+    });
+    home.setContentProtection(getSettings().hiddenFromCapture);
+    logConsole(home, "home");
+    home.loadFile(path.join(RENDERER, "home.html"));
+    home.once("ready-to-show", () => { home?.show(); app.focus({ steal: true }); });
+    home.on("close", e => { if (!quitting) { e.preventDefault(); home?.hide(); } }); // keep running in the menu bar
+  } else { home.show(); home.focus(); app.focus({ steal: true }); } // switches to the window even from a full-screen app
+  if (!interview) app.dock?.show();
+}
+
+// ================= interview popup =================
 
 function createOverlay() {
   const s = getSettings();
   const { width } = screen.getPrimaryDisplay().workAreaSize;
   const pos = s.position ?? { x: Math.round(width / 2 - 280), y: 40 };
-  win = new BrowserWindow({
+  overlay = new BrowserWindow({
     width: 560, height: 500, x: pos.x, y: pos.y,
     transparent: true, frame: false, hasShadow: false, resizable: false,
     alwaysOnTop: true, skipTaskbar: true, hiddenInMissionControl: true,
     type: "panel", focusable: false, show: false,
     webPreferences: { preload: path.join(__dirname, "preload.js") },
   });
-  win.setContentProtection(s.hiddenFromCapture);       // the invisibility: excluded from screen share, recording, screenshots
-  win.setAlwaysOnTop(true, "screen-saver");            // above full-screen apps
-  win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
-  win.setIgnoreMouseEvents(true, { forward: true });   // click-through except over controls
-  win.setOpacity(s.opacity);
-  win.on("moved", () => { const [x, y] = win.getPosition(); updateSettings({ position: { x, y } }); });
-  win.webContents.on("console-message", (e: Electron.Event<Electron.WebContentsConsoleMessageEventParams>) =>
-    console.log(`[renderer] ${e.message} (line ${e.lineNumber})`));
-  win.loadFile(path.join(__dirname, "../../renderer/index.html"));
-  win.once("ready-to-show", () => win.showInactive());
+  overlay.setContentProtection(s.hiddenFromCapture);       // the invisibility: excluded from screen share, recording, screenshots
+  overlay.setAlwaysOnTop(true, "screen-saver");            // above full-screen apps
+  overlay.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+  overlay.setIgnoreMouseEvents(true, { forward: true });   // click-through except over controls
+  overlay.setOpacity(s.opacity);
+  overlay.on("moved", () => { if (alive(overlay)) { const [x, y] = overlay.getPosition(); updateSettings({ position: { x, y } }); } });
+  logConsole(overlay, "overlay");
+  overlay.loadFile(path.join(RENDERER, "overlay.html"));
+  overlay.once("ready-to-show", () => overlay?.showInactive());
 }
 
-function setHidden(on: boolean) {
-  updateSettings({ hiddenFromCapture: on });
-  win.setContentProtection(on);
-  send("settings-changed", getSettings());
+function sessionFileName() {
+  const d = new Date(), p = (n: number) => String(n).padStart(2, "0");
+  const label = (getSettings().company || "Interview").replace(/[^\w -]/g, "").slice(0, 40).trim() || "Interview";
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}-${p(d.getMinutes())} ${label}.md`;
+}
+
+function startInterview() {
+  if (interview) { overlay?.showInactive(); return; }
+  interview = { started: Date.now(), file: sessionFileName() };
+  home?.hide();
+  app.dock?.hide();
+  createOverlay();
+  applyShortcuts();
+  warmUp();
   refreshTray();
 }
 
-function toggleVisible() { win.isVisible() ? win.hide() : win.showInactive(); }
-function openSettings() { if (!win.isVisible()) win.showInactive(); send("open-settings"); }
+/** Ends the interview: the popup (and with it the microphone and system audio) goes away, the main app comes back. */
+function endInterview() {
+  if (!interview) return;
+  const file = interview.file;
+  interview = undefined;
+  answering?.abort();
+  stopLocalStt();
+  if (alive(overlay)) overlay.destroy();
+  overlay = undefined;
+  applyShortcuts();
+  refreshTray();
+  showHome();
+  toHome("interview-ended", file);
+}
 
-// ---------------- menu bar icon ----------------
+/** Asks the popup to save the session first, then ends (or ends anyway if it doesn't answer). */
+function requestEnd() {
+  if (!alive(overlay)) return endInterview();
+  toOverlay("request-end");
+  setTimeout(() => { if (interview) endInterview(); }, 2000);
+}
+
+function setHidden(on: boolean) {
+  const s = updateSettings({ hiddenFromCapture: on });
+  for (const w of [home, overlay]) if (alive(w)) w.setContentProtection(on);
+  toHome("settings-changed", s); toOverlay("settings-changed", s);
+  refreshTray();
+}
+
+// ================= menu bar icon =================
 
 function refreshTray() {
   const s = getSettings();
   if (!s.showTray) { tray?.destroy(); tray = undefined; return; }
   if (!tray) {
     const icon = nativeImage.createFromPath(path.join(ASSETS, "trayTemplate.png"));
-    icon.setTemplateImage(true); // macOS tints it for light/dark menu bars
+    icon.setTemplateImage(true);
     tray = new Tray(icon);
     tray.setToolTip("Overlay");
   }
-  const k = (a: Action) => (s.shortcuts[a] ? `   ${pretty(s.shortcuts[a])}` : "");
   tray.setContextMenu(Menu.buildFromTemplate([
-    { label: `Show / Hide${k("toggle")}`, click: toggleVisible },
-    { label: `Hidden from screen share${k("hidden")}`, type: "checkbox", checked: s.hiddenFromCapture, click: i => setHidden(i.checked) },
-    { label: `Settings…${k("settings")}`, click: openSettings },
-    { label: "Setup…", click: () => { if (!win.isVisible()) win.showInactive(); send("open-setup"); } },
-    { label: "Open saved sessions", click: () => { fs.mkdirSync(sessionsDir(), { recursive: true }); shell.openPath(sessionsDir()); } },
+    { label: "Open Overlay", click: showHome },
+    interview ? { label: "End interview", click: requestEnd } : { label: "Start interview", click: startInterview },
+    { label: "Hidden from screen share", type: "checkbox", checked: s.hiddenFromCapture, click: i => setHidden(i.checked) },
     { type: "separator" },
     { label: "Quit Overlay", click: () => app.quit() },
   ]));
 }
 
-const pretty = (accel: string) => accel
-  .replace(/CommandOrControl|Command|Cmd/g, "⌘").replace(/Control|Ctrl/g, "⌃").replace(/Alt|Option/g, "⌥").replace(/Shift/g, "⇧")
-  .replace(/Enter|Return/g, "↵").replace(/Space/g, "Space").replace(/Left/g, "←").replace(/Right/g, "→").replace(/Up/g, "↑").replace(/Down/g, "↓")
-  .replace(/\+/g, "");
+// ================= shortcuts =================
 
-// ---------------- system audio ----------------
-
-// The page calls getDisplayMedia(); we answer with the screen plus loopback (system) audio.
-function enableLoopback() {
-  session.defaultSession.setDisplayMediaRequestHandler(async (_req, cb) => {
-    const [src] = await desktopCapturer.getSources({ types: ["screen"] });
-    cb(src ? { video: src, audio: "loopback" } : {});
-  });
-}
-
-// ---------------- shortcuts ----------------
-
-type ShortcutState = "ok" | "taken" | "invalid" | "off";
+type ShortcutInfo = { status: "ok" | "taken" | "invalid" | "off" | "waiting"; conflict?: string };
 const ACTIONS: Record<Action, () => void> = {
-  toggle: toggleVisible,
-  answer: () => send("hotkey", "answer"),
-  screenshot: () => send("hotkey", "screenshot"),
-  chat: () => send("hotkey", "chat"),
-  settings: openSettings,
+  toggle: () => (interview ? (overlay?.isVisible() ? overlay.hide() : overlay?.showInactive()) : showHome()),
+  answer: () => toOverlay("hotkey", "answer"),
+  screenshot: () => toOverlay("hotkey", "screenshot"),
+  chat: () => toOverlay("hotkey", "chat"),
   hidden: () => setHidden(!getSettings().hiddenFromCapture),
-  prev: () => send("hotkey", "prev"),
-  next: () => send("hotkey", "next"),
-  newSession: () => send("hotkey", "new-session"),
+  prev: () => toOverlay("hotkey", "prev"),
+  next: () => toOverlay("hotkey", "next"),
+  mute: () => toOverlay("hotkey", "mute"),
 };
 
-/** (Re)registers every shortcut from settings. Returns how each one went so the UI can flag conflicts. */
-function applyShortcuts(): Record<Action, ShortcutState> {
-  globalShortcut.unregisterAll();
-  const step = 40;
-  const move = (dx: number, dy: number) => () => { const [x, y] = win.getPosition(); win.setPosition(x + dx, y + dy); };
-  globalShortcut.register("CommandOrControl+Shift+Up", move(0, -step));
-  globalShortcut.register("CommandOrControl+Shift+Down", move(0, step));
-  globalShortcut.register("CommandOrControl+Shift+Left", move(-step, 0));
-  globalShortcut.register("CommandOrControl+Shift+Right", move(step, 0));
+let known: { at: number; map: Record<string, string> } = { at: 0, map: {} };
+const conflicts = () => (Date.now() - known.at > 10000 ? (known = { at: Date.now(), map: knownShortcuts() }).map : known.map);
 
+/** Registers "toggle" always and the interview shortcuts only during an interview. Reports each one's state. */
+function applyShortcuts(): Record<Action, ShortcutInfo> {
+  globalShortcut.unregisterAll();
+  const info = {} as Record<Action, ShortcutInfo>;
   const { shortcuts } = getSettings();
-  const state = {} as Record<Action, ShortcutState>;
+  const others = conflicts();
+  if (interview) {
+    const step = 40;
+    const move = (dx: number, dy: number) => () => { if (alive(overlay)) { const [x, y] = overlay.getPosition(); overlay.setPosition(x + dx, y + dy); } };
+    globalShortcut.register("CommandOrControl+Shift+Up", move(0, -step));
+    globalShortcut.register("CommandOrControl+Shift+Down", move(0, step));
+    globalShortcut.register("CommandOrControl+Shift+Left", move(-step, 0));
+    globalShortcut.register("CommandOrControl+Shift+Right", move(step, 0));
+  }
   for (const action of Object.keys(ACTIONS) as Action[]) {
     const accel = shortcuts[action];
-    if (!accel) { state[action] = "off"; continue; }
-    try { state[action] = globalShortcut.register(accel, ACTIONS[action]) ? "ok" : "taken"; }
-    catch { state[action] = "invalid"; }
+    if (!accel) { info[action] = { status: "off" }; continue; }
+    const conflict = others[canonical(accel)];
+    const active = interview || ALWAYS_ON.includes(action);
+    try {
+      const ok = globalShortcut.register(accel, ACTIONS[action]);
+      if (ok && !active) globalShortcut.unregister(accel); // just checking it's free; it switches on when the interview starts
+      info[action] = { status: !ok ? "taken" : active ? "ok" : "waiting", conflict };
+    } catch { info[action] = { status: "invalid", conflict }; }
   }
   refreshTray();
-  return state;
+  return info;
 }
 
-// ---------------- sessions ----------------
-
-const sessionsDir = () => path.join(app.getPath("documents"), "Overlay Sessions");
-
-// ---------------- Ollama warm-up ----------------
+// ================= helpers =================
 
 let warmed = "";
 function warmUp() {
@@ -138,21 +190,26 @@ function warmUp() {
   warmOllama(s.ollamaModel).then(ok => { if (!ok) warmed = ""; });
 }
 
-// ---------------- permissions ----------------
+const permissions = () => ({
+  microphone: systemPreferences.getMediaAccessStatus("microphone"),
+  screen: systemPreferences.getMediaAccessStatus("screen"),
+});
 
-function permissions() {
-  return {
-    microphone: systemPreferences.getMediaAccessStatus("microphone"),
-    screen: systemPreferences.getMediaAccessStatus("screen"),
-  };
-}
+const safeName = (name: string) => path.join(sessionsDir(), path.basename(name)); // names come from the page: no paths
+const wrap = async <T>(fn: () => Promise<T>) => { try { return { ok: true as const, ...(await fn()) }; } catch (e) { return { ok: false as const, error: (e as Error).message }; } };
 
-// ---------------- IPC ----------------
+// ================= IPC: windows and settings =================
 
-ipcMain.handle("set-click-through", (_e, on: boolean) => win.setIgnoreMouseEvents(on, { forward: true }));
+ipcMain.handle("set-click-through", (_e, on: boolean) => { if (alive(overlay)) overlay.setIgnoreMouseEvents(on, { forward: true }); });
 ipcMain.handle("set-focusable", (_e, on: boolean) => {
-  win.setFocusable(on);
-  if (on) { app.focus({ steal: true }); win.focus(); } else win.blur();
+  if (!alive(overlay)) return;
+  overlay.setFocusable(on);
+  if (on) { app.focus({ steal: true }); overlay.focus(); } else overlay.blur();
+});
+ipcMain.handle("overlay:collapse", (_e, collapsed: boolean) => {
+  if (!alive(overlay)) return;
+  const [x, y] = overlay.getPosition();
+  overlay.setBounds({ x, y, width: 560, height: collapsed ? 62 : 500 });
 });
 ipcMain.handle("quit", () => app.quit());
 ipcMain.handle("restart", () => { app.relaunch(); app.exit(0); });
@@ -161,15 +218,16 @@ ipcMain.handle("open-url", (_e, url: string) => { if (/^(https:\/\/|x-apple\.sys
 
 ipcMain.handle("settings:get", () => ({
   settings: getSettings(), keys: keyStatus(), cloud: CLOUD, localStt: localSttStatus(), modelDir: modelDir(),
-  defaults: DEFAULT_SHORTCUTS, permissions: permissions(),
+  defaults: DEFAULT_SHORTCUTS, permissions: permissions(), interview: interview ? { started: interview.started } : null,
+  version: (JSON.parse(fs.readFileSync(path.join(__dirname, "../../package.json"), "utf8")) as { version: string }).version,
 }));
 ipcMain.handle("settings:set", (_e, patch: Partial<Settings>) => {
+  if (patch.hiddenFromCapture !== undefined) setHidden(patch.hiddenFromCapture);
   const s = updateSettings(patch);
-  if (patch.opacity !== undefined) win.setOpacity(s.opacity);
-  if (patch.hiddenFromCapture !== undefined) win.setContentProtection(s.hiddenFromCapture);
-  if (patch.showTray !== undefined || patch.hiddenFromCapture !== undefined) refreshTray();
+  if (patch.opacity !== undefined && alive(overlay)) overlay.setOpacity(s.opacity);
+  if (patch.showTray !== undefined) refreshTray();
   if (patch.provider !== undefined || patch.ollamaModel !== undefined) warmUp();
-  send("settings-changed", s);
+  toHome("settings-changed", s); toOverlay("settings-changed", s);
   return s;
 });
 ipcMain.handle("key:set", (_e, name: KeyName, value: string) => { setKey(name, value); return keyStatus(); });
@@ -180,6 +238,7 @@ ipcMain.handle("shortcuts:set", (_e, action: Action, accel: string) => {
   return applyShortcuts();
 });
 ipcMain.handle("shortcuts:suspend", () => globalShortcut.unregisterAll()); // while recording a new shortcut
+ipcMain.handle("shortcuts:known", () => conflicts());
 
 ipcMain.handle("permissions:get", () => permissions());
 ipcMain.handle("permissions:request", async (_e, kind: "microphone" | "screen") => {
@@ -191,22 +250,46 @@ ipcMain.handle("permissions:request", async (_e, kind: "microphone" | "screen") 
   return permissions();
 });
 
-ipcMain.handle("models:ollama", async () => { try { return { ok: true, models: await ollamaModels() }; } catch { return { ok: false, models: [] }; } });
-ipcMain.handle("models:pull", async (_e, model: string) => {
-  try {
-    await pullOllama(model, (f, status) => send("progress", "ollama", f, status));
-    return { ok: true };
-  } catch (e) { return { ok: false, error: (e as Error).message }; }
+// ================= IPC: interview =================
+
+ipcMain.handle("interview:start", () => startInterview());
+ipcMain.handle("interview:end", () => endInterview());
+ipcMain.handle("interview:request-end", () => requestEnd());
+
+// ================= IPC: resume =================
+
+async function loadResume(file: string) {
+  const text = await readResume(file);
+  return { text, settings: updateSettings({ resume: text, resumeFile: path.basename(file) }) };
+}
+ipcMain.handle("resume:pick", async () => {
+  const r = await dialog.showOpenDialog(home!, { title: "Choose your resume", properties: ["openFile"], filters: [{ name: "Resume", extensions: RESUME_TYPES }] });
+  if (r.canceled || !r.filePaths[0]) return { ok: false, cancelled: true };
+  return wrap(() => loadResume(r.filePaths[0]));
 });
+ipcMain.handle("resume:read", (_e, file: string) => wrap(() => loadResume(file)));
+
+// ================= IPC: AI models =================
+
+ipcMain.handle("models:ollama", async () => { try { return { ok: true, models: await ollamaModels() }; } catch { return { ok: false, models: [] }; } });
+ipcMain.handle("models:pull", (_e, model: string) => wrap(async () => { await pullOllama(model, (f, status) => toHome("progress", "ollama", f, status)); return {}; }));
+ipcMain.handle("models:delete", (_e, model: string) => wrap(async () => { await deleteOllama(model); return {}; }));
 ipcMain.handle("models:cloud", async (_e, preset: CloudPreset) => {
   try { return { ok: true, models: await cloudModels(preset, getKey(preset)) }; } catch (e) { return { ok: false, models: [], error: (e as Error).message }; }
 });
+ipcMain.handle("ollama:status", () => ollamaStatus());
+ipcMain.handle("ollama:install", () => wrap(async () => {
+  await installOllama(line => toHome("progress", "ollama-install", -1, line));
+  await startOllama();
+  return {};
+}));
+ipcMain.handle("ollama:start", async () => ({ ok: await startOllama() }));
 
 ipcMain.handle("ask", async (_e, req: AskRequest) => {
   answering?.abort(); // a new question cancels the one still streaming
   const ac = (answering = new AbortController());
   try {
-    const by = await streamAnswer(req, { settings: getSettings(), key: getKey }, t => { if (!ac.signal.aborted) send("answer:chunk", t); }, ac.signal);
+    const by = await streamAnswer(req, { settings: getSettings(), key: getKey }, t => { if (!ac.signal.aborted) toOverlay("answer:chunk", t); }, ac.signal);
     return { ok: true, by };
   } catch (e) {
     if (ac.signal.aborted) return { ok: false, cancelled: true };
@@ -214,30 +297,43 @@ ipcMain.handle("ask", async (_e, req: AskRequest) => {
   }
 });
 
-ipcMain.handle("stt:start-local", async () => {
-  try { await startLocalStt((who, text) => send("stt:text", who, text)); return { ok: true }; }
-  catch (e) { return { ok: false, error: (e as Error).message }; }
-});
+// ================= IPC: transcription =================
+
+ipcMain.handle("stt:start-local", () => wrap(async () => { await startLocalStt((who, text) => toOverlay("stt:text", who, text)); return {}; }));
 ipcMain.on("stt:frame", (_e, who: "me" | "them", buf: ArrayBuffer) => pushFrame(who, buf));
 ipcMain.handle("stt:flush", () => flushLocalStt());
 ipcMain.handle("stt:stop-local", () => stopLocalStt());
-ipcMain.handle("stt:speechmatics-token", async () => {
-  try { return { ok: true, jwt: await speechmaticsToken(getKey("speechmatics")) }; } catch (e) { return { ok: false, error: (e as Error).message }; }
-});
-ipcMain.handle("stt:download-model", async () => {
-  try { await downloadSpeechModel(f => send("progress", "speech", f, "")); return { ok: true, status: localSttStatus() }; }
-  catch (e) { return { ok: false, error: (e as Error).message }; }
-});
-ipcMain.handle("stt:install-whisper", async () => {
-  try { await installWhisper(line => send("progress", "whisper", -1, line)); return { ok: true, status: localSttStatus() }; }
-  catch (e) { return { ok: false, error: (e as Error).message }; }
-});
+ipcMain.handle("stt:speechmatics-token", () => wrap(async () => ({ jwt: await speechmaticsToken(getKey("speechmatics")) })));
+ipcMain.handle("stt:download-model", () => wrap(async () => { await downloadSpeechModel(f => toHome("progress", "speech", f, "")); return { status: localSttStatus() }; }));
+ipcMain.handle("stt:install-whisper", () => wrap(async () => { await installWhisper(line => toHome("progress", "whisper", -1, line)); return { status: localSttStatus() }; }));
 
-ipcMain.handle("session:save", (_e, name: string, markdown: string) => {
-  const file = path.join(sessionsDir(), `${name.replace(/[^\w -]/g, "")}.md`); // name comes from the page: keep it a plain filename
+// ================= IPC: sessions =================
+
+ipcMain.handle("session:save", (_e, markdown: string) => {
+  if (!interview) return;
   fs.mkdirSync(sessionsDir(), { recursive: true });
-  fs.writeFileSync(file, markdown);
-  return file;
+  fs.writeFileSync(path.join(sessionsDir(), interview.file), markdown);
+});
+ipcMain.handle("sessions:list", () => {
+  try {
+    return fs.readdirSync(sessionsDir()).filter(f => f.endsWith(".md"))
+      .map(f => ({ name: f, mtime: fs.statSync(path.join(sessionsDir(), f)).mtimeMs }))
+      .sort((a, b) => b.mtime - a.mtime);
+  } catch { return []; }
+});
+ipcMain.handle("sessions:read", (_e, name: string) => { try { return fs.readFileSync(safeName(name), "utf8"); } catch { return ""; } });
+ipcMain.handle("sessions:reveal", (_e, name: string) => shell.showItemInFolder(safeName(name)));
+ipcMain.handle("sessions:trash", (_e, name: string) => shell.trashItem(safeName(name))); // to the Trash, so it can be restored
+ipcMain.handle("sessions:recap", async (_e, name: string) => {
+  const file = safeName(name);
+  const md = fs.readFileSync(file, "utf8").split("\n## Recap\n")[0];
+  let recap = "";
+  return wrap(async () => {
+    const by = await streamAnswer({ transcript: [], prompt: { system: RECAP_SYSTEM, user: md } }, { settings: getSettings(), key: getKey },
+      t => { recap += t; toHome("recap:chunk", t); }, new AbortController().signal);
+    fs.writeFileSync(file, `${md.trimEnd()}\n\n## Recap\n_${by}_\n\n${recap}\n`);
+    return { by };
+  });
 });
 
 ipcMain.handle("screenshot", async () => {
@@ -248,18 +344,21 @@ ipcMain.handle("screenshot", async () => {
   if (!src) return null;
   // 1600 px wide is plenty to read code, and smaller images make vision models answer faster.
   const img = src.thumbnail.getSize().width > 1600 ? src.thumbnail.resize({ width: 1600, quality: "good" }) : src.thumbnail;
-  return img.toPNG().toString("base64"); // the overlay itself is excluded thanks to content protection
+  return img.toPNG().toString("base64"); // the popup itself is excluded thanks to content protection
 });
 
-// ---------------- start ----------------
+// ================= start =================
 
+// The page calls getDisplayMedia(); we answer with the screen plus loopback (system) audio.
 app.whenReady().then(() => {
-  app.dock?.hide();
-  enableLoopback();
-  createOverlay();
+  session.defaultSession.setDisplayMediaRequestHandler(async (_req, cb) => {
+    const [src] = await desktopCapturer.getSources({ types: ["screen"] });
+    cb(src ? { video: src, audio: "loopback" } : {});
+  });
+  showHome();
   applyShortcuts();
   warmUp();
-  if (!getSettings().setupDone) win.webContents.once("did-finish-load", () => send("open-setup"));
 });
+app.on("activate", showHome); // Dock icon click
+app.on("before-quit", () => { quitting = true; });
 app.on("will-quit", () => { globalShortcut.unregisterAll(); stopLocalStt(); });
-app.on("window-all-closed", () => app.quit());

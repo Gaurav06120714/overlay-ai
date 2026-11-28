@@ -5,7 +5,8 @@ function renderMarkdown(src) {
   const inline = s => esc(s)
     .replace(/`([^`]+)`/g, "<code>$1</code>")
     .replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>")
-    .replace(/(^|[^*])\*([^*\s][^*]*)\*/g, "$1<i>$2</i>");
+    .replace(/(^|[^*])\*([^*\s][^*]*)\*/g, "$1<i>$2</i>")
+    .replace(/(^|[\s(])_([^_\s][^_]*)_(?=$|[\s.,;:!?)])/g, "$1<i>$2</i>"); // _italic_, but not snake_case words
   const out = [];
   const parts = src.split(/```/);
   parts.forEach((part, i) => {
