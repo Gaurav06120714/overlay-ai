@@ -206,6 +206,8 @@ After installing, grant Microphone and Screen Recording to **Overlay** (not Elec
 | A hotkey does nothing | Another app owns it. Run `npm start` from Terminal and look for `hotkey taken by another app`. |
 | The panel shows in my screen share | The pill says **VISIBLE**: press ⌘⇧P. If it still shows, your sharing tool captures the display hardware directly; nothing an app can do. |
 | Can't find the panel | ⌘⇧H, or ◐ → Show / Hide. |
+| "Overlay is damaged" or permissions keep resetting after a rebuild | Re-sign it: `xattr -cr /Applications/Overlay.app && codesign --force --deep --sign - /Applications/Overlay.app` |
+| Permission prompt names "Terminal" or another app | You started Overlay from that app with `npm start`. Use the installed Overlay.app for real use so permissions belong to Overlay. |
 
 ---
 
