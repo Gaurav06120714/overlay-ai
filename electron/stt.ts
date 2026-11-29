@@ -91,7 +91,8 @@ export function pushFrame(who: Who, buf: ArrayBuffer | Int16Array) {
  *  Called right before answering, so the question just asked isn't missed. */
 export async function flushLocalStt() {
   chunkers.forEach(c => c.flush());
-  await Promise.all(queues.values());
+  // Never let a stuck transcription block the answer: wait at most 6 s.
+  await Promise.race([Promise.all(queues.values()), new Promise(r => setTimeout(r, 6000))]);
 }
 
 async function transcribeOnce(pcm: Int16Array): Promise<string> {
@@ -99,7 +100,7 @@ async function transcribeOnce(pcm: Int16Array): Promise<string> {
   form.append("file", new Blob([new Uint8Array(toWav(pcm))], { type: "audio/wav" }), "phrase.wav");
   form.append("response_format", "json");
   form.append("temperature", "0");
-  const r = await fetch(`http://127.0.0.1:${port}/inference`, { method: "POST", body: form });
+  const r = await fetch(`http://127.0.0.1:${port}/inference`, { method: "POST", body: form, signal: AbortSignal.timeout(20000) });
   if (!r.ok) throw new Error(`whisper-server ${r.status}`);
   return cleanTranscript(((await r.json()) as { text?: string }).text ?? "");
 }

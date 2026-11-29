@@ -142,6 +142,14 @@ work on. It's saved into the same file in `~/Documents/Overlay Sessions/`.
 | **Separate from ChatGPT** | Defaults to **⌃Space**, and warns when a key is already used by the ChatGPT app's quick bar (⌥Space), Spotlight or keyboard-language switching. |
 | **Shortcuts that stay out of the way** | Only show/hide is global; interview shortcuts switch on only while the popup is open. All re-recordable. |
 | **Keys kept safe** | API keys are encrypted with your macOS Keychain and never reach the pages. |
+| **Word-perfect local transcripts** | Audio is captured at 16 kHz with proper resampling; whisper gets clean speech. |
+| **Answers the right question** | The latest question is named explicitly, so even small local models don't drift back to an earlier one. |
+| **Never loses a session** | Every interview gets its own file, even two in the same minute; saved after every line and answer. |
+| **Works with one side missing** | Without Screen Recording you still get your own transcript, and the popup says exactly what to allow. |
+| **Safe with multiple monitors** | If the screen the popup was on is unplugged, it opens on the main screen instead of off-screen. |
+| **Can't get stuck** | Pressing answer waits at most 6 s for the last sentence; transcriptions time out; one copy of the app at a time. |
+| **Clean screenshots** | With hiding off, the popup fades out while the screenshot is taken so it isn't in the picture. |
+| **Shortcut safety** | Clashes with ChatGPT / macOS, and the same keys on two Overlay actions, are flagged; clicking away cancels recording. |
 
 ---
 
@@ -278,16 +286,18 @@ wraps it in a drag-to-Applications DMG with `hdiutil`.
 ## Tests
 
 ```bash
-npm test               # 31 unit + live tests
+npm test               # 36 unit + live tests
 npm run e2e            # 18 end-to-end checks on the real app (needs Ollama running)
-RESUME=~/resume.pdf npm run test:features   # 37 checks of every feature with your resume and real speech
+RESUME=~/resume.pdf npm run test:features   # 44 checks of every feature with your resume and real speech
 ```
 
 `test:features` uses a throwaway profile, uploads your resume, feeds spoken sentences through the app's real
 recording pipeline (mic → "You", call audio → "Them"), checks answers use the resume, coding answers have code,
 typed questions, history, copy (your clipboard is restored), screenshots, mic mute, minimize, two-click end,
-the saved session and the AI recap, shortcut clashes and hidden-from-capture. It prints a ✔/◐/✖ line per
-feature and writes a JSON report.
+the saved session and the AI recap, shortcut clashes and hidden-from-capture, plus edge cases: shortcut
+recording cancelled by clicking away, duplicate shortcuts, a popup position on an unplugged monitor, no call
+audio, screenshots with hiding off, two interviews in the same minute, and an empty interview. It prints a
+✔/◐/✖ line per feature and writes a JSON report.
 
 | Test | Checks |
 |---|---|
@@ -314,6 +324,7 @@ electron/
   stt.ts        whisper-server process, phrase queues, retry, speech-model download, Homebrew install
   chunker.ts    audio → phrases at pauses; WAV encoding; transcript cleanup
   conflicts.ts  reads ChatGPT's and macOS's shortcuts to warn about clashes
+  geometry.ts   keeps the popup on a connected screen
   resume.ts     PDF (unpdf) / Word / RTF (macOS textutil) / text → plain text
   settings.ts   settings.json, default shortcuts, migration, Keychain-encrypted keys
 renderer/

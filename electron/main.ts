@@ -6,8 +6,12 @@ import { streamAnswer, ollamaModels, cloudModels, warmOllama, pullOllama, delete
 import { startLocalStt, stopLocalStt, pushFrame, flushLocalStt, speechmaticsToken, localSttStatus, modelDir, downloadSpeechModel, installWhisper } from "./stt";
 import { knownShortcuts, canonical } from "./conflicts";
 import { readResume, RESUME_TYPES } from "./resume";
+import { keepOnScreen } from "./geometry";
 
 app.setName("Overlay"); // keeps settings in ~/Library/Application Support/Overlay for dev and packaged builds
+// One copy at a time: a second copy would add a second menu bar icon and fight over the same shortcuts.
+if (!app.requestSingleInstanceLock()) app.exit(0);
+app.on("second-instance", () => showHome());
 
 const RENDERER = path.join(__dirname, "../../renderer");
 const ASSETS = path.join(__dirname, "../../assets");
@@ -48,8 +52,10 @@ function showHome() {
 
 function createOverlay() {
   const s = getSettings();
-  const { width } = screen.getPrimaryDisplay().workAreaSize;
-  const pos = s.position ?? { x: Math.round(width / 2 - 280), y: 40 };
+  const primary = screen.getPrimaryDisplay().workArea;
+  const fallback = { x: Math.round(primary.x + primary.width / 2 - 280), y: primary.y + 40 };
+  // A saved position can be on a monitor that's no longer connected: fall back to the main screen.
+  const pos = keepOnScreen(s.position, { width: 560, height: 500 }, screen.getAllDisplays().map(d => d.workArea), fallback);
   overlay = new BrowserWindow({
     width: 560, height: 500, x: pos.x, y: pos.y,
     transparent: true, frame: false, hasShadow: false, resizable: false,
@@ -71,7 +77,11 @@ function createOverlay() {
 function sessionFileName() {
   const d = new Date(), p = (n: number) => String(n).padStart(2, "0");
   const label = (getSettings().company || "Interview").replace(/[^\w -]/g, "").slice(0, 40).trim() || "Interview";
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}-${p(d.getMinutes())} ${label}.md`;
+  const base = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}-${p(d.getMinutes())} ${label}`;
+  // Two interviews in the same minute must not overwrite each other.
+  let name = `${base}.md`;
+  for (let i = 2; fs.existsSync(path.join(sessionsDir(), name)); i++) name = `${base} (${i}).md`;
+  return name;
 }
 
 function startInterview() {
@@ -97,7 +107,8 @@ function endInterview() {
   applyShortcuts();
   refreshTray();
   showHome();
-  toHome("interview-ended", file);
+  // Nothing said and nothing asked means no session file: don't point the main window at a missing one.
+  toHome("interview-ended", fs.existsSync(path.join(sessionsDir(), file)) ? file : null);
 }
 
 /** Asks the popup to save the session first, then ends (or ends anyway if it doesn't answer). */
@@ -136,9 +147,13 @@ function refreshTray() {
 
 // ================= shortcuts =================
 
-type ShortcutInfo = { status: "ok" | "taken" | "invalid" | "off" | "waiting"; conflict?: string };
+type ShortcutInfo = { status: "ok" | "taken" | "invalid" | "off" | "waiting" | "duplicate"; conflict?: string };
 const ACTIONS: Record<Action, () => void> = {
-  toggle: () => (interview ? (overlay?.isVisible() ? overlay.hide() : overlay?.showInactive()) : showHome()),
+  toggle: () => {
+    if (interview) return overlay?.isVisible() ? overlay.hide() : overlay?.showInactive();
+    if (alive(home) && home.isVisible() && home.isFocused()) return home.hide(); // second press hides it again
+    showHome();
+  },
   answer: () => toOverlay("hotkey", "answer"),
   screenshot: () => toOverlay("hotkey", "screenshot"),
   chat: () => toOverlay("hotkey", "chat"),
@@ -165,9 +180,13 @@ function applyShortcuts(): Record<Action, ShortcutInfo> {
     globalShortcut.register("CommandOrControl+Shift+Left", move(-step, 0));
     globalShortcut.register("CommandOrControl+Shift+Right", move(step, 0));
   }
+  const usedBy = new Map<string, Action>(); // the same keys set for two Overlay actions
   for (const action of Object.keys(ACTIONS) as Action[]) {
     const accel = shortcuts[action];
     if (!accel) { info[action] = { status: "off" }; continue; }
+    const first = usedBy.get(canonical(accel));
+    if (first) { info[action] = { status: "duplicate", conflict: first }; continue; }
+    usedBy.set(canonical(accel), action);
     const conflict = others[canonical(accel)];
     const active = interview || ALWAYS_ON.includes(action);
     try {
@@ -330,7 +349,9 @@ ipcMain.handle("sessions:reveal", (_e, name: string) => shell.showItemInFolder(s
 ipcMain.handle("sessions:trash", (_e, name: string) => shell.trashItem(safeName(name))); // to the Trash, so it can be restored
 ipcMain.handle("sessions:recap", async (_e, name: string) => {
   const file = safeName(name);
-  const md = fs.readFileSync(file, "utf8").split("\n## Recap\n")[0];
+  const full = fs.readFileSync(file, "utf8").split("\n## Recap\n")[0];
+  // Long sessions: keep the start (who and what) plus the most recent part, so it fits the model's memory.
+  const md = full.length > 24000 ? `${full.slice(0, 4000)}\n\n[…middle of the session trimmed…]\n\n${full.slice(-20000)}` : full;
   let recap = "";
   return wrap(async () => {
     const by = await streamAnswer({ transcript: [], prompt: { system: RECAP_SYSTEM, user: md } }, { settings: getSettings(), key: getKey },
@@ -343,7 +364,11 @@ ipcMain.handle("sessions:recap", async (_e, name: string) => {
 ipcMain.handle("screenshot", async () => {
   const d = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
   const scale = Math.min(d.scaleFactor, 1.5);
-  const srcs = await desktopCapturer.getSources({ types: ["screen"], thumbnailSize: { width: Math.round(d.size.width * scale), height: Math.round(d.size.height * scale) } });
+  // With hiding off the popup would be in its own screenshot, covering what you want read: fade it out briefly.
+  const fadeSelf = alive(overlay) && !getSettings().hiddenFromCapture;
+  if (fadeSelf) { overlay!.setOpacity(0); await new Promise(r => setTimeout(r, 150)); }
+  const srcs = await desktopCapturer.getSources({ types: ["screen"], thumbnailSize: { width: Math.round(d.size.width * scale), height: Math.round(d.size.height * scale) } })
+    .finally(() => { if (fadeSelf && alive(overlay)) overlay.setOpacity(getSettings().opacity); });
   const src = srcs.find(s => s.display_id === String(d.id)) ?? srcs[0];
   if (!src) return null;
   // 1600 px wide is plenty to read code, and smaller images make vision models answer faster.

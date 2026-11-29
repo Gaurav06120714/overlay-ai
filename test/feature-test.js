@@ -311,6 +311,73 @@ app.whenReady().then(async () => {
     return { ok: /^✓/.test(st || "") && /## Recap/.test(md) && /Work on/i.test(md), detail: `${st || "timed out"} in ${((Date.now() - t0) / 1000).toFixed(0)} s` };
   });
 
+  // ---------------- edge cases (bugs fixed in 1.2.2) ----------------
+  await feature("Edge cases", "Shortcut recording cancels when you click away", async () => {
+    await js(homeWin(), `go("shortcuts")`); await wait(800);
+    await js(homeWin(), `document.querySelector("#shortcutList .keycap").click()`); await wait(400);
+    const paused = !globalShortcut.isRegistered("Control+Space");
+    await js(homeWin(), `document.body.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }))`); await wait(600);
+    const back = globalShortcut.isRegistered("Control+Space") && !(await js(homeWin(), `recording`));
+    return { ok: paused && back, detail: `paused while recording: ${paused}; back on after clicking away: ${back}` };
+  });
+  await feature("Edge cases", "Same keys for two actions are flagged", async () => {
+    const st = await callMain("shortcuts:set", "chat", "CommandOrControl+Enter");
+    await callMain("shortcuts:set", "chat", "CommandOrControl+Shift+Space");
+    return { ok: st.chat.status === "duplicate" && st.chat.conflict === "answer", detail: `"Type a question" set to ⌘↵ → ${st.chat.status} (same as ${st.chat.conflict})` };
+  });
+
+  // Make the next interview's file name collide with an existing one (same minute, same company).
+  const p2 = n => String(n).padStart(2, "0"), now = new Date();
+  const clash = `${now.getFullYear()}-${p2(now.getMonth() + 1)}-${p2(now.getDate())} ${p2(now.getHours())}-${p2(now.getMinutes())} Test Co.md`;
+  if (!fs.existsSync(path.join(dir, clash))) fs.writeFileSync(path.join(dir, clash), "earlier interview — must survive");
+  await feature("Edge cases", "Popup opens on screen after a monitor is unplugged", async () => {
+    await callMain("settings:set", { position: { x: -6000, y: -4000 } });
+    await js(homeWin(), `go("interview"); $("startBtn").click()`);
+    const p = await until(async () => { const w = popup(); return w && !w.webContents.isLoading() && w; });
+    const b = p.getBounds(), a = require("electron").screen.getPrimaryDisplay().workArea;
+    return { ok: b.x >= a.x && b.y >= a.y && b.x < a.x + a.width && b.y < a.y + a.height, detail: `saved at (-6000, -4000) → opened at (${b.x}, ${b.y})` };
+  });
+  await feature("Edge cases", "No call audio: mic keeps working + clear message", async () => {
+    const p = popup();
+    await until(() => js(p, `!/starting/.test($("stt").textContent)`), 30000);
+    const r = await js(p, `(async () => {
+      stopMic(); live.contexts.forEach(c => c.state !== "closed" && c.close()); live.streams.forEach(s => s.getTracks().forEach(t => t.stop()));
+      live = { contexts: [], streams: [], sockets: [], mic: null, micSink: null };
+      navigator.mediaDevices.getDisplayMedia = () => Promise.reject(new Error("Permission denied"));
+      await overlay.stopLocalStt(); await startListening();
+      return { mic: !!live.mic, stt: $("stt").textContent, notice: $("notice").textContent };
+    })()`);
+    return { ok: r.mic && /you only/.test(r.stt) && /Screen Recording/.test(r.notice), detail: `mic ${r.mic ? "on" : "off"}; "${r.stt}"; "${r.notice.slice(0, 55)}…"` };
+  });
+  await feature("Edge cases", "Screenshot with hiding off leaves the popup out", async () => {
+    await callMain("settings:set", { hiddenFromCapture: false });
+    const p = popup(), before = p.getOpacity();
+    const shot = callMain("screenshot"); await wait(60);
+    const during = p.getOpacity(); await shot; await wait(100);
+    const after = p.getOpacity();
+    await callMain("settings:set", { hiddenFromCapture: true });
+    return { ok: during === 0 && Math.abs(after - before) < 0.01, detail: `popup opacity ${before.toFixed(2)} → ${during} while capturing → ${after.toFixed(2)}` };
+  });
+  await feature("Edge cases", "Two interviews in the same minute keep separate files", async () => {
+    const p = popup();
+    await js(p, `addLine("them", "A second interview question?")`); await wait(600);
+    await js(p, `finish(); 0`); // don't wait on the popup: finishing closes it
+    await until(() => !popup());
+    const files = fs.readdirSync(dir).filter(f => f.includes(clash.replace(".md", "")));
+    const kept = fs.readFileSync(path.join(dir, clash), "utf8").includes("must survive");
+    return { ok: kept && files.length === 2, detail: `${files.join("  +  ")}; earlier file ${kept ? "kept" : "OVERWRITTEN"}` };
+  });
+  await feature("Edge cases", "Ending an empty interview doesn't open a missing session", async () => {
+    const count = fs.readdirSync(dir).length;
+    await js(homeWin(), `$("startBtn").click()`);
+    const p = await until(async () => { const w = popup(); return w && !w.webContents.isLoading() && w; });
+    await until(() => js(p, `!!S`));
+    await js(p, `finish(); 0`);
+    await until(() => !popup());
+    const pg = await until(() => js(homeWin(), `page`));
+    return { ok: pg === "interview" && fs.readdirSync(dir).length === count, detail: `main window shows "${pg}" page, no new file` };
+  });
+
   // ---------------- listening setup ----------------
   await feature("Listening", "Local whisper installed + model present", async () => {
     const st = (await callMain("settings:get")).localStt;

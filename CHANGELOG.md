@@ -1,5 +1,28 @@
 # Changelog
 
+## 1.2.2 (2026-11-29)
+
+Bug hunt; every fix has a test.
+
+- **No more lost sessions**: two interviews in the same minute for the same company used the same file name,
+  so the second overwrote the first. Names are now unique (`… (2).md`).
+- **Popup never opens off-screen**: a position saved on a monitor that's since been unplugged now falls
+  back to the main screen.
+- **Answer can't hang**: pressing answer waited without limit for whisper to finish the last sentence; now
+  at most 6 s, and each transcription times out after 20 s.
+- **No call audio, still listening to you**: if Screen Recording isn't allowed, your mic keeps working and
+  the popup says exactly what to allow ("listening to you only"), instead of stopping everything.
+- **Shortcuts**: giving two actions the same keys now says *already used for "Answer now"* instead of
+  *taken by another app*; clicking away while recording a shortcut cancels it (before, all shortcuts stayed
+  switched off); the show/hide shortcut now also hides the main window on a second press.
+- **Screenshots with hiding off** no longer include the popup itself (it fades out for the capture).
+- **Long resumes / job posts** are trimmed (12,000 / 6,000 characters) so a local model's memory can't
+  overflow and silently drop your instructions; long sessions are trimmed for the AI recap.
+- **Empty interview**: ending without anything said returns to the Interview page instead of
+  "This session is gone".
+- Only one copy of Overlay runs at a time; the mic button is hidden when listening is off.
+- Tests: 36 unit/live, 18 end-to-end, 44 feature checks.
+
 ## 1.2.1 (2026-11-29)
 
 Fixes found by a full feature test with a real resume and real speech:

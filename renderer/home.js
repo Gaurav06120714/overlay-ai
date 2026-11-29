@@ -287,20 +287,31 @@ function recordShortcut(btn) {
     const label = btn.textContent;
     btn.textContent = "press keys…"; btn.classList.add("recording");
     await overlay.suspendShortcuts(); // so pressing an existing shortcut doesn't fire it
+    const done = acc => {
+      document.removeEventListener("keydown", onKey, true);
+      document.removeEventListener("mousedown", onClickAway, true);
+      window.removeEventListener("blur", onBlur);
+      recording = false;
+      btn.classList.remove("recording"); btn.textContent = label;
+      resolve(acc); // null = cancelled; the caller re-enables all shortcuts either way
+    };
     const onKey = e => {
       e.preventDefault(); e.stopPropagation();
       const acc = toAccelerator(e);
       if (acc === null && e.code !== "Escape") return;
-      document.removeEventListener("keydown", onKey, true);
-      recording = false;
-      btn.classList.remove("recording"); btn.textContent = label;
-      resolve(e.code === "Escape" ? null : acc);
+      done(e.code === "Escape" ? null : acc);
     };
+    // Clicking elsewhere or leaving the window cancels, so shortcuts are never left switched off.
+    const onClickAway = e => { if (e.target !== btn) done(null); };
+    const onBlur = () => done(null);
     document.addEventListener("keydown", onKey, true);
+    document.addEventListener("mousedown", onClickAway, true);
+    window.addEventListener("blur", onBlur);
   });
 }
 
 function stateText(i) {
+  if (i.status === "duplicate") return `<span class="off">already used for "${esc(ACTION_LABELS[i.conflict] ?? "Show / hide")}": pick other keys</span>`;
   const clash = i.conflict ? ` <span class="warn">also used by ${esc(i.conflict)}</span>` : "";
   return ({ ok: '<span class="on">✓ active</span>', waiting: '<span class="muted">active during interviews</span>', taken: '<span class="off">taken by another app</span>', invalid: '<span class="off">not allowed</span>', off: '<span class="muted">off</span>' })[i.status] + clash;
 }
@@ -404,7 +415,8 @@ overlay.on("progress", (kind, fraction, status) => {
   bar.firstElementChild.style.width = `${Math.round(Math.max(0, fraction) * 100)}%`;
   if (kind === "ollama" && status) $("ollamaLog").textContent = `${status}${fraction > 0 ? ` ${Math.round(fraction * 100)}%` : ""}`;
 });
-overlay.on("interview-ended", file => { go("sessions"); renderSessions(file); });
+// file is null when nothing was said or asked (no session saved): go back to the Interview page instead.
+overlay.on("interview-ended", file => { if (file) { go("sessions"); renderSessions(file); } else go("interview"); });
 overlay.on("settings-changed", s => { S = s; });
 window.addEventListener("focus", () => { if (page === "interview") renderChecks(); });
 

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { streamAnswer, warmOllama, ollamaModels, systemPrompt, userText, type AiSettings } from "../electron/ai";
+import { streamAnswer, warmOllama, ollamaModels, systemPrompt, userText, MAX_RESUME, MAX_JOB, type AiSettings } from "../electron/ai";
 
 const base: AiSettings = {
   provider: "ollama", ollamaModel: "qwen2.5-coder:7b", ollamaVisionModel: "gemma3:4b",
@@ -31,6 +31,15 @@ test("a custom prompt (the recap) replaces the interview prompt", async () => {
   } finally { globalThis.fetch = realFetch; }
   assert.ok(calls[0].includes("RECAP-SYS") && calls[0].includes("RECAP-USER"));
   assert.ok(!calls[0].includes("live conversation"));
+});
+
+test("very long resumes and job posts are trimmed so they can't overflow a local model", () => {
+  const p = systemPrompt({ ...base, resume: "R".repeat(MAX_RESUME * 3), jobDescription: "J".repeat(MAX_JOB * 3) });
+  assert.equal(p.match(/R{100,}/)?.[0].length, MAX_RESUME);
+  assert.equal(p.match(/J{100,}/)?.[0].length, MAX_JOB);
+  assert.equal((p.match(/\[…trimmed\]/g) || []).length, 2);
+  assert.ok(p.endsWith("Put code in fenced code blocks."), "the instructions at the end survive");
+  assert.ok(!systemPrompt({ ...base, resume: "short" }).includes("trimmed"));
 });
 
 test("the latest question from Them is named explicitly", () => {

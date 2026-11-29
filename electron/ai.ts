@@ -43,9 +43,13 @@ const MODES: Record<Mode, string> = {
   behavioral: "This is a behavioral interview. Answer the latest question as a short STAR story (Situation, Task, Action, Result) the user can say in about a minute, using the resume for real details. Never invent employers, numbers or projects that aren't in the resume. If the latest question is technical rather than about experience, just answer it directly.",
 };
 
+/** Keeps very long resumes / job posts from overflowing a local model's memory (which silently drops the prompt's start). */
+export const MAX_RESUME = 12000, MAX_JOB = 6000;
+const cap = (t: string, n: number) => (t.length > n ? `${t.slice(0, n)}\n[…trimmed]` : t);
+
 export function systemPrompt(s: AiSettings): string {
   const who = [s.name && `The user is ${s.name}.`, (s.role || s.company) && `They are interviewing for ${[s.role, s.company && `at ${s.company}`].filter(Boolean).join(" ")}.`].filter(Boolean).join(" ");
-  const ctx = [who, s.resume && `User's resume:\n${s.resume}`, s.jobDescription && `Job description:\n${s.jobDescription}`].filter(Boolean).join("\n\n");
+  const ctx = [who, s.resume && `User's resume:\n${cap(s.resume, MAX_RESUME)}`, s.jobDescription && `Job description:\n${cap(s.jobDescription, MAX_JOB)}`].filter(Boolean).join("\n\n");
   // Long, stable context (resume, job) first and the short per-mode instructions last: Ollama reuses work on an
   // unchanged prefix, so switching the interview type doesn't make it re-read the whole resume.
   return `You help the user during a live conversation. The transcript labels the user "Me" and the other person "Them".${ctx ? `\n\n${ctx}` : ""}\n\n${MODES[s.mode]}\nWrite only what the user should say or know; don't start with "Me:" or repeat the transcript. Use Markdown. Put code in fenced code blocks.`;

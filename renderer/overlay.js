@@ -79,10 +79,11 @@ function stopMic() {
   live.mic = null;
 }
 
+let themMissing = false;
 async function startListening() {
-  if (S.stt === "off") return setStt(`listening off · ${k("chat")} to type`, "warn");
+  if (S.stt === "off") { $("muteBtn").hidden = true; return setStt(`listening off · ${k("chat")} to type`, "warn"); }
+  let themSink;
   try {
-    let themSink;
     if (S.stt === "local") {
       const r = await overlay.startLocalStt();
       if (!r.ok) return setStt(r.error, "off");
@@ -95,17 +96,29 @@ async function startListening() {
       themSink = speechmaticsSocket("them", r.jwt);
     }
     if (!micMuted) await startMic();
+  } catch (e) {
+    return setStt(`microphone error: ${e.message}. Allow Microphone in the main window (Listening).`, "off");
+  }
+  // The other side comes through system audio, which needs Screen Recording. If that fails, keep your mic going.
+  try {
     const sys = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true }); // main process answers with system audio
     sys.getVideoTracks().forEach(t => t.stop());
+    if (!sys.getAudioTracks().length) throw new Error("no system audio");
     live.streams.push(sys);
     await pcmStream(new MediaStream(sys.getAudioTracks()), themSink);
-    showListening();
-  } catch (e) {
-    setStt(`audio error: ${e.message}. Check Microphone + Screen Recording permission in the main window.`, "off");
+    themMissing = false;
+  } catch {
+    themMissing = true;
   }
+  showListening();
 }
 function showListening() {
   if (S.stt === "off") return;
+  if (themMissing) {
+    setStt(micMuted ? "not listening" : "listening to you only", "warn");
+    $("notice").textContent = "Can't hear the other side: allow Screen Recording for Overlay (main window → Listening), then restart Overlay. You can still type their question.";
+    return;
+  }
   setStt(micMuted ? "listening to them only" : "listening", micMuted ? "warn" : "on");
 }
 
