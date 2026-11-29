@@ -2,7 +2,7 @@ import { app, BrowserWindow, globalShortcut, ipcMain, desktopCapturer, screen, s
 import fs from "node:fs";
 import path from "node:path";
 import { getSettings, updateSettings, setKey, getKey, keyStatus, DEFAULT_SHORTCUTS, ALWAYS_ON, type Settings, type KeyName, type CloudPreset, type Action } from "./settings";
-import { streamAnswer, ollamaModels, cloudModels, warmOllama, pullOllama, deleteOllama, ollamaStatus, installOllama, startOllama, systemPrompt, CLOUD, RECAP_SYSTEM, type AskRequest } from "./ai";
+import { streamAnswer, ollamaModels, cloudModels, warmOllama, warmVision, pullOllama, deleteOllama, ollamaStatus, installOllama, startOllama, systemPrompt, CLOUD, RECAP_SYSTEM, type AskRequest } from "./ai";
 import { startLocalStt, stopLocalStt, pushFrame, flushLocalStt, speechmaticsToken, localSttStatus, modelDir, downloadSpeechModel, installWhisper } from "./stt";
 import { knownShortcuts, canonical } from "./conflicts";
 import { readResume, RESUME_TYPES } from "./resume";
@@ -313,6 +313,7 @@ ipcMain.handle("ask", async (_e, req: AskRequest) => {
   const ac = (answering = new AbortController());
   try {
     const by = await streamAnswer(req, { settings: getSettings(), key: getKey }, t => { if (!ac.signal.aborted) toOverlay("answer:chunk", t); }, ac.signal);
+    if (req.screenshot) warmUp(true); // bring the text model (and resume) back so the next spoken answer is fast
     return { ok: true, by };
   } catch (e) {
     if (ac.signal.aborted) return { ok: false, cancelled: true };
@@ -371,6 +372,8 @@ ipcMain.handle("screenshot", async () => {
     .finally(() => { if (fadeSelf && alive(overlay)) overlay.setOpacity(getSettings().opacity); });
   const src = srcs.find(s => s.display_id === String(d.id)) ?? srcs[0];
   if (!src) return null;
+  // You'll ask about it next: load the vision model now. On most Macs it pushes the text model out of memory.
+  if (getSettings().provider === "ollama") { warmed = ""; warmVision(getSettings()); }
   // 1600 px wide is plenty to read code, and smaller images make vision models answer faster.
   const img = src.thumbnail.getSize().width > 1600 ? src.thumbnail.resize({ width: 1600, quality: "good" }) : src.thumbnail;
   return img.toPNG().toString("base64"); // the popup itself is excluded thanks to content protection

@@ -255,13 +255,24 @@ app.whenReady().then(async () => {
     return { ok: copied.length > 20 && copied !== before, detail: `${copied.length} characters copied (your clipboard was restored)` };
   });
   await feature("Answers", "Screenshot question", async () => {
-    await js(pop, `screenshot()`);
-    const shot = await until(() => js(pop, `pendingShot ? pendingShot.length : 0`), 10000);
-    if (!shot) return { ok: false, detail: "screen capture failed (Screen Recording permission)" };
-    await js(pop, `addLine("them", "What is on my screen?"); ask()`);
-    const md = await until(() => js(pop, `answers[3]?.by ? answers[3].md : ""`), 120000) || "";
-    const vision = !/No vision model installed/.test(md);
-    return { ok: vision, partial: !vision, detail: vision ? `answered from the screenshot (${(shot / 1e6).toFixed(1)} MB image)` : `screenshot taken (${(shot / 1e6).toFixed(1)} MB) but no vision model installed, so it was skipped` };
+    // Put a known coding question on screen, so the answer proves the model read it.
+    const d = require("electron").screen.getDisplayNearestPoint(require("electron").screen.getCursorScreenPoint()).workArea;
+    const q = new BrowserWindow({ x: d.x + 40, y: d.y + 120, width: 900, height: 300, show: false, frame: false, alwaysOnTop: true, focusable: false });
+    await q.loadURL(`data:text/html,<body style="margin:0;background:white;font:bold 40px Menlo;padding:40px">Question 7: write a Python function is_palindrome(s) that ignores case.</body>`);
+    q.showInactive(); await wait(500);
+    try {
+      await js(pop, `screenshot()`);
+      const shot = await until(() => js(pop, `pendingShot`), 10000);
+      if (!shot) return { ok: false, detail: "screen capture failed (Screen Recording permission)" };
+      // Taking the screenshot starts loading the vision model; give it the few seconds a person takes to ask.
+      const loaded = await until(async () => (await (await fetch("http://127.0.0.1:11434/api/ps")).json()).models.some(m => /gemma|llava|vision|vl/i.test(m.name)), 15000);
+      await js(pop, `addLine("them", "Can you solve the question on my screen?"); ask()`); // resolves when the answer is done
+      const md = await js(pop, `answers[3]?.md || ""`);
+      if (/No vision model installed/.test(md)) return { partial: true, detail: "no vision model installed, so the screenshot was skipped" };
+      const read = /palindrome/i.test(md) && /lower\(\)|casefold|\[::-1\]/.test(md);
+      const back = await until(async () => (await (await fetch("http://127.0.0.1:11434/api/ps")).json()).models.some(m => m.name === "qwen2.5-coder:7b"), 30000);
+      return { ok: read && !!back, partial: !read && !!md, detail: `${read ? "solved the on-screen question" : "answer didn't match the on-screen question"}; ${await js(pop, `answers[3]?.by || ""`)}; vision model preloaded: ${!!loaded}; text model back after: ${!!back}; image ${(shot.length * 0.75 / 1e6).toFixed(1)} MB` };
+    } finally { q.destroy(); }
   });
 
   // ---------------- popup controls ----------------

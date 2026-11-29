@@ -149,6 +149,17 @@ export async function warmOllama(model: string, system = ""): Promise<boolean> {
 
 // ---------------- Ollama (local, free) ----------------
 
+/** The model that reads screenshots: the chosen model if it can see images, else the chosen vision model, else any. */
+const pickVision = (models: { name: string; vision: boolean }[], model: string, s: AiSettings) =>
+  models.find(m => m.name === model && m.vision)?.name
+  ?? models.find(m => m.name === s.ollamaVisionModel && m.vision)?.name
+  ?? models.find(m => m.vision)?.name;
+
+/** Starts loading the vision model as soon as a screenshot is taken: loading it takes ~10 s, answering after ~0.4 s. */
+export async function warmVision(s: AiSettings): Promise<void> {
+  try { const v = pickVision(await ollamaModels(), s.ollamaModel, s); if (v) await warmOllama(v); } catch { /* answer will report it */ }
+}
+
 export async function ollamaModels(): Promise<{ name: string; vision: boolean; size: number }[]> {
   const r = await fetch(`${OLLAMA}/api/tags`, { signal: AbortSignal.timeout(2000) });
   const { models } = (await r.json()) as { models: { name: string; size: number; capabilities?: string[] }[] };
@@ -165,9 +176,7 @@ async function streamOllama(req: AskRequest, s: AiSettings, onText: (t: string) 
   let images: string[] | undefined;
   if (req.screenshot) {
     // Text-only models can't read images: hand screenshot questions to the vision model instead.
-    const visionModel = models.find(m => m.name === model && m.vision)?.name
-      ?? models.find(m => m.name === s.ollamaVisionModel && m.vision)?.name
-      ?? models.find(m => m.vision)?.name;
+    const visionModel = pickVision(models, model, s);
     if (visionModel) { model = visionModel; images = [req.screenshot]; }
     else onText("_(No vision model installed, so the screenshot was skipped. Run `ollama pull gemma3:4b`.)_\n\n");
   }

@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.2.3 (2026-11-29)
+
+Screenshot answers tested end to end with `gemma3:4b`:
+
+- **Faster screenshot answers**: taking a screenshot now starts loading the vision model straight away
+  (loading takes ~10 s; once loaded, the first word comes in ~0.4 s).
+- **Fast again after a screenshot**: Ollama keeps one model in memory on most Macs, so the text model (with your
+  resume) is loaded back right after the screenshot answer instead of on your next question.
+- Tests: the screenshot check now puts a coding question on screen and requires the answer to solve it; the
+  vision unit test used a corrupt sample image and now uses a valid one.
+
 ## 1.2.2 (2026-11-29)
 
 Bug hunt; every fix has a test.

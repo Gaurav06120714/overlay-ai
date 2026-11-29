@@ -208,10 +208,13 @@ Measured on an M2 Pro (16 GB) with `qwen2.5-coder:7b` and whisper `base.en` by t
 | Short answer, start to finish | ~0.5–2 s |
 | First word when the model has to load from disk | 4–15 s (only after switching models) |
 | Transcribing a spoken sentence (warm) | ~0.1 s |
+| Screenshot answer (`gemma3:4b`), asked ~10 s after the screenshot | first word ~0.4 s (6–10 s if asked right away, while it loads) |
 
 The model is warmed at launch and when you start an interview, with the same options as answers; only the
 last 24 transcript lines are sent; answers stream; screenshots are scaled to 1600 px; whisper is warmed up
-and phrases end after 0.5 s of silence; a new question cancels the previous one.
+and phrases end after 0.5 s of silence; a new question cancels the previous one. Taking a screenshot starts
+loading the vision model right away, and the text model is loaded back after the screenshot answer (on most
+Macs Ollama keeps only one of them in memory).
 
 ---
 
@@ -293,7 +296,8 @@ RESUME=~/resume.pdf npm run test:features   # 44 checks of every feature with yo
 
 `test:features` uses a throwaway profile, uploads your resume, feeds spoken sentences through the app's real
 recording pipeline (mic → "You", call audio → "Them"), checks answers use the resume, coding answers have code,
-typed questions, history, copy (your clipboard is restored), screenshots, mic mute, minimize, two-click end,
+typed questions, history, copy (your clipboard is restored), screenshots (a known coding question is put on
+screen and the vision model must solve it), mic mute, minimize, two-click end,
 the saved session and the AI recap, shortcut clashes and hidden-from-capture, plus edge cases: shortcut
 recording cancelled by clicking away, duplicate shortcuts, a popup position on an unplugged monitor, no call
 audio, screenshots with hiding off, two interviews in the same minute, and an empty interview. It prints a

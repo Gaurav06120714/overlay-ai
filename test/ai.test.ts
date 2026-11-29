@@ -98,11 +98,11 @@ test("Ollama: streams a real answer, and warming up makes the first word come fa
 test("Ollama: screenshots go to a vision model, or the answer says why they were skipped", async t => {
   const models = await installed();
   if (!models?.length) return t.skip("Ollama not running or no models installed");
-  // 1×1 white PNG
-  const png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=";
+  // 32×32 white PNG
+  const png = "iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAAN0lEQVR4nO3RwQ0AMAjDwJT9d05HMB9+vgGCZF7bXJrT9XhgwR8gEyETIRMhEyETIRMhEyEThXzH8QM9OMM6fAAAAABJRU5ErkJggg==";
   const textModel = models.find(m => !m.vision)?.name ?? models[0].name;
   const r = await timedAnswer({ ...base, ollamaModel: textModel }, "What color is this image? One word.", png);
   const vision = models.find(m => m.vision);
-  if (vision) assert.match(r.by, new RegExp(vision.name.replace(/[.:]/g, "\\$&")));
+  if (vision) { assert.match(r.by, new RegExp(vision.name.replace(/[.:]/g, "\\$&"))); assert.match(r.text, /white/i); }
   else assert.match(r.text, /No vision model installed/);
 });
