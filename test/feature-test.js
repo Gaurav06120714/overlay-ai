@@ -27,8 +27,10 @@ app.setPath("documents", path.join(tmp, "docs"));
 fs.mkdirSync(path.join(tmp, "data"), { recursive: true });
 fs.writeFileSync(path.join(tmp, "data", "settings.json"), JSON.stringify({
   version: 2, stt: "local", provider: "ollama", hiddenFromCapture: true, showTray: false, mode: "behavioral",
-  autoAnswer: false, speakQuestions: false, // switched on by their own checks
+  autoAnswer: false, speakQuestions: false, checkUpdates: false, // switched on by their own checks
   name: "Gaurav", role: "Software Engineer Intern", company: "Test Co",
+  // a 1.3 install with the old defaults: 1.4 moves ⌘↵ and ⇧⌘P (they clash with coding sites and VS Code)
+  shortcuts: { answer: "CommandOrControl+Enter", hidden: "CommandOrControl+Shift+P" },
 }));
 
 // Keep a handle on every IPC handler so the test can call the same code the buttons call.
@@ -117,7 +119,11 @@ app.whenReady().then(async () => {
 
   // ---------------- shortcuts ----------------
   await feature("Shortcuts", "Show/hide (⌃Space) registered", async () => ({ ok: globalShortcut.isRegistered("Control+Space") }));
-  await feature("Shortcuts", "Interview keys OFF before interview", async () => ({ ok: !globalShortcut.isRegistered("CommandOrControl+Enter"), detail: "⌘↵ free for other apps" }));
+  await feature("Shortcuts", "Old ⌘↵ / ⇧⌘P defaults moved off coding-site and VS Code keys", async () => {
+    const sc = (await callMain("settings:get")).settings.shortcuts;
+    return { ok: sc.answer === "Control+Enter" && sc.hidden === "Control+Command+H", detail: `answer ${sc.answer}, hidden ${sc.hidden}` };
+  });
+  await feature("Shortcuts", "Interview keys OFF before interview", async () => ({ ok: !globalShortcut.isRegistered("Control+Enter") && !globalShortcut.isRegistered("CommandOrControl+Enter"), detail: "⌃↵ and ⌘↵ free for other apps" }));
   await feature("Shortcuts", "Detects ChatGPT's ⌥Space", async () => {
     const known = await callMain("shortcuts:known");
     return { ok: known["Alt+SPACE"] === "ChatGPT quick bar", detail: Object.entries(known).map(([k, v]) => `${k} → ${v}`).join(", ") };
@@ -155,7 +161,7 @@ app.whenReady().then(async () => {
     pop = await until(async () => { const p = popup(); return p && !p.webContents.isLoading() && p.isVisible() && p; });
     return { ok: !!pop && !homeWin().isVisible() };
   });
-  await feature("Shortcuts", "Interview keys ON during interview", async () => ({ ok: globalShortcut.isRegistered("CommandOrControl+Enter") && globalShortcut.isRegistered("Control+Command+M") }));
+  await feature("Shortcuts", "Interview keys ON during interview (⌘↵ left to the coding site)", async () => ({ ok: globalShortcut.isRegistered("Control+Enter") && globalShortcut.isRegistered("Control+Command+M") && !globalShortcut.isRegistered("CommandOrControl+Enter") && !globalShortcut.isRegistered("CommandOrControl+Shift+P") }));
 
   await feature("Hidden from screen share", "Popup invisible to screen capture", async () => {
     const b = pop.getBounds();
@@ -255,6 +261,42 @@ app.whenReady().then(async () => {
     await clipboard.writeText(before); // put your clipboard back
     return { ok: copied.length > 20 && copied !== before, detail: `${copied.length} characters copied (your clipboard was restored)` };
   });
+  // ---------------- rewrite buttons (1.4.0) ----------------
+  await feature("Answers", "Rewrite: shorter", async () => {
+    await js(pop, `showAnswer(1)`); // the coding answer, which is long
+    const before = await js(pop, `answers[1].md.length`);
+    const shown = await js(pop, `!$("redo").hidden`);
+    const n = await js(pop, `answers.length`);
+    await js(pop, `document.querySelector('#redo [data-style="shorter"]').click(); 0`);
+    const a = await until(() => js(pop, `answers[${n}]?.by ? answers[${n}] : null`), 90000);
+    return { ok: shown && !!a && a.md.length < before && /shorter/.test(a.by), detail: a ? `${before} → ${a.md.length} characters; ${a.by}` : "no rewrite" };
+  });
+  await feature("Answers", "Rewrite: add an example", async () => {
+    const n = await js(pop, `answers.length`);
+    await js(pop, `showAnswer(0); document.querySelector('#redo [data-style="example"]').click(); 0`);
+    const a = await until(() => js(pop, `answers[${n}]?.by ? answers[${n}] : null`), 90000);
+    return { ok: !!a && a.md.length > 40 && /example/.test(a.by), detail: a ? `${a.by}: ${a.md.replace(/\s+/g, " ").slice(0, 70)}` : "no rewrite" };
+  });
+
+  // ---------------- loopholes fixed in 1.4.0 ----------------
+  await feature("Security", "Windows can't be navigated away from Overlay's own pages", async () => {
+    await js(pop, `location.href = "https://example.com"; 0`).catch(() => {});
+    await wait(800);
+    const url = pop.webContents.getURL();
+    return { ok: url.endsWith("overlay.html"), detail: `still on ${path.basename(url)}` };
+  });
+  await feature("Security", "Session files: only .md names inside the sessions folder", async () => {
+    const outside = await callMain("sessions:read", "../data/settings.json");
+    let blocked = false;
+    try { await callMain("practice:save", "#!/bin/sh", "evil.command"); } catch { blocked = true; }
+    return { ok: outside === "" && blocked, detail: `read ../settings.json → ${outside === "" ? "refused" : "LEAKED"}; save as .command → ${blocked ? "refused" : "WRITTEN"}` };
+  });
+  await feature("Security", "Unknown API key names are refused", async () => {
+    let blocked = false;
+    try { await callMain("key:set", "../../evil", "x"); } catch { blocked = true; }
+    return { ok: blocked };
+  });
+
   // ---------------- auto-answer (1.3.0) ----------------
   // Lines arrive the way whisper delivers them (stt:text from the main process); nobody presses the answer key.
   const heard = text => pop.webContents.send("stt:text", "them", text);
@@ -332,7 +374,7 @@ app.whenReady().then(async () => {
     return { ok: asks === "end?" && !!back, detail: "first click shows \"end?\", second ends; main window returns" };
   });
   await feature("Recording", "Mic and audio stop after the interview", async () => ({ ok: !popup(), detail: "popup (and its mic + system audio) destroyed" }));
-  await feature("Shortcuts", "Interview keys OFF again after", async () => ({ ok: !globalShortcut.isRegistered("CommandOrControl+Enter") && globalShortcut.isRegistered("Control+Space") }));
+  await feature("Shortcuts", "Interview keys OFF again after", async () => ({ ok: !globalShortcut.isRegistered("Control+Enter") && globalShortcut.isRegistered("Control+Space") }));
 
   // ---------------- sessions ----------------
   const dir = path.join(tmp, "docs", "Overlay Sessions");
@@ -362,9 +404,9 @@ app.whenReady().then(async () => {
     return { ok: paused && back, detail: `paused while recording: ${paused}; back on after clicking away: ${back}` };
   });
   await feature("Edge cases", "Same keys for two actions are flagged", async () => {
-    const st = await callMain("shortcuts:set", "chat", "CommandOrControl+Enter");
+    const st = await callMain("shortcuts:set", "chat", "Control+Enter");
     await callMain("shortcuts:set", "chat", "CommandOrControl+Shift+Space");
-    return { ok: st.chat.status === "duplicate" && st.chat.conflict === "answer", detail: `"Type a question" set to ⌘↵ → ${st.chat.status} (same as ${st.chat.conflict})` };
+    return { ok: st.chat.status === "duplicate" && st.chat.conflict === "answer", detail: `"Type a question" set to ⌃↵ → ${st.chat.status} (same as ${st.chat.conflict})` };
   });
 
   // Make the next interview's file name collide with an existing one (same minute, same company).
@@ -475,6 +517,20 @@ app.whenReady().then(async () => {
     await js(H(), `speechSynthesis.cancel()`);
     return { ok: !!speaking, detail: speaking ? "macOS voice spoke the question" : "nothing spoken" };
   });
+  await feature("Practice", "Answer timer runs and is saved with the score", async () => {
+    // The current question's timer must tick; the graded answer's time must be saved (0 s is fine: the test answers instantly).
+    const a = await js(H(), `$("practiceTimer").textContent`); await wait(2200);
+    const b = await js(H(), `$("practiceTimer").textContent`);
+    const hist = await callMain("practice:history");
+    const r0 = hist[0]?.rounds[0];
+    const secs = t => +t.split(":")[0] * 60 + +t.split(":")[1];
+    return { ok: /^\d+:\d\d$/.test(b) && secs(b) > secs(a) && typeof r0?.seconds === "number" && r0.score != null, detail: `timer ${a} → ${b}; saved: score ${r0?.score}/10 in ${r0?.seconds} s` };
+  });
+  await feature("Practice", "Progress: stats, chart, weak spots, retry", async () => {
+    await js(H(), `renderProgress()`); await wait(500);
+    const p = await js(H(), `({ stats: document.querySelectorAll("#progress .stat").length, dots: document.querySelectorAll("#progress svg circle.hit").length, retry: !!$("retryLow"), rows: document.querySelectorAll("#progress .alltable tbody tr").length, text: $("progress").querySelector(".stats").innerText.replace(/\\s+/g, " ") })`);
+    return { ok: p.stats === 4 && p.dots >= 1 && p.retry && p.rows >= 1, detail: `${p.text}; ${p.dots} run(s) on the chart, ${p.rows} answer row(s)` };
+  });
   let practiceFile = "";
   await feature("Practice", "Run saved to Sessions with scores", async () => {
     await js(H(), `$("practiceEnd").click(); 0`);
@@ -489,6 +545,21 @@ app.whenReady().then(async () => {
     const pdf = path.join(dir, practiceFile.replace(/\.md$/, ".pdf"));
     const ok = fs.existsSync(pdf) && fs.readFileSync(pdf).subarray(0, 4).toString() === "%PDF";
     return { ok, detail: `${st}${ok ? ` (${(fs.statSync(pdf).size / 1024).toFixed(0)} KB)` : ""}` };
+  });
+
+  // ---------------- updates and languages (1.4.0) ----------------
+  await feature("Updates", "Checks GitHub for the latest version", async () => {
+    const r = await callMain("update:check");
+    if (!r?.reachable) return { skip: true, detail: "GitHub not reachable" };
+    return { ok: /^\d+\.\d+\.\d+$/.test(r.latest) && /^\d+\.\d+\.\d+$/.test(r.current), detail: `latest ${r.latest}, this build ${r.current}, update offered: ${r.update ? r.update.version : "no"}` };
+  });
+  await feature("Languages", "Hindi switches listening to the multilingual model", async () => {
+    await callMain("settings:set", { language: "hi" });
+    const st = (await callMain("settings:get")).localStt;
+    await js(H(), `go("listening")`); await wait(800);
+    const label = await js(H(), `$("modelName").textContent + " · " + $("language").value`);
+    await callMain("settings:set", { language: "en" });
+    return { ok: st.multilingual && st.needs === "ggml-small.bin" && /Multilingual/.test(label), detail: `${label}; model ${st.model ? path.basename(st.model) : "not downloaded"}` };
   });
 
   // ---------------- listening setup ----------------

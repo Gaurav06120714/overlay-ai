@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { streamAnswer, warmOllama, ollamaModels, systemPrompt, userText, taskPrompt, chatModels, CLOUD, PREP_SYSTEM, FEEDBACK_SYSTEM, MAX_RESUME, MAX_JOB, type AiSettings } from "../electron/ai";
+import { streamAnswer, warmOllama, ollamaModels, systemPrompt, userText, taskPrompt, chatModels, CLOUD, REWRITES, LANGUAGES, languageLine, PREP_SYSTEM, FEEDBACK_SYSTEM, MAX_RESUME, MAX_JOB, type AiSettings } from "../electron/ai";
 
 const base: AiSettings = {
   provider: "ollama", ollamaModel: "qwen2.5-coder:7b", ollamaVisionModel: "gemma3:4b",
@@ -69,6 +69,27 @@ test("prep and practice prompts carry the resume, the job, the question and the 
   assert.equal(f.system, FEEDBACK_SYSTEM);
   assert.match(f.user, /Question: Explain a hash map\.\n\nCandidate's answer: It maps keys to values\.$/);
   assert.match(taskPrompt({ kind: "feedback", question: "Q", answer: " " }, s).user, /\(no answer\)/);
+});
+
+test("rewrite keeps the live-answer system prompt (cached by Ollama) and asks for the chosen style", () => {
+  const s = { ...base, resume: "Built a BLE messenger in Rust" };
+  const p = taskPrompt({ kind: "rewrite", style: "shorter", question: "What is a hash map?", answer: "- stores key/value pairs\n- O(1) lookups" }, s);
+  assert.equal(p.system, systemPrompt(s));
+  assert.match(p.user, /Them asked: "What is a hash map\?"/);
+  assert.match(p.user, /O\(1\) lookups/);
+  assert.ok(p.user.includes(REWRITES.shorter));
+  const long = Array.from({ length: 80 }, (_, i) => `w${i}`).join(" ");
+  assert.match(taskPrompt({ kind: "rewrite", style: "shorter", question: "q", answer: long }, s).user, /at most 40 words/, "shorter = at most half the words");
+  assert.match(p.user, /at most 12 words/, "never asks for fewer than 12 words");
+  for (const style of ["detail", "simpler", "example"] as const) assert.ok(taskPrompt({ kind: "rewrite", style, question: "q", answer: "a" }, s).user.includes(REWRITES[style]));
+});
+
+test("other languages: the prompt says what to expect and which language to answer in", () => {
+  assert.equal(languageLine(base), "", "English adds nothing (and keeps Ollama's cache)");
+  assert.match(systemPrompt({ ...base, language: "hi" }), /may be in Hindi, or mix Hindi and English\. Always answer in English\./);
+  assert.match(systemPrompt({ ...base, language: "te", answerInTheirLanguage: true }), /Telugu.*Answer in the language Them used\./s);
+  assert.match(languageLine({ ...base, language: "auto" }), /may not be in English/);
+  assert.equal(LANGUAGES.hi, "Hindi"); assert.equal(LANGUAGES.te, "Telugu");
 });
 
 test("ChatGPT (OpenAI) is a cloud option, and model lists keep only chat models", async () => {

@@ -23,6 +23,12 @@
 
   <main>
     <div class="drag"></div>
+    <div id="updateBar" class="updatebar" hidden>
+      <span id="updateText"></span>
+      <button id="updateBtn" class="primary">Update and restart</button>
+      <a href="#" id="updateNotes">what's new</a>
+      <div class="progress" id="updateProgress" hidden><div></div></div>
+    </div>
 
     <!-- ================= Interview ================= -->
     <section id="page-interview">
@@ -92,7 +98,7 @@
         </div>
       </div>
       <div class="card" id="practiceRound" hidden>
-        <h3 id="practiceNum">Question</h3>
+        <div class="roundtop"><h3 id="practiceNum">Question</h3><span id="practiceTimer" class="timer" aria-live="off"></span></div>
         <div id="practiceQuestion" class="question"></div>
         <textarea id="practiceAnswer" rows="5" placeholder="Type your answer, or press 🎙 and say it"></textarea>
         <div class="actions">
@@ -103,6 +109,10 @@
           <span id="practiceState" class="muted"></span>
         </div>
         <div id="practiceFeedback" class="md"></div>
+      </div>
+      <div class="card" id="progressCard">
+        <h2>Your progress</h2>
+        <div id="progress"></div>
       </div>
     </section>
 
@@ -156,10 +166,26 @@
         <label class="row"><input type="radio" name="stt" value="speechmatics"><span><b>Speechmatics</b>: cloud, free monthly hours</span></label>
         <label class="row"><input type="radio" name="stt" value="off"><span><b>Off</b>: type questions instead</span></label>
       </div>
+      <div class="card">
+        <h2>Language</h2>
+        <label>The interview is in
+          <select id="language"></select>
+        </label>
+        <label class="row"><input type="checkbox" id="answerInTheirLanguage"> Answer in the interviewer's language (otherwise answers are in English)</label>
+        <label>Speech model for other languages
+          <select id="speechQuality">
+            <option value="better">Better: good for Hindi (488 MB)</option>
+            <option value="best">Best: needed for Tamil and harder languages, slower (1.5 GB)</option>
+            <option value="standard">Standard: smallest and fastest, least accurate (148 MB)</option>
+          </select>
+        </label>
+        <p class="muted">Telugu isn't transcribed reliably by any local model yet, even Best. For a Telugu interview, choose English if they'll switch to it, or type the questions.</p>
+        <p class="muted">Hindi, Telugu, Tamil and the other languages, mixed with English or not, use the multilingual speech model below. "Detect automatically" works out the language of every sentence.</p>
+      </div>
       <div class="card" data-stt="local">
         <h2>Local whisper</h2>
         <div class="line"><span>whisper.cpp <span id="whisperState"></span></span><button id="whisperBtn">install</button></div>
-        <div class="line"><span>English speech model, 148 MB <span id="modelState"></span></span><button id="modelBtn">download</button></div>
+        <div class="line"><span><span id="modelName">English speech model</span>, <span id="modelSize">148</span> MB <span id="modelState"></span></span><button id="modelBtn">download</button></div>
         <div class="progress" id="speechProgress" hidden><div></div></div>
         <div id="sttLog" class="muted mono"></div>
       </div>
@@ -223,6 +249,12 @@
         <label class="row"><input type="checkbox" id="hiddenFromCapture"> Hide Overlay's windows from screen share and recordings</label>
         <label class="row"><input type="checkbox" id="showTray"> Show the menu bar icon</label>
         <label>Popup opacity <input type="range" id="opacity" min="0.3" max="1" step="0.05"></label>
+      </div>
+      <div class="card">
+        <h2>Updates</h2>
+        <label class="row"><input type="checkbox" id="checkUpdates"> Check for new versions automatically</label>
+        <p class="muted">Overlay asks GitHub for the latest version number at launch and every few hours. Nothing about you is sent.</p>
+        <div class="actions"><button id="checkNow">Check now</button><span id="updateState" class="muted"></span></div>
       </div>
       <div class="card">
         <h2>Where things are</h2>

@@ -1,5 +1,35 @@
 # Changelog
 
+## 1.4.0 (2026-12-01)
+
+New:
+- **Updates in one click**: Overlay checks GitHub for a new version at launch and every few hours, shows a bar
+  in the main window, downloads the DMG and installs it over itself, then restarts. Can be turned off in General.
+- **Rewrite any answer**: shorter, more detail, simpler words or add an example, from buttons under the answer.
+- **Other languages**: Hindi, Telugu, Tamil, Kannada, Malayalam, Marathi, Bengali, Gujarati, Punjabi, Urdu and
+  more, or "detect automatically". Uses the multilingual speech model ("better", 488 MB, or "standard",
+  148 MB). Answers stay in English unless you choose the interviewer's language.
+- **Practice progress**: a chart of your scores over time, average answer time, scores by interview type, your
+  three lowest-scoring questions with "Practice these again", and a timer on every answer.
+
+Loopholes found in a review and fixed:
+- **⌘↵ is no longer taken from coding sites.** Interview shortcuts are global, and CoderPad, LeetCode and
+  HackerRank run code with ⌘↵. Answer is now ⌃↵. (Existing installs are moved once; custom keys are kept.)
+- **⇧⌘P no longer toggles screen-share hiding.** It's VS Code's command palette, so pressing it could make
+  Overlay visible in the share. Now ⌃⌘H.
+- **Windows can't be navigated away from Overlay's own pages.** A dropped link or file could load inside a
+  window that has the app's API; links now open in your browser.
+- **Session files:** only `.md` names inside the sessions folder can be read, written or exported; API keys can
+  only be saved under known names.
+- **Non-English transcripts were thrown away**: any line without a-z letters was dropped as noise.
+- Hindi is steered to Devanagari (whisper often wrote it in Urdu script).
+
+- Answers no longer start with a "Me:" label when a small model adds one.
+
+Tests: 51 unit/live (all pass, including real Hindi and Tamil speech and installing the update DMG),
+18/18 end-to-end, 65 feature checks (64 pass, 1 partial: the screenshot check captured a nearly blank screen in
+the final run; that code is unchanged since 1.2.3, where it passed).
+
 ## License change (2026-12-01)
 
 From December 1, 2026 the code is **all rights reserved** instead of MIT: free to download, use and read, but not

@@ -4,6 +4,13 @@ import fs from "node:fs";
 import os from "node:os";
 import type { CloudPreset, KeyName, Mode, Settings } from "./settings";
 
+/** Languages offered for transcription (whisper codes). Anything but English uses the multilingual speech model. */
+export const LANGUAGES: Record<string, string> = {
+  en: "English", auto: "Detect automatically", hi: "Hindi", te: "Telugu", ta: "Tamil", kn: "Kannada", ml: "Malayalam",
+  mr: "Marathi", bn: "Bengali", gu: "Gujarati", pa: "Punjabi", ur: "Urdu", es: "Spanish", fr: "French", de: "German",
+  pt: "Portuguese", ar: "Arabic", zh: "Chinese", ja: "Japanese", ko: "Korean",
+};
+
 export type Line = { who: "me" | "them"; text: string };
 export interface AskRequest {
   transcript: Line[];
@@ -13,7 +20,8 @@ export interface AskRequest {
 }
 
 /** What the providers need. Passed in (instead of read from Electron) so tests can run this file in plain Node. */
-export type AiSettings = Pick<Settings, "provider" | "ollamaModel" | "ollamaVisionModel" | "claudeModel" | "cloudPreset" | "cloudModel" | "mode" | "resume" | "jobDescription" | "name" | "role" | "company">;
+export type AiSettings = Pick<Settings, "provider" | "ollamaModel" | "ollamaVisionModel" | "claudeModel" | "cloudPreset" | "cloudModel" | "mode" | "resume" | "jobDescription" | "name" | "role" | "company">
+  & Partial<Pick<Settings, "language" | "answerInTheirLanguage">>;
 
 export const RECAP_SYSTEM = `You are an interview coach. You get the transcript of a finished interview ("Them" is the interviewer, "Me" is the candidate) and the answers that were suggested during it.
 Write, in Markdown:
@@ -61,11 +69,20 @@ function contextOf(s: AiSettings): string {
   return [who, s.resume && `User's resume:\n${cap(s.resume, MAX_RESUME)}`, s.jobDescription && `Job description:\n${cap(s.jobDescription, MAX_JOB)}`].filter(Boolean).join("\n\n");
 }
 
+/** For a non-English conversation: which language to expect, and which to answer in. Empty for English. */
+export function languageLine(s: AiSettings): string {
+  const code = s.language ?? "en";
+  if (code === "en") return "";
+  const name = LANGUAGES[code] ?? code;
+  const heard = code === "auto" ? "The conversation may not be in English, or may mix languages." : `The conversation may be in ${name}, or mix ${name} and English.`;
+  return `\n${heard} ${s.answerInTheirLanguage ? "Answer in the language Them used." : "Always answer in English."}`;
+}
+
 export function systemPrompt(s: AiSettings): string {
   const ctx = contextOf(s);
   // Long, stable context (resume, job) first and the short per-mode instructions last: Ollama reuses work on an
   // unchanged prefix, so switching the interview type doesn't make it re-read the whole resume.
-  return `You help the user during a live conversation. The transcript labels the user "Me" and the other person "Them".${ctx ? `\n\n${ctx}` : ""}\n\n${MODES[s.mode]}\nWrite only what the user should say or know; don't start with "Me:" or repeat the transcript. Use Markdown. Put code in fenced code blocks.`;
+  return `You help the user during a live conversation. The transcript labels the user "Me" and the other person "Them".${ctx ? `\n\n${ctx}` : ""}\n\n${MODES[s.mode]}${languageLine(s)}\nWrite only what the user should say or know; don't start with "Me:" or repeat the transcript. Use Markdown. Put code in fenced code blocks.`;
 }
 
 export function userText(req: AskRequest): string {
@@ -79,10 +96,19 @@ export function userText(req: AskRequest): string {
 
 // ---------------- prep and practice ----------------
 
+export type Rewrite = "shorter" | "detail" | "simpler" | "example";
 export type Task =
   | { kind: "prep" }                                       // likely questions with talking points
   | { kind: "question"; asked: string[] }                  // practice: the AI interviewer's next question
-  | { kind: "feedback"; question: string; answer: string }; // practice: score one answer
+  | { kind: "feedback"; question: string; answer: string } // practice: score one answer
+  | { kind: "rewrite"; style: Rewrite; question: string; answer: string }; // popup: redo the shown answer
+
+export const REWRITES: Record<Rewrite, string> = {
+  shorter: "Make it much shorter: at most 3 brief bullet points, the most important first.",
+  detail: "Give more detail: add the reasoning, specifics and trade-offs a strong candidate would mention.",
+  simpler: "Say it in simpler words: plain language a non-expert understands, short sentences, no jargon.",
+  example: "Add one concrete example (from the resume if it fits, otherwise a realistic one) that illustrates the answer.",
+};
 
 export const PREP_SYSTEM = `You are an interview coach. From the candidate's details, predict the 10 questions they are most likely to be asked for this role: a mix of resume-specific, role-specific technical and behavioral questions.
 Format each one exactly like this:
@@ -109,6 +135,12 @@ const FOCUS: Record<Mode, string> = {
 
 /** The system and user prompts for a prep / practice task. */
 export function taskPrompt(t: Task, s: AiSettings): { system: string; user: string } {
+  // Same system prompt as live answers, so Ollama reuses the work it already did on the resume.
+  if (t.kind === "rewrite") {
+    // Small local models ignore a vague "shorter": give a hard word limit (half the original, at least 12 words).
+    const limit = t.style === "shorter" ? ` Use at most ${Math.max(12, Math.round(t.answer.split(/\s+/).filter(Boolean).length / 2))} words in total.` : "";
+    return { system: systemPrompt(s), user: `Them asked: "${t.question}"\n\nYour previous answer:\n${t.answer}\n\nRewrite that answer. ${REWRITES[t.style]}${limit} Reply with the new answer only.` };
+  }
   const ctx = contextOf(s) || "The candidate gave no resume or job description.";
   if (t.kind === "prep") return { system: PREP_SYSTEM, user: ctx };
   if (t.kind === "feedback") return { system: FEEDBACK_SYSTEM, user: `${ctx}\n\nQuestion: ${t.question}\n\nCandidate's answer: ${t.answer.trim() || "(no answer)"}` };

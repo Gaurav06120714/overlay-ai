@@ -44,4 +44,7 @@ test("whisper non-speech tags are dropped", () => {
   assert.equal(cleanTranscript(" [BLANK_AUDIO] "), "");
   assert.equal(cleanTranscript("(music)"), "");
   assert.equal(cleanTranscript(" Tell me about yourself. "), "Tell me about yourself.");
+  assert.equal(cleanTranscript(" आपका प्रोजेक्ट क्या है? "), "आपका प्रोजेक्ट क्या है?", "Hindi isn't dropped");
+  assert.equal(cleanTranscript("మీ ప్రాజెక్ట్ ఏది?"), "మీ ప్రాజెక్ట్ ఏది?", "Telugu isn't dropped");
+  assert.equal(cleanTranscript(" ... "), "", "punctuation alone is still dropped");
 });

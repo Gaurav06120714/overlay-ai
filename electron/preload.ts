@@ -10,6 +10,8 @@ contextBridge.exposeInMainWorld("overlay", {
   setFocusable: call("set-focusable"),
   collapse: call("overlay:collapse"),
   quit: call("quit"),
+  checkUpdate: call("update:check"),
+  installUpdate: call("update:install"),
   restart: call("restart"),
   copy: call("copy"),
   openUrl: call("open-url"),
@@ -58,4 +60,6 @@ contextBridge.exposeInMainWorld("overlay", {
   recapSession: call("sessions:recap"),
   exportPdf: call("sessions:pdf"),
   savePractice: call("practice:save"),
+  recordPractice: call("practice:record"),
+  practiceHistory: call("practice:history"),
 });

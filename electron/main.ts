@@ -1,14 +1,23 @@
 import { app, BrowserWindow, globalShortcut, ipcMain, desktopCapturer, screen, session, shell, Tray, Menu, nativeImage, clipboard, systemPreferences, dialog } from "electron";
 import fs from "node:fs";
 import path from "node:path";
-import { getSettings, updateSettings, setKey, getKey, keyStatus, DEFAULT_SHORTCUTS, ALWAYS_ON, type Settings, type KeyName, type CloudPreset, type Action } from "./settings";
-import { streamAnswer, ollamaModels, cloudModels, warmOllama, warmVision, pullOllama, deleteOllama, ollamaStatus, installOllama, startOllama, systemPrompt, taskPrompt, CLOUD, RECAP_SYSTEM, type AskRequest, type Task } from "./ai";
-import { startLocalStt, stopLocalStt, pushFrame, flushLocalStt, speechmaticsToken, localSttStatus, modelDir, downloadSpeechModel, installWhisper } from "./stt";
+import { pathToFileURL } from "node:url";
+import { getSettings, updateSettings, setKey, getKey, keyStatus, KEY_NAMES, DEFAULT_SHORTCUTS, ALWAYS_ON, type Settings, type KeyName, type CloudPreset, type Action } from "./settings";
+import { streamAnswer, ollamaModels, cloudModels, warmOllama, warmVision, pullOllama, deleteOllama, ollamaStatus, installOllama, startOllama, systemPrompt, taskPrompt, CLOUD, LANGUAGES, RECAP_SYSTEM, type AskRequest, type Task } from "./ai";
+import { startLocalStt, stopLocalStt, pushFrame, flushLocalStt, speechmaticsToken, localSttStatus, modelDir, downloadSpeechModel, installWhisper, modelToDownload } from "./stt";
 import { knownShortcuts, canonical } from "./conflicts";
 import { readResume, RESUME_TYPES } from "./resume";
 import { keepOnScreen } from "./geometry";
+import { latestRelease, isNewer, downloadDmg, installFromDmg, currentBundle, removeOldBundle, type Release } from "./update";
 
 app.setName("Overlay"); // keeps settings in ~/Library/Application Support/Overlay for dev and packaged builds
+
+// The pages have the app's API (AI, sessions, resume): they must only ever show Overlay's own files.
+// A link or a file dropped on a window would otherwise load there; open web links in the browser instead.
+app.on("web-contents-created", (_e, wc) => {
+  wc.on("will-navigate", (ev, url) => { if (!url.startsWith(pathToFileURL(RENDERER).href + "/")) ev.preventDefault(); });
+  wc.setWindowOpenHandler(({ url }) => { if (/^https:\/\//.test(url)) shell.openExternal(url); return { action: "deny" }; });
+});
 // One copy at a time: a second copy would add a second menu bar icon and fight over the same shortcuts.
 if (!app.requestSingleInstanceLock()) app.exit(0);
 app.on("second-instance", () => showHome());
@@ -218,7 +227,12 @@ const permissions = () => ({
   screen: systemPreferences.getMediaAccessStatus("screen"),
 });
 
-const safeName = (name: string) => path.join(sessionsDir(), path.basename(name)); // names come from the page: no paths
+/** Session names come from the page: a bare file name ending in .md inside the sessions folder, nothing else. */
+const safeName = (name: string) => {
+  const base = path.basename(String(name));
+  if (!/^[^/\\]+\.md$/.test(base)) throw new Error("Not a session file");
+  return path.join(sessionsDir(), base);
+};
 const wrap = async <T>(fn: () => Promise<T>) => { try { return { ok: true as const, ...(await fn()) }; } catch (e) { return { ok: false as const, error: (e as Error).message }; } };
 
 // ================= IPC: windows and settings =================
@@ -240,9 +254,9 @@ ipcMain.handle("copy", (_e, text: string) => clipboard.writeText(text));
 ipcMain.handle("open-url", (_e, url: string) => { if (/^(https:\/\/|x-apple\.systempreferences:)/.test(url)) shell.openExternal(url); });
 
 ipcMain.handle("settings:get", () => ({
-  settings: getSettings(), keys: keyStatus(), cloud: CLOUD, localStt: localSttStatus(), modelDir: modelDir(),
+  settings: getSettings(), keys: keyStatus(), cloud: CLOUD, localStt: localSttStatus(getSettings().language, getSettings().speechQuality), modelDir: modelDir(), languages: LANGUAGES,
   defaults: DEFAULT_SHORTCUTS, permissions: permissions(), interview: interview ? { started: interview.started } : null,
-  version: (JSON.parse(fs.readFileSync(path.join(__dirname, "../../package.json"), "utf8")) as { version: string }).version,
+  version: appVersion(), update,
 }));
 ipcMain.handle("settings:set", (_e, patch: Partial<Settings>) => {
   if (patch.hiddenFromCapture !== undefined) setHidden(patch.hiddenFromCapture);
@@ -253,7 +267,11 @@ ipcMain.handle("settings:set", (_e, patch: Partial<Settings>) => {
   toHome("settings-changed", s); toOverlay("settings-changed", s);
   return s;
 });
-ipcMain.handle("key:set", (_e, name: KeyName, value: string) => { setKey(name, value); return keyStatus(); });
+ipcMain.handle("key:set", (_e, name: KeyName, value: string) => {
+  if (!KEY_NAMES.includes(name) || typeof value !== "string") throw new Error("Unknown key");
+  setKey(name, value.slice(0, 500));
+  return keyStatus();
+});
 
 ipcMain.handle("shortcuts:apply", () => applyShortcuts());
 ipcMain.handle("shortcuts:set", (_e, action: Action, accel: string) => {
@@ -341,15 +359,20 @@ ipcMain.handle("ai:task", async (e, task: Task) => {
 
 // Text goes back to the window that started listening: the interview popup, or the main window while practising.
 ipcMain.handle("stt:start-local", e => wrap(async () => {
-  await startLocalStt((who, text) => { if (!e.sender.isDestroyed()) e.sender.send("stt:text", who, text); });
+  const s = getSettings();
+  await startLocalStt((who, text) => { if (!e.sender.isDestroyed()) e.sender.send("stt:text", who, text); }, s.language, s.speechQuality);
   return {};
 }));
 ipcMain.on("stt:frame", (_e, who: "me" | "them", buf: ArrayBuffer) => pushFrame(who, buf));
 ipcMain.handle("stt:flush", () => flushLocalStt());
 ipcMain.handle("stt:stop-local", () => stopLocalStt());
 ipcMain.handle("stt:speechmatics-token", () => wrap(async () => ({ jwt: await speechmaticsToken(getKey("speechmatics")) })));
-ipcMain.handle("stt:download-model", () => wrap(async () => { await downloadSpeechModel(f => toHome("progress", "speech", f, "")); return { status: localSttStatus() }; }));
-ipcMain.handle("stt:install-whisper", () => wrap(async () => { await installWhisper(line => toHome("progress", "whisper", -1, line)); return { status: localSttStatus() }; }));
+ipcMain.handle("stt:download-model", () => wrap(async () => {
+  const { language, speechQuality } = getSettings();
+  await downloadSpeechModel(f => toHome("progress", "speech", f, ""), modelToDownload(language, speechQuality));
+  return { status: localSttStatus(language, speechQuality) };
+}));
+ipcMain.handle("stt:install-whisper", () => wrap(async () => { await installWhisper(line => toHome("progress", "whisper", -1, line)); return { status: localSttStatus(getSettings().language, getSettings().speechQuality) }; }));
 
 // ================= IPC: sessions =================
 
@@ -365,12 +388,37 @@ ipcMain.handle("sessions:list", () => {
       .sort((a, b) => b.mtime - a.mtime);
   } catch { return []; }
 });
+// Practice history (scores and answer times over time) for the progress chart.
+type PracticeRound = { question: string; score: number | null; seconds: number };
+type PracticeRun = { id: string; started: number; mode: string; rounds: PracticeRound[] };
+const historyFile = () => path.join(app.getPath("userData"), "practice-history.json");
+const readHistory = (): PracticeRun[] => { try { return JSON.parse(fs.readFileSync(historyFile(), "utf8")); } catch { return []; } };
+/** Keeps only well-formed, size-limited fields from the page: this file is written to disk. */
+function cleanRun(r: PracticeRun): PracticeRun | null {
+  if (!r || typeof r.id !== "string" || !Array.isArray(r.rounds)) return null;
+  const num = (n: unknown, max: number) => (typeof n === "number" && Number.isFinite(n) ? Math.max(0, Math.min(max, n)) : null);
+  return {
+    id: r.id.slice(0, 40), started: num(r.started, 1e14) ?? Date.now(), mode: ["general", "coding", "behavioral"].includes(r.mode) ? r.mode : "general",
+    rounds: r.rounds.slice(0, 200).map(x => ({ question: String(x?.question ?? "").slice(0, 400), score: num(x?.score, 10), seconds: num(x?.seconds, 36000) ?? 0 })),
+  };
+}
+ipcMain.handle("practice:record", (_e, run: PracticeRun) => {
+  const clean = cleanRun(run);
+  if (!clean) return false;
+  const all = readHistory().filter(x => x.id !== clean.id);
+  all.push(clean);
+  fs.mkdirSync(path.dirname(historyFile()), { recursive: true });
+  fs.writeFileSync(historyFile(), JSON.stringify(all.slice(-500)));
+  return true;
+});
+ipcMain.handle("practice:history", () => readHistory());
+
 /** Saves a practice run as a session; the first save picks the file name, later saves pass it back. */
 ipcMain.handle("practice:save", (_e, markdown: string, name?: string) => {
-  name = name ? path.basename(name) : sessionFileName("Practice");
+  const file = name ? safeName(name) : path.join(sessionsDir(), sessionFileName("Practice"));
   fs.mkdirSync(sessionsDir(), { recursive: true });
-  fs.writeFileSync(path.join(sessionsDir(), name), markdown);
-  return name;
+  fs.writeFileSync(file, String(markdown));
+  return path.basename(file);
 });
 /** Saves a session as a PDF next to it (the page renders the Markdown; this prints it) and shows it in Finder. */
 ipcMain.handle("sessions:pdf", (_e, name: string, html: string) => wrap(async () => {
@@ -385,7 +433,7 @@ ipcMain.handle("sessions:pdf", (_e, name: string, html: string) => wrap(async ()
   return { file: path.basename(out) };
 }));
 ipcMain.handle("sessions:read",(_e, name: string) => { try { return fs.readFileSync(safeName(name), "utf8"); } catch { return ""; } });
-ipcMain.handle("sessions:reveal", (_e, name: string) => shell.showItemInFolder(safeName(name)));
+ipcMain.handle("sessions:reveal", (_e, name: string) => { try { shell.showItemInFolder(safeName(name)); } catch { /* not a session */ } });
 ipcMain.handle("sessions:trash", (_e, name: string) => shell.trashItem(safeName(name))); // to the Trash, so it can be restored
 ipcMain.handle("sessions:recap", async (_e, name: string) => {
   const file = safeName(name);
@@ -400,6 +448,35 @@ ipcMain.handle("sessions:recap", async (_e, name: string) => {
     return { by };
   });
 });
+
+// ================= updates =================
+
+const appVersion = () => (JSON.parse(fs.readFileSync(path.join(__dirname, "../../package.json"), "utf8")) as { version: string }).version;
+let update: Release | null = null;
+/** Asks GitHub for the latest release (only when allowed, unless you pressed "Check now") and tells the main window. */
+async function checkUpdates(manual = false) {
+  if (!manual && !getSettings().checkUpdates) return null;
+  const rel = await latestRelease();
+  update = rel && isNewer(rel.version, appVersion()) ? rel : null;
+  toHome("update", update);
+  return { reachable: !!rel, latest: rel?.version ?? null, current: appVersion(), update };
+}
+ipcMain.handle("update:check", () => checkUpdates(true));
+ipcMain.handle("update:install", () => wrap(async () => {
+  if (!update) throw new Error("There's no update to install.");
+  if (interview) throw new Error("Finish the interview first, then update.");
+  const rel = update;
+  const dmg = await downloadDmg(rel, f => toHome("progress", "update", f, ""));
+  const bundle = currentBundle(app.getPath("exe"));
+  // Not installed in /Applications (run from source or from the DMG): open the DMG and let you drag it.
+  if (!bundle || !bundle.startsWith("/Applications/")) { shell.openPath(dmg); return { opened: dmg }; }
+  await installFromDmg(dmg, bundle, rel.version);
+  fs.rmSync(dmg, { force: true });
+  // Restart from the NEW app: this process's own path now points at the moved-away old copy.
+  const execPath = path.join(bundle, "Contents", "MacOS", path.basename(app.getPath("exe")));
+  setTimeout(() => { app.relaunch({ execPath }); app.exit(0); }, 800);
+  return { installed: rel.version };
+}));
 
 ipcMain.handle("screenshot", async () => {
   const d = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
@@ -429,6 +506,9 @@ app.whenReady().then(() => {
   showHome();
   applyShortcuts();
   warmUp();
+  try { removeOldBundle(currentBundle(app.getPath("exe"))); } catch { /* not writable: harmless */ }
+  setTimeout(() => checkUpdates(), 8000);                       // after startup, so it never slows the first window
+  setInterval(() => checkUpdates(), 6 * 60 * 60 * 1000).unref();
 });
 app.on("activate", showHome); // Dock icon click
 app.on("before-quit", () => { quitting = true; });

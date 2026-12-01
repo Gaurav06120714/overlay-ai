@@ -34,7 +34,7 @@
       "description": "Free AI interview and meeting copilot for Mac: live transcript, instant AI answers, mock interview practice and likely questions, in a window that screen sharing leaves out.",
       "applicationCategory": "BusinessApplication",
       "operatingSystem": "macOS 13 or later (Apple silicon)",
-      "softwareVersion": "1.3.1",
+      "softwareVersion": "1.4.0",
       "downloadUrl": "https://github.com/Gaurav06120714/overlay-ai/releases/latest/download/Overlay.dmg",
       "license": "https://github.com/Gaurav06120714/overlay-ai/blob/main/LICENSE",
       "copyrightHolder": { "@type": "Person", "name": "Gaurav" },
@@ -701,6 +701,7 @@ footer a:hover { color: var(--ink); text-decoration: underline; }
         </div>
         <div class="utr">Them: How would you design a rate limiter for an API?<br>You: Let me think about the scale first.<i class="n">8</i></div>
         <div class="uans"><ul><li>Token bucket per user, stored in Redis</li><li>Atomic <code>INCR</code> with a TTL for each window</li><li>Return <code>429</code> with a <code>Retry-After</code> header</li></ul><i class="n">9</i></div>
+        <div class="ufoot"><span class="by">Rewrite:</span><span class="b">shorter<i class="n">15</i></span><span class="b">more detail</span><span class="b">simpler</span><span class="b">add example</span></div>
         <div class="ufoot">
           <span class="b">‹<i class="n">10</i></span><span>3/3</span><span class="b">›</span>
           <span class="by">· Ollama · first word 0.3 s</span>
@@ -708,12 +709,12 @@ footer a:hover { color: var(--ink); text-decoration: underline; }
           <span class="b">screenshot<i class="n">11</i></span><span class="b">answer<i class="n">12</i></span><span class="b">copy<i class="n">13</i></span>
         </div>
         <div class="uchat">Ask anything · Enter to send · Esc to close<i class="n">14</i></div>
-        <div class="uhint">⌘↵ answer · ⌥⌘↵ screenshot · ⇧⌘Space type · ⌃⌘M mic · ⌃Space show/hide · ⇧⌘P hidden on/off</div>
+        <div class="uhint">⌃↵ answer · ⌥⌘↵ screenshot · ⇧⌘Space type · ⌃⌘M mic · ⌃Space show/hide · ⌃⌘H hidden on/off</div>
       </div>
 
       <ol class="legend">
         <li><span class="k">1</span><span><b>Timer.</b> How long the interview has been running.</span></li>
-        <li><span class="k">2</span><span><b>hidden / VISIBLE.</b> Whether screen sharing can see Overlay. Keep it on <b>hidden</b>; <kbd>⇧</kbd><kbd>⌘</kbd><kbd>P</kbd> switches it.</span></li>
+        <li><span class="k">2</span><span><b>hidden / VISIBLE.</b> Whether screen sharing can see Overlay. Keep it on <b>hidden</b>; <kbd>⌃</kbd><kbd>⌘</kbd><kbd>H</kbd> switches it.</span></li>
         <li><span class="k">3</span><span><b>Listening status.</b> "listening" is both sides. "listening to you only" means Screen Recording isn't allowed, so it can't hear the other side.</span></li>
         <li><span class="k">4</span><span><b>auto.</b> Green means it answers by itself when they finish a question. Click to turn it off.</span></li>
         <li><span class="k">5</span><span><b>mic on / off.</b> Turns your microphone fully off, and you still hear them. Shortcut <kbd>⌃</kbd><kbd>⌘</kbd><kbd>M</kbd>.</span></li>
@@ -723,9 +724,10 @@ footer a:hover { color: var(--ink); text-decoration: underline; }
         <li><span class="k">9</span><span><b>Answer.</b> Streams in as short points you can say out loud; scroll it if it's long.</span></li>
         <li><span class="k">10</span><span><b>Earlier answers.</b> ‹ and ›, or <kbd>⌃</kbd><kbd>⌘</kbd><kbd>←</kbd> <kbd>→</kbd>.</span></li>
         <li><span class="k">11</span><span><b>screenshot.</b> Adds your screen to the next answer. Shortcut <kbd>⌥</kbd><kbd>⌘</kbd><kbd>↵</kbd>.</span></li>
-        <li><span class="k">12</span><span><b>answer.</b> Answer the latest question now. Shortcut <kbd>⌘</kbd><kbd>↵</kbd>.</span></li>
+        <li><span class="k">12</span><span><b>answer.</b> Answer the latest question now. Shortcut <kbd>⌃</kbd><kbd>↵</kbd> (⌘↵ stays free for running code on coding sites).</span></li>
         <li><span class="k">13</span><span><b>copy.</b> Copies the current answer.</span></li>
         <li><span class="k">14</span><span><b>Type a question.</b> <kbd>⇧</kbd><kbd>⌘</kbd><kbd>Space</kbd> opens it; Enter sends, Esc closes.</span></li>
+        <li><span class="k">15</span><span><b>Rewrite.</b> Redo the answer shorter, with more detail, in simpler words or with an example. The new version is added to the history, so ‹ goes back to the first.</span></li>
       </ol>
     </div>
 
@@ -752,7 +754,7 @@ footer a:hover { color: var(--ink); text-decoration: underline; }
       <li><span class="t">+0.9 s</span><h3>A short wait</h3><p>In case they keep talking. If they do, the wait starts over.</p></li>
       <li><span class="t">+0.3 s</span><h3>The answer starts</h3><p>Short points you can say out loud, streaming into the popup.</p></li>
     </ol>
-    <div class="timeline-sum"><b>About 2 seconds from their last word to your first point.</b><span>Measured with Ollama (qwen2.5-coder 7B) and whisper base.en on an Apple silicon Mac. Prefer to decide yourself? Turn auto off and press ⌘↵.</span></div>
+    <div class="timeline-sum"><b>About 2 seconds from their last word to your first point.</b><span>Measured with Ollama (qwen2.5-coder 7B) and whisper base.en on an Apple silicon Mac. Prefer to decide yourself? Turn auto off and press ⌃↵.</span></div>
   </div>
 </section>
 
@@ -857,6 +859,10 @@ footer a:hover { color: var(--ink); text-decoration: underline; }
       <div><dt>Mic on only when it's needed</dt><dd>During an interview, or while you answer in practice. One click turns it fully off mid-call.</dd></div>
       <div><dt>A built-in Ollama manager</dt><dd>Install Ollama, download and choose models, and free up disk space without the Terminal.</dd></div>
       <div><dt>Separate from ChatGPT</dt><dd>Show and hide with ⌃Space. Overlay warns when a shortcut is already used by ChatGPT or macOS.</dd></div>
+      <div><dt>Hindi, Telugu, Tamil and more</dt><dd>Follow interviews in Indian and other languages, or mixed with English. Answers stay in English unless you choose the interviewer's language.</dd></div>
+      <div><dt>Progress you can see</dt><dd>A chart of your practice scores over time, your weakest interview type, an answer timer, and one click to retry your lowest-scoring questions.</dd></div>
+      <div><dt>Always up to date</dt><dd>Overlay tells you when a new version is out and installs it in one click.</dd></div>
+      <div><dt>Shortcuts that don't fight your tools</dt><dd>⌘↵ stays free for running code on CoderPad and LeetCode, and ⇧⌘P for VS Code: Overlay uses ⌃↵ and ⌃⌘H.</dd></div>
       <div><dt>Built not to fail mid-call</dt><dd>Never loses a session, never opens off-screen, and keeps your transcript going if call audio is blocked.</dd></div>
     </dl>
   </div>
@@ -892,7 +898,7 @@ footer a:hover { color: var(--ink); text-decoration: underline; }
       <table>
         <thead><tr><th scope="col">Setup</th><th scope="col">What leaves your Mac</th></tr></thead>
         <tbody>
-          <tr><td>Ollama and local whisper</td><td class="none">Nothing. Audio, transcript, screenshots, resume and answers stay on your Mac.</td></tr>
+          <tr><td>Ollama and local whisper</td><td class="none">Nothing. Audio, transcript, screenshots, resume and answers stay on your Mac. The only request is the update check, which asks GitHub for the latest version number (you can turn it off).</td></tr>
           <tr><td>Cloud API (Gemini, ChatGPT, Groq, OpenRouter) or Claude</td><td>For each answer: the recent transcript, your profile, resume, job description and any screenshot you add, sent only to the provider you chose.</td></tr>
           <tr><td>Speechmatics (optional)</td><td>Live audio while an interview runs. Local whisper is the default.</td></tr>
         </tbody>
@@ -908,11 +914,11 @@ footer a:hover { color: var(--ink); text-decoration: underline; }
     <p class="lead">Every shortcut can be re-recorded. Interview shortcuts only switch on while the popup is open, so they never get in your way.</p>
     <div class="keys">
       <div><span>Show or hide Overlay</span><span><kbd>⌃</kbd><kbd>Space</kbd></span></div>
-      <div><span>Answer now</span><span><kbd>⌘</kbd><kbd>↵</kbd></span></div>
+      <div><span>Answer now</span><span><kbd>⌃</kbd><kbd>↵</kbd></span></div>
       <div><span>Add a screenshot</span><span><kbd>⌥</kbd><kbd>⌘</kbd><kbd>↵</kbd></span></div>
       <div><span>Type a question</span><span><kbd>⇧</kbd><kbd>⌘</kbd><kbd>Space</kbd></span></div>
       <div><span>Microphone on or off</span><span><kbd>⌃</kbd><kbd>⌘</kbd><kbd>M</kbd></span></div>
-      <div><span>Hidden from screen share on or off</span><span><kbd>⇧</kbd><kbd>⌘</kbd><kbd>P</kbd></span></div>
+      <div><span>Hidden from screen share on or off</span><span><kbd>⌃</kbd><kbd>⌘</kbd><kbd>H</kbd></span></div>
       <div><span>Previous or next answer</span><span><kbd>⌃</kbd><kbd>⌘</kbd><kbd>←</kbd><kbd>→</kbd></span></div>
       <div><span>Move the popup</span><span><kbd>⇧</kbd><kbd>⌘</kbd><kbd>↑</kbd><kbd>↓</kbd></span></div>
     </div>

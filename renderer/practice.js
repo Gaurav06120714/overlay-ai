@@ -8,17 +8,35 @@ async function renderPractice() {
   await refreshInfo();
   $("speakQuestions").checked = S.speakQuestions;
   $("practiceMic").hidden = S.stt !== "local"; // voice answers use local whisper
+  renderProgress();
 }
 $("speakQuestions").onchange = () => set({ speakQuestions: $("speakQuestions").checked });
 
-$("practiceStart").onclick = async () => {
+/** Starts a run. `queue` is asked first: your likely questions, or the ones you scored lowest on. */
+async function startPractice(queue) {
   await stopRecording();
-  practice = { started: Date.now(), file: null, queue: prepQuestions(S.prep), rounds: [] };
+  practice = { id: String(Date.now()), started: Date.now(), mode: S.mode, file: null, queue: [...queue], rounds: [] };
   $("practiceRound").hidden = false;
   $("practiceStart").textContent = "Start over";
   $("practiceScore").textContent = "";
+  $("practiceRound").scrollIntoView({ block: "start", behavior: "smooth" });
   nextQuestion();
-};
+}
+$("practiceStart").onclick = () => startPractice(prepQuestions(S.prep));
+
+// ---------------- answer timer: from when the question has been asked until you press Get feedback ----------------
+let tick = null;
+const mmss = s => `${Math.floor(s / 60)}:${String(Math.round(s) % 60).padStart(2, "0")}`;
+function startTimer(round) {
+  clearInterval(tick);
+  const show = () => {
+    const s = Math.floor((Date.now() - round.shownAt) / 1000);
+    $("practiceTimer").textContent = mmss(s);
+    $("practiceTimer").classList.toggle("slow", s > 120); // most answers should fit in two minutes
+  };
+  show(); tick = setInterval(show, 1000);
+}
+function stopTimer() { clearInterval(tick); tick = null; }
 $("practiceNext").onclick = () => practice && nextQuestion();
 
 const lastRound = () => practice?.rounds[practice.rounds.length - 1];
@@ -42,22 +60,27 @@ async function nextQuestion() {
     if (!r.ok) { $("practiceQuestion").innerHTML = `<span class="off">${esc(r.error || "Cancelled.")}</span>`; return; }
     q = r.text.split("\n").find(l => l.trim())?.replace(/^["“\s]+|["”\s]+$/g, "") || r.text;
   }
-  practice.rounds.push({ question: q, answer: "", feedback: "", score: null });
+  const round = { question: q, answer: "", feedback: "", score: null, shownAt: Date.now(), seconds: null };
+  practice.rounds.push(round);
   $("practiceQuestion").textContent = q;
   $("practiceGrade").disabled = false;
-  if (S.speakQuestions) speak(q);
+  startTimer(round);
+  // When the question is read out loud, your time starts when the voice finishes.
+  if (S.speakQuestions) speak(q, () => { if (round.seconds == null && !$("practiceAnswer").value && !recorder) { round.shownAt = Date.now(); startTimer(round); } });
 }
 
-function speak(text) {
+function speak(text, onEnd) {
   speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(text);
   u.rate = 1.02;
+  if (onEnd) u.onend = onEnd;
   speechSynthesis.speak(u);
 }
 
 $("practiceGrade").onclick = async () => {
   const round = lastRound();
   if (!round) return;
+  if (round.seconds == null) { round.seconds = Math.round((Date.now() - round.shownAt) / 1000); stopTimer(); } // the time you took, not the grading
   await stopRecording();
   speechSynthesis.cancel();
   round.answer = $("practiceAnswer").value.trim();
@@ -66,10 +89,89 @@ $("practiceGrade").onclick = async () => {
   $("practiceGrade").disabled = false;
   if (!r.ok) { $("practiceState").textContent = r.error || ""; return; }
   round.feedback = r.text; round.score = feedbackScore(r.text);
-  $("practiceState").textContent = r.by;
+  $("practiceState").textContent = `Answered in ${mmss(round.seconds)} · ${r.by}`;
   $("practiceScore").textContent = averageText();
   await savePractice();
+  await recordRun();
 };
+
+/** Saves this run's scores and times to the history behind "Your progress". */
+async function recordRun() {
+  if (!practice) return;
+  await overlay.recordPractice({ id: practice.id, started: practice.started, mode: practice.mode,
+    rounds: practice.rounds.filter(r => r.feedback).map(r => ({ question: r.question, score: r.score, seconds: r.seconds ?? 0 })) });
+  renderProgress();
+}
+
+// ---------------- your progress: chart of run averages, weak spots, every answer ----------------
+const MODE_NAME = { general: "General", coding: "Coding", behavioral: "Behavioral" };
+const mean = a => a.reduce((s, x) => s + x, 0) / a.length;
+
+async function renderProgress() {
+  const el = $("progress");
+  const runs = (await overlay.practiceHistory()).map(r => ({ ...r, scored: r.rounds.filter(x => x.score != null) })).filter(r => r.scored.length).sort((a, b) => a.started - b.started);
+  if (!runs.length) { el.innerHTML = `<p class="muted">Grade your first practice answer and your scores show up here: a chart over time, your weak spots and how long you take to answer.</p>`; return; }
+
+  const answers = runs.flatMap(r => r.scored.map(x => ({ ...x, mode: r.mode, started: r.started })));
+  const timed = answers.filter(x => x.seconds > 0);
+  const avgs = runs.map(r => mean(r.scored.map(x => x.score)));
+  const trend = runs.length >= 4 ? mean(avgs.slice(-3)) - mean(avgs.slice(0, 3)) : null;
+  const stats = [
+    [runs.length, `practice run${runs.length > 1 ? "s" : ""}`],
+    [answers.length, `answer${answers.length > 1 ? "s" : ""} graded`],
+    [`${mean(answers.map(x => x.score)).toFixed(1)}/10`, trend == null ? "average score" : `average · ${trend >= 0 ? "up" : "down"} ${Math.abs(trend).toFixed(1)} since your first runs`],
+    [timed.length ? mmss(mean(timed.map(x => x.seconds))) : "–", "average answer time"],
+  ];
+
+  // Weak spots: the interview type you score lowest in, and the questions to try again.
+  const byMode = Object.keys(MODE_NAME).map(m => ({ m, s: answers.filter(x => x.mode === m).map(x => x.score) })).filter(x => x.s.length);
+  const lowest = [...new Map(answers.slice().sort((a, b) => a.score - b.score).map(x => [x.question, x])).values()].slice(0, 3);
+
+  el.innerHTML = `
+    <div class="stats">${stats.map(([v, l]) => `<div class="stat"><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join("")}</div>
+    <h3>Average score per practice run</h3>
+    ${chart(runs.slice(-30), avgs.slice(-30))}
+    <div class="weak">
+      <div><h3>By interview type</h3><div class="bars">${byMode.map(x => `<div class="bar"><span>${MODE_NAME[x.m]}</span><span class="track"><span class="fill" style="width:${mean(x.s) * 10}%"></span></span><span class="v">${mean(x.s).toFixed(1)}</span></div>`).join("")}</div></div>
+      <div><h3>Your lowest scores</h3><ol class="lowq">${lowest.map(x => `<li>${esc(x.question)} <span class="s">· ${x.score}/10</span></li>`).join("")}</ol>
+        <button id="retryLow">Practice these again</button></div>
+    </div>
+    <details><summary class="muted">All graded answers (${answers.length})</summary>
+      <table class="alltable"><thead><tr><th>Date</th><th>Type</th><th>Question</th><th>Score</th><th>Time</th></tr></thead><tbody>
+      ${answers.slice().reverse().map(x => `<tr><td>${new Date(x.started).toLocaleDateString()}</td><td>${MODE_NAME[x.mode]}</td><td>${esc(x.question)}</td><td class="n">${x.score}</td><td class="n">${x.seconds ? mmss(x.seconds) : "–"}</td></tr>`).join("")}
+      </tbody></table></details>`;
+  $("retryLow").onclick = () => startPractice(lowest.map(x => x.question));
+  wireChart(runs.slice(-30), avgs.slice(-30));
+}
+
+/** One series (no legend needed): a 2px line with 8px dots on a 0–10 scale, recessive grid, hover tooltip. */
+function chart(runs, avgs) {
+  const W = 640, H = 190, l = 30, r = 12, t = 12, b = 26;
+  const x = i => (runs.length === 1 ? (l + W - r) / 2 : l + (i * (W - l - r)) / (runs.length - 1));
+  const y = v => t + ((10 - v) / 10) * (H - t - b);
+  const grid = [0, 5, 10].map(v => `<line x1="${l}" x2="${W - r}" y1="${y(v)}" y2="${y(v)}" stroke="rgba(255,255,255,0.08)"/><text x="${l - 8}" y="${y(v) + 4}" text-anchor="end" fill="#8d8d99" font-size="11">${v}</text>`).join("");
+  const pts = avgs.map((v, i) => `${x(i)},${y(v)}`).join(" ");
+  const day = s => new Date(s).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  return `<div class="chart" id="chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Average practice score per run, from ${avgs[0].toFixed(1)} to ${avgs[avgs.length - 1].toFixed(1)} out of 10">
+    ${grid}
+    ${runs.length > 1 ? `<polyline points="${pts}" fill="none" stroke="#6f8fe8" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>` : ""}
+    ${avgs.map((v, i) => `<circle cx="${x(i)}" cy="${y(v)}" r="4" fill="#6f8fe8" stroke="#1b1b21" stroke-width="2"/>`).join("")}
+    ${avgs.map((v, i) => `<circle class="hit" data-i="${i}" cx="${x(i)}" cy="${y(v)}" r="14" fill="transparent"/>`).join("")}
+    <text x="${l}" y="${H - 6}" fill="#8d8d99" font-size="11">${day(runs[0].started)}</text>
+    ${runs.length > 1 ? `<text x="${W - r}" y="${H - 6}" text-anchor="end" fill="#8d8d99" font-size="11">${day(runs[runs.length - 1].started)}</text>` : ""}
+  </svg><div class="tip" hidden></div></div>`;
+}
+function wireChart(runs, avgs) {
+  const box = $("chart"), tip = box.querySelector(".tip"), svg = box.querySelector("svg");
+  box.querySelectorAll(".hit").forEach(c => {
+    c.addEventListener("mouseenter", () => {
+      const i = +c.dataset.i, run = runs[i], sr = svg.getBoundingClientRect(), k = sr.width / 640;
+      tip.innerHTML = `<b>${avgs[i].toFixed(1)}/10</b> · ${run.scored.length} answer${run.scored.length > 1 ? "s" : ""} · ${MODE_NAME[run.mode]}<br><span class="muted">${new Date(run.started).toLocaleString()}</span>`;
+      tip.style.left = `${c.cx.baseVal.value * k}px`; tip.style.top = `${c.cy.baseVal.value * k}px`; tip.hidden = false;
+    });
+    c.addEventListener("mouseleave", () => (tip.hidden = true));
+  });
+}
 
 function averageText() {
   const s = (practice?.rounds ?? []).map(r => r.score).filter(x => x != null);
@@ -91,6 +193,7 @@ async function writePractice() {
 $("practiceEnd").onclick = async () => {
   await stopRecording(true);
   speechSynthesis.cancel();
+  stopTimer();
   questionSeq++;
   keepAnswer();
   await savePractice();

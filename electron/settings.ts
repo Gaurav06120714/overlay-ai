@@ -15,10 +15,10 @@ export const ALWAYS_ON: Action[] = ["toggle"];
 
 export const DEFAULT_SHORTCUTS: Shortcuts = {
   toggle: "Control+Space", // ⌥Space is the ChatGPT app's quick bar, so default to ⌃Space
-  answer: "CommandOrControl+Enter",
+  answer: "Control+Enter",        // not ⌘↵: CoderPad, LeetCode and HackerRank use ⌘↵ to run code
   screenshot: "CommandOrControl+Alt+Enter",
   chat: "CommandOrControl+Shift+Space",
-  hidden: "CommandOrControl+Shift+P",
+  hidden: "Control+Command+H",    // not ⇧⌘P: that's VS Code's command palette, and pressing it would show Overlay in the share
   prev: "Control+Command+Left",
   next: "Control+Command+Right",
   mute: "Control+Command+M",
@@ -50,13 +50,21 @@ export interface Settings {
   prep: string;
   /** Practice: read the interviewer's questions out loud. */
   speakQuestions: boolean;
+  /** Look for a new version on GitHub at launch and every few hours. */
+  checkUpdates: boolean;
+  /** Spoken language for transcription: "en", "auto" (detect) or a whisper language code such as "hi" or "te". */
+  language: string;
+  /** Answer in the language the interviewer used, instead of English. */
+  answerInTheirLanguage: boolean;
+  /** Multilingual speech model: "better" (small, 488 MB, much better for Indian languages) or "standard" (base, 148 MB). */
+  speechQuality: "standard" | "better" | "best";
   position?: { x: number; y: number };
 }
 
 export type KeyName = "anthropic" | "gemini" | "groq" | "openrouter" | "openai" | "speechmatics";
 export const KEY_NAMES: KeyName[] = ["anthropic", "gemini", "groq", "openrouter", "openai", "speechmatics"];
 
-const VERSION = 2;
+const VERSION = 3;
 const DEFAULTS: Settings = {
   version: VERSION,
   shortcuts: DEFAULT_SHORTCUTS,
@@ -80,6 +88,10 @@ const DEFAULTS: Settings = {
   autoAnswer: true,
   prep: "",
   speakQuestions: true,
+  checkUpdates: true,
+  language: "en",
+  answerInTheirLanguage: false,
+  speechQuality: "better",
 };
 
 const file = () => path.join(app.getPath("userData"), "settings.json");
@@ -95,6 +107,11 @@ export function getSettings(): Settings {
       for (const k of Object.keys(shortcuts)) if (!(k in DEFAULT_SHORTCUTS)) delete shortcuts[k]; // drop removed actions
       // v1 defaulted to ⌥Space, which also opens the ChatGPT app's quick bar: move existing installs to ⌃Space once.
       if ((saved.version ?? 1) < 2 && shortcuts.toggle === "Alt+Space") shortcuts.toggle = DEFAULT_SHORTCUTS.toggle;
+      // v2 defaults clashed with coding sites (⌘↵ runs code) and VS Code (⇧⌘P): move them once, keep custom keys.
+      if ((saved.version ?? 1) < 3) {
+        if (shortcuts.answer === "CommandOrControl+Enter") shortcuts.answer = DEFAULT_SHORTCUTS.answer;
+        if (shortcuts.hidden === "CommandOrControl+Shift+P") shortcuts.hidden = DEFAULT_SHORTCUTS.hidden;
+      }
       cache = { ...DEFAULTS, ...saved, shortcuts, version: VERSION };
     } catch { cache = { ...DEFAULTS }; }
   }

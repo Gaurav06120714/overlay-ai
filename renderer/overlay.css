@@ -16,6 +16,10 @@ button.icon { min-width: 26px; }
 button.end:hover, button.confirm { background: #c9463d; color: #fff; }
 button.muted { background: #c9463d; color: #fff; }
 button.lit { background: #2f6f4f; color: #fff; }
+.redo { display: flex; align-items: center; gap: 5px; font-size: 11px; color: #777; }
+.redo[hidden] { display: none; }
+.redo button { background: rgba(138,180,255,0.14); color: #cfe0ff; }
+.redo button:hover { background: rgba(138,180,255,0.3); }
 #notice { font-size: 11.5px; color: #ff9a8a; }
 #notice:empty { display: none; }
 #transcript { color: #9aa; font-size: 12px; white-space: pre-wrap; max-height: 56px; overflow: hidden; }

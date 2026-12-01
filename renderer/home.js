@@ -88,7 +88,8 @@ async function renderChecks() {
     add(info.keys[S.cloudPreset] && S.cloudModel ? "on" : "off", info.keys[S.cloudPreset] && S.cloudModel ? `AI: ${p.name} · <code>${esc(S.cloudModel)}</code>` : `${p.name} needs a key and a model`, fix("models"));
   } else add(info.keys.anthropic ? "on" : "off", info.keys.anthropic ? `AI: Claude · <code>${esc(S.claudeModel)}</code>` : "Claude needs an API key", fix("models"));
 
-  if (S.stt === "local") add(info.localStt.ok ? "on" : "off", info.localStt.ok ? "Listening: local whisper (free, on this Mac)" : "Local listening isn't set up", fix("listening", "set up"));
+  const langName = S.language !== "en" ? ` · ${esc(info.languages[S.language] ?? S.language)}` : "";
+  if (S.stt === "local") add(info.localStt.ok ? "on" : "off", info.localStt.ok ? `Listening: local whisper (free, on this Mac)${langName}` : info.localStt.multilingual ? "Other languages need the multilingual speech model" : "Local listening isn't set up", fix("listening", info.localStt.multilingual && info.localStt.binary ? "download" : "set up"));
   else if (S.stt === "speechmatics") add(info.keys.speechmatics ? "on" : "off", info.keys.speechmatics ? "Listening: Speechmatics" : "Speechmatics needs a key", fix("listening"));
   else add("warn", "Listening is off: you'll type questions", fix("listening", "change"));
 
@@ -262,6 +263,9 @@ async function renderCloud() {
 
 // ================= Listening page =================
 $$("input[name=stt]").forEach(r => (r.onchange = async () => { await set({ stt: r.value }); renderListening(); }));
+$("language").onchange = async () => { await set({ language: $("language").value }); renderListening(); };
+$("answerInTheirLanguage").onchange = () => set({ answerInTheirLanguage: $("answerInTheirLanguage").checked });
+$("speechQuality").onchange = async () => { await set({ speechQuality: $("speechQuality").value }); renderListening(); };
 
 async function renderListening() {
   await refreshInfo();
@@ -270,8 +274,16 @@ async function renderListening() {
   const st = info.localStt;
   $("whisperState").innerHTML = st.binary ? `<span class="on">✓ installed</span>` : st.brew ? `<span class="warn">not installed</span>` : `<span class="off">needs Homebrew (brew.sh)</span>`;
   $("whisperBtn").hidden = !!st.binary || !st.brew;
-  $("modelState").innerHTML = st.model ? `<span class="on">✓ downloaded</span>` : `<span class="warn">not downloaded</span>`;
-  $("modelBtn").hidden = !!st.model;
+  $("modelName").textContent = st.multilingual ? `Multilingual speech model (${S.speechQuality})` : "English speech model";
+  $("modelSize").textContent = st.needsMB;
+  // A smaller model may already work while the chosen one isn't downloaded yet: say so, and offer the download.
+  $("modelState").innerHTML = st.hasChosen ? `<span class="on">✓ downloaded</span>` : st.model ? `<span class="warn">not downloaded · using the smaller one you have for now</span>` : `<span class="warn">not downloaded</span>`;
+  $("modelBtn").hidden = !!st.hasChosen;
+  $("speechQuality").value = S.speechQuality;
+  $("speechQuality").disabled = S.language === "en";
+  $("language").innerHTML = Object.entries(info.languages).map(([code, name]) => `<option value="${code}" ${code === S.language ? "selected" : ""}>${esc(name)}</option>`).join("");
+  $("answerInTheirLanguage").checked = S.answerInTheirLanguage;
+  $("answerInTheirLanguage").disabled = S.language === "en";
   $("speechmaticsKeyStatus").textContent = info.keys.speechmatics ? "Key saved (encrypted in your Keychain)." : "No key saved.";
   showPermissions(info.permissions);
 }
@@ -436,9 +448,35 @@ $("trashBtn").onclick = async e => {
   renderSessions();
 };
 
+// ================= updates =================
+let pendingUpdate = null;
+function showUpdate(u) {
+  pendingUpdate = u;
+  $("updateBar").hidden = !u;
+  if (u) $("updateText").innerHTML = `<b>Overlay ${esc(u.version)}</b> is available. You have ${esc(info?.version ?? "")}.`;
+}
+overlay.on("update", showUpdate);
+$("updateNotes").onclick = e => { e.preventDefault(); if (pendingUpdate) overlay.openUrl(pendingUpdate.url); };
+$("updateBtn").onclick = async () => {
+  $("updateBtn").disabled = true; $("updateBtn").textContent = "Downloading…"; $("updateProgress").hidden = false;
+  const r = await overlay.installUpdate();
+  $("updateProgress").hidden = true;
+  if (!r.ok) { $("updateBtn").disabled = false; $("updateBtn").textContent = "Try again"; $("updateText").textContent = r.error; return; }
+  $("updateText").textContent = r.installed ? `Installed ${r.installed}. Restarting…` : "Downloaded. Drag Overlay onto Applications in the window that opened, then reopen it.";
+  $("updateBtn").hidden = true;
+};
+$("checkUpdates").onchange = () => set({ checkUpdates: $("checkUpdates").checked });
+$("checkNow").onclick = async () => {
+  $("checkNow").disabled = true; $("updateState").textContent = "Checking…";
+  const r = await overlay.checkUpdate();
+  $("checkNow").disabled = false;
+  $("updateState").textContent = !r.reachable ? "Couldn't reach GitHub. Check your internet connection." : r.update ? `Version ${r.update.version} is available (see the bar at the top).` : `You're up to date (${r.current}).`;
+};
+
 // ================= General page =================
 async function renderGeneral() {
   await refreshInfo();
+  $("checkUpdates").checked = S.checkUpdates;
   $("hiddenFromCapture").checked = S.hiddenFromCapture;
   $("showTray").checked = S.showTray;
   $("opacity").value = S.opacity;
@@ -452,6 +490,7 @@ $("quitBtn").onclick = () => overlay.quit();
 overlay.on("progress", (kind, fraction, status) => {
   if (kind === "whisper") { $("sttLog").textContent = status; return; }
   if (kind === "ollama-install") { $("ollamaLog").textContent = status; return; }
+  if (kind === "update") { $("updateProgress").firstElementChild.style.width = `${Math.round(fraction * 100)}%`; $("updateBtn").textContent = `Downloading… ${Math.round(fraction * 100)}%`; return; }
   const bar = $(kind === "ollama" ? "ollamaProgress" : "speechProgress");
   bar.firstElementChild.style.width = `${Math.round(Math.max(0, fraction) * 100)}%`;
   if (kind === "ollama" && status) $("ollamaLog").textContent = `${status}${fraction > 0 ? ` ${Math.round(fraction * 100)}%` : ""}`;
@@ -465,5 +504,6 @@ window.addEventListener("focus", () => { if (page === "interview") renderChecks(
 (async () => {
   await refreshInfo();
   $("version").textContent = `Version ${info.version}`;
+  showUpdate(info.update);
   go("interview");
 })();

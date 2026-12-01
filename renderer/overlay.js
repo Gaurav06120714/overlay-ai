@@ -57,7 +57,7 @@ function speechmaticsSocket(who, jwt) {
   ws.onopen = () => ws.send(JSON.stringify({
     message: "StartRecognition",
     audio_format: { type: "raw", encoding: "pcm_s16le", sample_rate: 16000 },
-    transcription_config: { language: "en", enable_partials: false, max_delay: 1 },
+    transcription_config: { language: S.language && S.language !== "auto" ? S.language : "en", enable_partials: false, max_delay: 1 },
   }));
   ws.onmessage = e => {
     const m = JSON.parse(e.data);
@@ -165,7 +165,33 @@ function showAnswer(i) {
   $("answer").innerHTML = renderMarkdown(a.md);
   $("pos").textContent = `${idx + 1}/${answers.length}`;
   $("by").textContent = a.by ? `· ${a.by}` : "";
+  $("redo").hidden = !a.by || a === redoing; // only finished answers can be rewritten
 }
+
+// ================= rewrite the shown answer: shorter / more detail / simpler / example =================
+const REDO_LABEL = { shorter: "shorter", detail: "more detail", simpler: "simpler", example: "with an example" };
+let redoing = null;
+overlay.on("task:chunk", t => {
+  if (!redoing) return;
+  redoing.md += t;
+  if (answers[idx] === redoing) { $("answer").innerHTML = renderMarkdown(redoing.md); $("answer").scrollTop = $("answer").scrollHeight; }
+});
+async function redo(style) {
+  const base = answers[idx];
+  if (!base?.by || redoing) return;
+  const question = base.question.replace(/ \((shorter|more detail|simpler|with an example)\)$/, ""); // a rewrite of a rewrite keeps the original question
+  const a = { md: "", by: "", question: `${question} (${REDO_LABEL[style]})` };
+  answers.push(a); redoing = a; showAnswer(answers.length - 1);
+  $("answer").innerHTML = `<p class="muted">Rewriting (${REDO_LABEL[style]})…</p>`;
+  const t0 = performance.now();
+  const r = await overlay.task({ kind: "rewrite", style, question, answer: base.md });
+  redoing = null;
+  if (r.ok) { a.md = stripSpeaker(r.text); a.by = `${r.by} · ${REDO_LABEL[style]} · ${((performance.now() - t0) / 1000).toFixed(1)} s`; }
+  else a.md = r.cancelled ? a.md || "_(cancelled)_" : `**Couldn't rewrite:** ${r.error}`;
+  if (answers[idx] === a) showAnswer(idx);
+  saveSession();
+}
+document.querySelectorAll("#redo button").forEach(b => (b.onclick = () => redo(b.dataset.style)));
 
 let streaming = null, firstAt = 0;
 overlay.on("answer:chunk", t => {
@@ -174,6 +200,9 @@ overlay.on("answer:chunk", t => {
   streaming.md += t;
   if (answers[idx] === streaming) { $("answer").innerHTML = renderMarkdown(streaming.md); $("answer").scrollTop = $("answer").scrollHeight; }
 });
+
+/** Small models sometimes start an answer with "Me:" despite the prompt; the label isn't something to say out loud. */
+const stripSpeaker = md => md.replace(/^\s*\**\s*(Me|You|Answer)\s*\**\s*:\s*\**\s*/i, ""); // "Me:", "**Me:**", "**Me**:"
 
 async function ask() {
   if (autoTimer) { clearTimeout(autoTimer); autoTimer = null; } // pressed the key: don't answer twice
@@ -188,7 +217,7 @@ async function ask() {
   const r = await overlay.ask({ transcript: transcript.slice(-40), screenshot: shot });
   if (r.cancelled) a.md ||= "_(cancelled)_";
   else if (!r.ok) a.md += `\n\n**Couldn't answer:** ${r.error}`;
-  else a.by = `${r.by} · first word ${(((firstAt || performance.now()) - t0) / 1000).toFixed(1)} s`;
+  else { a.md = stripSpeaker(a.md); a.by = `${r.by} · first word ${(((firstAt || performance.now()) - t0) / 1000).toFixed(1)} s`; }
   if (streaming === a) streaming = null;
   if (answers[idx] === a) showAnswer(idx);
   saveSession();

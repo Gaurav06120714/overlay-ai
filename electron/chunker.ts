@@ -63,5 +63,5 @@ export function toWav(pcm: Int16Array, rate = RATE): Buffer {
 /** Whisper writes things like "[BLANK_AUDIO]" or "(music)" for non-speech; drop those. */
 export function cleanTranscript(text: string): string {
   const t = text.replace(/\[[^\]]*\]|\([^)]*\)/g, " ").replace(/\s+/g, " ").trim();
-  return /[a-z0-9]/i.test(t) ? t : "";
+  return /[\p{L}\p{N}]/u.test(t) ? t : ""; // a letter or digit in any script (Hindi, Telugu…), not just a-z
 }
