@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.3.0 (2026-12-01)
+
+Four major features:
+
+- **Auto-answer**: the popup answers as soon as the interviewer finishes a question, with no key to press.
+  Small talk ("Okay, let me share my screen") is ignored, and a question spoken as two sentences gets one
+  answer. Toggle it with the new **auto** button in the popup or on the Interview page; ⌘↵ still works.
+- **Likely questions**: *Predict my questions* on the Interview page writes the 10 questions you're most
+  likely to get from your resume and the job description, each with talking points from your resume.
+- **Practice mode**: a new Practice page runs a mock interview. The AI interviewer asks your likely questions
+  first, then its own, and reads them out loud. Answer by typing or out loud (local whisper; the mic is on
+  only while 🎙 is red), then get a score out of 10, what worked, what to improve and a stronger answer.
+  Each run is saved to Sessions with your average score.
+- **PDF export**: any session or practice run, saved as a PDF next to it.
+
+Also: opening a session while another is still loading no longer shows the wrong one. Tests: 41 unit/live,
+18 end-to-end, 55 feature checks.
+
 ## 1.2.3 (2026-11-29)
 
 Screenshot answers tested end to end with `gemma3:4b`:

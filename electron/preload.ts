@@ -39,6 +39,7 @@ contextBridge.exposeInMainWorld("overlay", {
   installOllama: call("ollama:install"),
   startOllama: call("ollama:start"),
   ask: call("ask"),
+  task: call("ai:task"),
   screenshot: call("screenshot"),
   // transcription
   startLocalStt: call("stt:start-local"),
@@ -55,4 +56,6 @@ contextBridge.exposeInMainWorld("overlay", {
   revealSession: call("sessions:reveal"),
   trashSession: call("sessions:trash"),
   recapSession: call("sessions:recap"),
+  exportPdf: call("sessions:pdf"),
+  savePractice: call("practice:save"),
 });

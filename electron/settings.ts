@@ -44,6 +44,12 @@ export interface Settings {
   showTray: boolean;
   resume: string;
   jobDescription: string;
+  /** Answer as soon as the other side finishes a question, without pressing the answer key. */
+  autoAnswer: boolean;
+  /** "Likely questions" generated from the resume and job description (Markdown). Practice asks these first. */
+  prep: string;
+  /** Practice: read the interviewer's questions out loud. */
+  speakQuestions: boolean;
   position?: { x: number; y: number };
 }
 
@@ -71,6 +77,9 @@ const DEFAULTS: Settings = {
   showTray: true,
   resume: "",
   jobDescription: "",
+  autoAnswer: true,
+  prep: "",
+  speakQuestions: true,
 };
 
 const file = () => path.join(app.getPath("userData"), "settings.json");

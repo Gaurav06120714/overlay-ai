@@ -74,3 +74,9 @@ button.recording { background: var(--accent2); color: #fff; }
 .md h3 { text-transform: none; letter-spacing: 0; font-size: 13.5px; color: #fff; }
 .md pre { background: #0f0f13; padding: 10px; border-radius: 8px; overflow-x: auto; font: 12px/1.45 ui-monospace, Menlo, monospace; }
 .md ul { padding-left: 20px; }
+.grow { flex: 1; }
+.question { font-size: 17px; line-height: 1.4; margin: 4px 0 12px; color: #fff; }
+#prepView { max-height: 340px; overflow-y: auto; }
+#prepView:empty, #practiceFeedback:empty { display: none; }
+#practiceFeedback { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 10px; }
+button.live { background: #c9463d; color: #fff; }

@@ -6,7 +6,8 @@ Overlay is an Electron app with a main process and two windows:
   the menu bar icon, screenshots, settings and API keys, the whisper-server child process, resume reading,
   sessions, and every network call to an AI provider.
 - **Main window** (`renderer/home.*`): profile, resume, AI models, listening, shortcuts, sessions, general
-  settings. A normal macOS window. It never opens the microphone.
+  settings, likely questions and the Practice page (`renderer/practice.js`). A normal macOS window. It opens
+  the microphone only while you answer out loud in Practice.
 - **Interview popup** (`renderer/overlay.*`): created when you press *Start interview*, destroyed when you
   end it. Captures audio, shows the transcript and answers.
 
@@ -45,7 +46,8 @@ again. System audio keeps flowing so you still get the other side.
           └──────────────────┬───────────────────┘
                              ▼
                 transcript lines { who: "me" | "them", text }
-                             │  ⌘↵  (+ screenshot from ⌥⌘↵)
+                             │  ⌘↵ (+ screenshot from ⌥⌘↵), or auto-answer: a "them" line that
+                             │  isQuestion() → 0.9 s quiet (more "them" lines restart the wait)
                              ▼
             main: ai.ts streamAnswer() → provider
               • Ollama  POST /api/chat (NDJSON stream, keep_alive 30m)
@@ -97,6 +99,20 @@ Claude requests use low effort for a fast first token and turn on the server-sid
 The system prompt is built from the answer style (General / Coding / Behavioral), the name, role and company,
 the resume and the job description. The user message is the last 24 transcript lines. The AI recap passes
 its own `prompt` (`RECAP_SYSTEM` + the session Markdown) through the same providers.
+
+Prep and practice use the same path: the main window calls `ai:task` with `{ kind: "prep" | "question" |
+"feedback" }`, `taskPrompt()` builds the prompt (`PREP_SYSTEM`, the interviewer prompt with the questions
+already asked, `FEEDBACK_SYSTEM`), and text streams back as `task:chunk`. Likely questions are saved in
+settings (`prep`); practice reads them with `prepQuestions()` and the score with `feedbackScore()`
+(`renderer/interview-text.js`).
+
+## Practice
+
+`renderer/practice.js` runs the mock interview in the main window. Questions are spoken with the Web Speech
+API (`speechSynthesis`, macOS voices). Voice answers reuse the interview pipeline: `getUserMedia` → the same
+PCM worklet → `stt:frame` → whisper. `stt:start-local` sends text back to whichever window started it, so
+the popup and the main window both use it. The mic stops when you press 🎙 again, grade, change page or hide
+the window. Runs are written with `practice:save` (`<date time> Practice <company>.md`).
 
 Ollama management: `ollamaStatus()` (installed / running / Homebrew / free disk via `statfs`),
 `installOllama()` (`brew install ollama`), `startOllama()` (opens Ollama.app, else `ollama serve` detached),
@@ -158,7 +174,8 @@ from the open dialog or a drop (`webUtils.getPathForFile` in the preload).
 The popup builds Markdown (profile line, transcript, every answer with model and speed) and the main process
 writes it to `~/Documents/Overlay Sessions/<date time> <company>.md` after each line and answer, and once more
 when the interview ends. The main window lists, shows, reveals in Finder, moves to Trash (`shell.trashItem`),
-and appends an `## Recap` section.
+and appends an `## Recap` section. *Export PDF* renders the Markdown in the page and the main process prints it
+from a hidden window with JavaScript off (`webContents.printToPDF`) to `<session>.pdf`.
 
 ## Security notes
 

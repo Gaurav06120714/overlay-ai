@@ -131,7 +131,27 @@ async function toggleMute() {
 }
 $("muteBtn").onclick = toggleMute;
 
-overlay.on("stt:text", (who, text) => addLine(who, text));
+overlay.on("stt:text", (who, text) => {
+  addLine(who, text);
+  if (who === "them") autoAnswer(text);
+});
+
+// ================= auto-answer =================
+// When they finish a question, answer without waiting for the key. A short pause first: if they keep talking
+// (a second sentence of the same question), the timer restarts so the whole question is answered once.
+const AUTO_WAIT_MS = 900;
+let autoTimer = null;
+function autoAnswer(text) {
+  if (!S.autoAnswer) return;
+  if (autoTimer) clearTimeout(autoTimer); // still talking: wait for the end
+  else if (!isQuestion(text)) return;
+  autoTimer = setTimeout(() => { autoTimer = null; ask(); }, AUTO_WAIT_MS);
+}
+function showAuto() {
+  $("autoBtn").classList.toggle("lit", !!S.autoAnswer);
+  $("autoBtn").title = S.autoAnswer ? "Auto-answer is on: answers as soon as they ask a question (click to turn off)" : "Auto-answer is off: press the answer key (click to turn on)";
+}
+$("autoBtn").onclick = async () => { S = await overlay.setSettings({ autoAnswer: !S.autoAnswer }); showAuto(); };
 function addLine(who, text) { transcript.push({ who, text }); renderTranscript(); saveSession(); }
 function renderTranscript() {
   $("transcript").textContent = transcript.slice(-3).map(t => `${t.who === "me" ? "You" : "Them"}: ${t.text}`).join("\n");
@@ -156,6 +176,7 @@ overlay.on("answer:chunk", t => {
 });
 
 async function ask() {
+  if (autoTimer) { clearTimeout(autoTimer); autoTimer = null; } // pressed the key: don't answer twice
   // Transcribe whatever was said since the last pause first, so the question just asked is included.
   if (S.stt === "local" && live.contexts.length) await overlay.flushStt();
   const lastThem = [...transcript].reverse().find(t => t.who === "them");
@@ -245,14 +266,14 @@ overlay.on("hotkey", name => {
   if (name === "next") showAnswer(idx + 1);
   if (name === "mute") toggleMute();
 });
-overlay.on("settings-changed", s => { S = s; showStatus(); });
+overlay.on("settings-changed", s => { S = s; showStatus(); showAuto(); });
 
 // ================= start =================
 (async () => {
   const info = await overlay.getSettings();
   S = info.settings;
   started = info.interview?.started ?? Date.now();
-  showStatus();
-  $("answer").innerHTML = `<p class="muted">Press <b>${k("answer")}</b> (or the answer button) after a question. <b>${k("screenshot")}</b> adds a screenshot, <b>${k("chat")}</b> lets you type.</p>`;
+  showStatus(); showAuto();
+  $("answer").innerHTML = `<p class="muted">${S.autoAnswer ? "Answers appear as soon as they ask a question, or press" : "Press"} <b>${k("answer")}</b> (or the answer button) after a question. <b>${k("screenshot")}</b> adds a screenshot, <b>${k("chat")}</b> lets you type.</p>`;
   startListening();
 })();

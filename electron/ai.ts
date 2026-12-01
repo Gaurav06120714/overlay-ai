@@ -47,9 +47,14 @@ const MODES: Record<Mode, string> = {
 export const MAX_RESUME = 12000, MAX_JOB = 6000;
 const cap = (t: string, n: number) => (t.length > n ? `${t.slice(0, n)}\n[…trimmed]` : t);
 
-export function systemPrompt(s: AiSettings): string {
+/** Who the user is, their resume and the job: the stable context every prompt starts with. */
+function contextOf(s: AiSettings): string {
   const who = [s.name && `The user is ${s.name}.`, (s.role || s.company) && `They are interviewing for ${[s.role, s.company && `at ${s.company}`].filter(Boolean).join(" ")}.`].filter(Boolean).join(" ");
-  const ctx = [who, s.resume && `User's resume:\n${cap(s.resume, MAX_RESUME)}`, s.jobDescription && `Job description:\n${cap(s.jobDescription, MAX_JOB)}`].filter(Boolean).join("\n\n");
+  return [who, s.resume && `User's resume:\n${cap(s.resume, MAX_RESUME)}`, s.jobDescription && `Job description:\n${cap(s.jobDescription, MAX_JOB)}`].filter(Boolean).join("\n\n");
+}
+
+export function systemPrompt(s: AiSettings): string {
+  const ctx = contextOf(s);
   // Long, stable context (resume, job) first and the short per-mode instructions last: Ollama reuses work on an
   // unchanged prefix, so switching the interview type doesn't make it re-read the whole resume.
   return `You help the user during a live conversation. The transcript labels the user "Me" and the other person "Them".${ctx ? `\n\n${ctx}` : ""}\n\n${MODES[s.mode]}\nWrite only what the user should say or know; don't start with "Me:" or repeat the transcript. Use Markdown. Put code in fenced code blocks.`;
@@ -62,6 +67,48 @@ export function userText(req: AskRequest): string {
   // Small local models drift back to earlier questions; name the one to answer explicitly.
   const latest = [...lines].reverse().find(t => t.who === "them");
   return `Conversation so far:\n${convo}${latest ? `\n\nAnswer this latest question from Them: "${latest.text}"` : ""}`;
+}
+
+// ---------------- prep and practice ----------------
+
+export type Task =
+  | { kind: "prep" }                                       // likely questions with talking points
+  | { kind: "question"; asked: string[] }                  // practice: the AI interviewer's next question
+  | { kind: "feedback"; question: string; answer: string }; // practice: score one answer
+
+export const PREP_SYSTEM = `You are an interview coach. From the candidate's details, predict the 10 questions they are most likely to be asked for this role: a mix of resume-specific, role-specific technical and behavioral questions.
+Format each one exactly like this:
+1. **The question?**
+   - talking point
+   - talking point
+Give 2-3 short talking points per question, using only facts from the resume (never invent employers, numbers or projects). No introduction or closing text.`;
+
+export const FEEDBACK_SYSTEM = `You are an interview coach grading one practice answer. Write in Markdown:
+**Score: N/10**
+### What worked
+- 1-3 bullets
+### Improve
+- 1-3 specific bullets
+### Stronger answer
+A better answer the candidate could say in about 45 seconds, using only facts from their resume.
+Be direct and specific. If the answer is empty or off-topic, say so and score it low.`;
+
+const FOCUS: Record<Mode, string> = {
+  general: "Mix questions about their resume, the role and how they work.",
+  coding: "Ask technical and coding questions that fit the role and their skills (a small problem to solve, a concept to explain, a design trade-off).",
+  behavioral: "Ask behavioral questions (teamwork, conflict, failure, leadership, impact) tied to their resume.",
+};
+
+/** The system and user prompts for a prep / practice task. */
+export function taskPrompt(t: Task, s: AiSettings): { system: string; user: string } {
+  const ctx = contextOf(s) || "The candidate gave no resume or job description.";
+  if (t.kind === "prep") return { system: PREP_SYSTEM, user: ctx };
+  if (t.kind === "feedback") return { system: FEEDBACK_SYSTEM, user: `${ctx}\n\nQuestion: ${t.question}\n\nCandidate's answer: ${t.answer.trim() || "(no answer)"}` };
+  const job = [s.role, s.company && `at ${s.company}`].filter(Boolean).join(" ");
+  return {
+    system: `You are a friendly but rigorous interviewer${job ? ` hiring for ${job}` : ""}. ${FOCUS[s.mode]} Ask exactly one question, in one or two sentences. Reply with the question only: no greeting, no numbering, no answer.`,
+    user: `${ctx}\n\nQuestions already asked (don't repeat them):\n${t.asked.map(q => `- ${q}`).join("\n") || "(none yet)"}\n\nAsk the next question.`,
+  };
 }
 
 const sysOf = (req: AskRequest, s: AiSettings) => req.prompt?.system ?? systemPrompt(s);

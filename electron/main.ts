@@ -2,7 +2,7 @@ import { app, BrowserWindow, globalShortcut, ipcMain, desktopCapturer, screen, s
 import fs from "node:fs";
 import path from "node:path";
 import { getSettings, updateSettings, setKey, getKey, keyStatus, DEFAULT_SHORTCUTS, ALWAYS_ON, type Settings, type KeyName, type CloudPreset, type Action } from "./settings";
-import { streamAnswer, ollamaModels, cloudModels, warmOllama, warmVision, pullOllama, deleteOllama, ollamaStatus, installOllama, startOllama, systemPrompt, CLOUD, RECAP_SYSTEM, type AskRequest } from "./ai";
+import { streamAnswer, ollamaModels, cloudModels, warmOllama, warmVision, pullOllama, deleteOllama, ollamaStatus, installOllama, startOllama, systemPrompt, taskPrompt, CLOUD, RECAP_SYSTEM, type AskRequest, type Task } from "./ai";
 import { startLocalStt, stopLocalStt, pushFrame, flushLocalStt, speechmaticsToken, localSttStatus, modelDir, downloadSpeechModel, installWhisper } from "./stt";
 import { knownShortcuts, canonical } from "./conflicts";
 import { readResume, RESUME_TYPES } from "./resume";
@@ -74,9 +74,9 @@ function createOverlay() {
   overlay.once("ready-to-show", () => overlay?.showInactive());
 }
 
-function sessionFileName() {
+function sessionFileName(kind = "") {
   const d = new Date(), p = (n: number) => String(n).padStart(2, "0");
-  const label = (getSettings().company || "Interview").replace(/[^\w -]/g, "").slice(0, 40).trim() || "Interview";
+  const label = [kind, getSettings().company].filter(Boolean).join(" ").replace(/[^\w -]/g, "").slice(0, 40).trim() || "Interview";
   const base = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}-${p(d.getMinutes())} ${label}`;
   // Two interviews in the same minute must not overwrite each other.
   let name = `${base}.md`;
@@ -321,9 +321,29 @@ ipcMain.handle("ask", async (_e, req: AskRequest) => {
   }
 });
 
+// Prep and practice (main window): likely questions, the AI interviewer's next question, feedback on an answer.
+let tasking: AbortController | undefined;
+ipcMain.handle("ai:task", async (e, task: Task) => {
+  tasking?.abort();
+  const ac = (tasking = new AbortController());
+  let text = "";
+  try {
+    const by = await streamAnswer({ transcript: [], prompt: taskPrompt(task, getSettings()) }, { settings: getSettings(), key: getKey },
+      t => { text += t; if (!ac.signal.aborted && !e.sender.isDestroyed()) e.sender.send("task:chunk", t); }, ac.signal);
+    if (task.kind === "prep") updateSettings({ prep: text.trim() });
+    return { ok: true, by, text: text.trim() };
+  } catch (err) {
+    return ac.signal.aborted ? { ok: false, cancelled: true } : { ok: false, error: (err as Error).message };
+  }
+});
+
 // ================= IPC: transcription =================
 
-ipcMain.handle("stt:start-local", () => wrap(async () => { await startLocalStt((who, text) => toOverlay("stt:text", who, text)); return {}; }));
+// Text goes back to the window that started listening: the interview popup, or the main window while practising.
+ipcMain.handle("stt:start-local", e => wrap(async () => {
+  await startLocalStt((who, text) => { if (!e.sender.isDestroyed()) e.sender.send("stt:text", who, text); });
+  return {};
+}));
 ipcMain.on("stt:frame", (_e, who: "me" | "them", buf: ArrayBuffer) => pushFrame(who, buf));
 ipcMain.handle("stt:flush", () => flushLocalStt());
 ipcMain.handle("stt:stop-local", () => stopLocalStt());
@@ -345,7 +365,26 @@ ipcMain.handle("sessions:list", () => {
       .sort((a, b) => b.mtime - a.mtime);
   } catch { return []; }
 });
-ipcMain.handle("sessions:read", (_e, name: string) => { try { return fs.readFileSync(safeName(name), "utf8"); } catch { return ""; } });
+/** Saves a practice run as a session; the first save picks the file name, later saves pass it back. */
+ipcMain.handle("practice:save", (_e, markdown: string, name?: string) => {
+  name = name ? path.basename(name) : sessionFileName("Practice");
+  fs.mkdirSync(sessionsDir(), { recursive: true });
+  fs.writeFileSync(path.join(sessionsDir(), name), markdown);
+  return name;
+});
+/** Saves a session as a PDF next to it (the page renders the Markdown; this prints it) and shows it in Finder. */
+ipcMain.handle("sessions:pdf", (_e, name: string, html: string) => wrap(async () => {
+  const out = safeName(name).replace(/\.md$/, "") + ".pdf";
+  const w = new BrowserWindow({ show: false, webPreferences: { javascript: false } });
+  try {
+    const css = "body{font:13px -apple-system,Helvetica,sans-serif;color:#111;margin:0;line-height:1.45}h1{font-size:20px}h2{font-size:16px;border-bottom:1px solid #ddd;padding-bottom:3px}h3{font-size:14px}pre{background:#f4f4f6;padding:8px;border-radius:6px;white-space:pre-wrap}code{font:12px Menlo,monospace}";
+    await w.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(`<!doctype html><meta charset="utf-8"><style>${css}</style>${html}`)}`);
+    fs.writeFileSync(out, await w.webContents.printToPDF({ pageSize: "A4", margins: { top: 0.6, bottom: 0.6, left: 0.6, right: 0.6 } }));
+  } finally { w.destroy(); }
+  shell.showItemInFolder(out);
+  return { file: path.basename(out) };
+}));
+ipcMain.handle("sessions:read",(_e, name: string) => { try { return fs.readFileSync(safeName(name), "utf8"); } catch { return ""; } });
 ipcMain.handle("sessions:reveal", (_e, name: string) => shell.showItemInFolder(safeName(name)));
 ipcMain.handle("sessions:trash", (_e, name: string) => shell.trashItem(safeName(name))); // to the Trash, so it can be restored
 ipcMain.handle("sessions:recap", async (_e, name: string) => {

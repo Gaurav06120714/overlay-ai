@@ -11,6 +11,7 @@
     <div class="brand"><img src="../assets/icon.png" alt=""><b>Overlay</b></div>
     <nav>
       <a data-page="interview" class="active">Interview</a>
+      <a data-page="practice">Practice</a>
       <a data-page="models">AI models</a>
       <a data-page="listening">Listening</a>
       <a data-page="shortcuts">Shortcuts</a>
@@ -41,6 +42,7 @@
               <option value="behavioral">Behavioral / HR: STAR stories from your resume</option>
             </select>
           </label>
+          <label class="row"><input type="checkbox" id="autoAnswer"> Answer automatically when they ask a question</label>
         </div>
 
         <div class="card">
@@ -60,6 +62,13 @@
       </div>
 
       <div class="card">
+        <h2>Likely questions</h2>
+        <p class="muted">The questions you're most likely to get, with talking points from your resume. Practice asks these first.</p>
+        <div class="actions"><button id="prepBtn">Predict my questions</button><button id="prepPractice" hidden>practice these</button><span id="prepState" class="muted"></span></div>
+        <div id="prepView" class="md"></div>
+      </div>
+
+      <div class="card">
         <h2>Ready?</h2>
         <div id="checks"></div>
       </div>
@@ -67,6 +76,33 @@
       <div class="start">
         <button id="startBtn" class="primary big">Start interview</button>
         <div class="muted" id="startHint"></div>
+      </div>
+    </section>
+
+    <!-- ================= Practice ================= -->
+    <section id="page-practice" hidden>
+      <h1>Practice</h1>
+      <p class="lead">A mock interview: the AI asks a question, you answer out loud or by typing, and it scores your answer and shows a stronger one. Uses your profile, resume and job description. Each run is saved to Sessions.</p>
+      <div class="card">
+        <div class="actions">
+          <button id="practiceStart" class="primary">Start practice</button>
+          <label class="row" style="margin:0"><input type="checkbox" id="speakQuestions"> Read questions out loud</label>
+          <span class="grow"></span>
+          <span id="practiceScore" class="muted"></span>
+        </div>
+      </div>
+      <div class="card" id="practiceRound" hidden>
+        <h3 id="practiceNum">Question</h3>
+        <div id="practiceQuestion" class="question"></div>
+        <textarea id="practiceAnswer" rows="5" placeholder="Type your answer, or press 🎙 and say it"></textarea>
+        <div class="actions">
+          <button id="practiceMic">🎙 answer out loud</button>
+          <button id="practiceGrade" class="primary">Get feedback</button>
+          <button id="practiceNext">next question</button>
+          <button id="practiceEnd">end practice</button>
+          <span id="practiceState" class="muted"></span>
+        </div>
+        <div id="practiceFeedback" class="md"></div>
       </div>
     </section>
 
@@ -170,6 +206,7 @@
         <div class="viewer">
           <div class="actions" id="sessionActions" hidden>
             <button id="recapBtn" class="primary">AI recap</button>
+            <button id="pdfBtn">export PDF</button>
             <button id="revealBtn">show in Finder</button>
             <button id="trashBtn">move to Trash</button>
             <span id="recapState" class="muted"></span>
@@ -197,6 +234,8 @@
 
   <script src="markdown.js"></script>
   <script src="shortcuts.js"></script>
+  <script src="interview-text.js"></script>
   <script src="home.js"></script>
+  <script src="practice.js"></script>
 </body>
 </html>

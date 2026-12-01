@@ -16,10 +16,11 @@
 Overlay is an AI helper for interviews, meetings and calls:
 
 1. **Get ready in the main window**: your name, the role, the company, your resume (drop a PDF or Word file),
-   the job description, which AI to use.
+   the job description, which AI to use. **Predict your likely questions** with talking points from your
+   resume, then **practice** them in a mock interview: the AI asks out loud, you answer out loud, it scores you.
 2. **Press Start interview**: the main window goes away and a small popup appears. It listens to both sides
-   of the call, writes a live transcript, and answers the latest question when you press **⌘↵**. It can also
-   read your screen (a coding problem, a slide) and solve it.
+   of the call, writes a live transcript, and **answers as soon as the interviewer asks a question** (or when
+   you press **⌘↵**). It can also read your screen (a coding problem, a slide) and solve it.
 3. **Press ✕ to end**: the popup closes, the microphone turns off, and the main window comes back with the
    saved session and an **AI recap** of how it went.
 
@@ -83,8 +84,13 @@ Security**, scroll down, **Open Anyway**. The one-command install skips this.
 
 - **Interview**: your name, the role, the company, the interview type (General / Coding / Behavioral),
   your resume and the job description. Drop a **PDF, Word (.docx/.doc), RTF, ODT, HTML or text** file onto
-  the resume box (or *Choose file…*); the text is read on your Mac and you can edit it. The **Ready?** list
-  shows what works and links to fix anything missing.
+  the resume box (or *Choose file…*); the text is read on your Mac and you can edit it. **Predict my
+  questions** writes the 10 questions you're most likely to get, each with talking points from your resume.
+  The **Ready?** list shows what works and links to fix anything missing.
+- **Practice**: a mock interview. The AI interviewer asks your likely questions first, then its own (read out
+  loud by a macOS voice). Answer by typing or with **🎙 answer out loud**, then **Get feedback** for a score
+  out of 10, what worked, what to improve and a stronger answer. Each run is saved to Sessions with your
+  average score.
 - **AI models**: pick Ollama, a free cloud API or Claude.
   - **Ollama manager**: install Ollama with one click (Homebrew), start it, see installed models with their
     size, choose which answers and which reads screenshots, delete models to free disk, and download
@@ -92,11 +98,12 @@ Security**, scroll down, **Open Anyway**. The one-command install skips this.
 - **Listening**: local whisper (one-click install + 148 MB speech model), Speechmatics, or off;
   Microphone and Screen Recording permissions.
 - **Shortcuts**: the show/hide key and every interview shortcut, with clash warnings.
-- **Sessions**: every past interview, with an **AI recap** button.
+- **Sessions**: every past interview and practice run, with **AI recap** and **export PDF** buttons.
 - **General**: hidden from screen share, menu bar icon, popup opacity.
 
-The main window **never opens your microphone**. Closing it keeps Overlay in the menu bar (◐); click the
-Dock icon or press your show/hide shortcut to bring it back.
+The main window opens your microphone **only** while 🎙 is red on the Practice page; it turns off when you
+press it again, change page or hide the window. Closing the window keeps Overlay in the menu bar (◐); click
+the Dock icon or press your show/hide shortcut to bring it back.
 
 ### 2. During the interview (popup)
 
@@ -104,7 +111,8 @@ Press **Start interview**. The popup shows a timer, hidden/visible state, the mo
 
 | Control | Does |
 |---|---|
-| **answer** / ⌘↵ | Answer the latest question (transcribes your last words first) |
+| **auto** | Auto-answer (green = on): answers by itself about a second after they finish a question. Small talk ("Okay, let me share my screen") is ignored, and a question spread over two sentences gets one answer |
+| **answer** / ⌘↵ | Answer the latest question now (transcribes your last words first) |
 | **screenshot** / ⌥⌘↵ | Attach the screen to the next question |
 | **mic on / off** / ⌃⌘M | Turn your microphone completely off (macOS mic indicator goes off) and back on; you still hear the other side |
 | **–** | Minimize to a thin bar; **+** expands it again |
@@ -119,7 +127,8 @@ buttons, and it doesn't steal focus from the meeting app.
 
 The popup and the microphone turn off, and the main window opens **Sessions** with the transcript and every
 answer. Click **AI recap** for: the questions you were asked, stronger answers for each, and three things to
-work on. It's saved into the same file in `~/Documents/Overlay Sessions/`.
+work on. It's saved into the same file in `~/Documents/Overlay Sessions/`. **Export PDF** saves a printable
+copy next to it.
 
 ---
 
@@ -127,6 +136,10 @@ work on. It's saved into the same file in `~/Documents/Overlay Sessions/`.
 
 | | |
 |---|---|
+| **Auto-answer** | The popup answers as soon as the interviewer finishes a question: no key to press. Skips small talk; waits for multi-sentence questions. One click (or the Interview page) turns it off. |
+| **Likely questions** | Predicts the 10 questions you're most likely to get from your resume and the job description, each with talking points from your resume. |
+| **Practice mode** | A mock interview with an AI interviewer that speaks its questions; answer out loud or by typing; get a score out of 10, what worked, what to improve and a stronger answer. Runs are saved with your average score. |
+| **PDF export** | Any session or practice run as a clean PDF, saved next to it. |
 | **Two windows** | A normal app to prepare and review; a tiny popup only while an interview runs. |
 | **Mic only during interviews** | Listening starts with *Start interview* and stops at ✕; the mic button switches the mic itself off mid-call. |
 | **Hidden from screen share** | Both windows are excluded from capture (on by default, one switch to turn off). |
@@ -242,10 +255,12 @@ More in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 | Setup | What leaves your Mac |
 |---|---|
 | Ollama + local whisper | **Nothing.** Audio, transcript, screenshots, resume and answers stay on your Mac. |
-| Free cloud API or Claude | For each answer: the recent transcript (24 lines), your name/role/company, resume, job description and any screenshot you add. For a recap: that session's text. |
+| Free cloud API or Claude | For each answer: the recent transcript (24 lines), your name/role/company, resume, job description and any screenshot you add. For a recap: that session's text. For likely questions and practice: your profile, resume, job description, the question and your answer. |
 | Speechmatics | Live audio from your mic and system audio while an interview runs. |
 
-The microphone and system audio are only captured while an interview runs. Sessions are in
+The microphone and system audio are only captured while an interview runs, and the microphone (not system
+audio) while you answer out loud on the Practice page. Practice voice answers always use local whisper.
+Questions are read out loud by the macOS voice on your Mac. Sessions are in
 `~/Documents/Overlay Sessions/` (*move to Trash* in the app sends them to the Trash, so they can be restored).
 Settings are in `~/Library/Application Support/Overlay/`; `keys.bin` there is Keychain-encrypted.
 
@@ -261,6 +276,8 @@ Settings are in `~/Library/Application Support/Overlay/`; `keys.bin` there is Ke
 | Main window doesn't appear | Press your show/hide shortcut or click Overlay in the Dock; it switches you to the window even from a full-screen app. |
 | "Ollama isn't running" | AI models → **Start Ollama** (or open the Ollama app). |
 | Screenshot ignored with Ollama | No vision model: AI models → download `gemma3:4b`. |
+| Answers start before they finish asking | Turn off **auto** in the popup (or on the Interview page) and press ⌘↵ yourself. |
+| No 🎙 on the Practice page | Voice answers use local whisper: Listening → **Local whisper**. You can always type. |
 | "not listening" / no "Them" lines | Listening → allow **Screen Recording** (system audio comes through it) and **Microphone**, then restart Overlay. |
 | Your own words show up as "Them" | Your speakers feed the mic. Wear headphones. |
 | Resume shows "No text found" | It's a scanned image PDF. Paste the text into the box instead. |
@@ -289,16 +306,19 @@ wraps it in a drag-to-Applications DMG with `hdiutil`.
 ## Tests
 
 ```bash
-npm test               # 36 unit + live tests
+npm test               # 41 unit + live tests
 npm run e2e            # 18 end-to-end checks on the real app (needs Ollama running)
-RESUME=~/resume.pdf npm run test:features   # 44 checks of every feature with your resume and real speech
+RESUME=~/resume.pdf npm run test:features   # 55 checks of every feature with your resume and real speech
 ```
 
 `test:features` uses a throwaway profile, uploads your resume, feeds spoken sentences through the app's real
 recording pipeline (mic → "You", call audio → "Them"), checks answers use the resume, coding answers have code,
 typed questions, history, copy (your clipboard is restored), screenshots (a known coding question is put on
 screen and the vision model must solve it), mic mute, minimize, two-click end,
-the saved session and the AI recap, shortcut clashes and hidden-from-capture, plus edge cases: shortcut
+the saved session and the AI recap, shortcut clashes and hidden-from-capture, auto-answer (answers a spoken
+question with no key press, ignores small talk, answers a two-sentence question once), likely questions,
+practice (asks your likely questions first, scores a typed answer, writes down a spoken answer and turns the
+mic off, asks new questions, speaks them, saves the run), PDF export, plus edge cases: shortcut
 recording cancelled by clicking away, duplicate shortcuts, a popup position on an unplugged monitor, no call
 audio, screenshots with hiding off, two interviews in the same minute, and an empty interview. It prints a
 ✔/◐/✖ line per feature and writes a JSON report.
@@ -310,7 +330,8 @@ audio, screenshots with hiding off, two interviews in the same minute, and an em
 | `conflicts.test.ts` | ChatGPT's (Carbon) and macOS's (Cocoa) stored shortcuts decode correctly; **live:** finds this Mac's ChatGPT quick-bar key |
 | `resume.test.ts` | Reads text, a real PDF, Word and RTF; refuses unsupported, oversized and empty files |
 | `markdown.test.ts` | Model output can't inject HTML; code blocks, lists, bold, italics, headings |
-| `ai.test.ts` | Prompt has style/name/role/company/resume/job; 24-line limit; recap prompt replaces the interview prompt; clear errors without keys; **live:** real Ollama answer, warm start under 3 s, screenshots routed to a vision model |
+| `interview-text.test.ts` | Auto-answer spots questions (with or without "?") and ignores small talk; likely questions and practice scores are read correctly |
+| `ai.test.ts` | Prompt has style/name/role/company/resume/job; 24-line limit; recap prompt replaces the interview prompt; prep / practice prompts carry resume, job, question and answer; clear errors without keys; **live:** real Ollama answer, warm start under 3 s, screenshots answered by a vision model |
 | `stt.test.ts` | **live:** spoken audio transcribed and labelled by speaker; answering mid-sentence keeps the last words |
 | `e2e.js` | Real app with a throwaway profile and the mic never opened: main window and Ready list → Start interview → popup and timer → live AI answer → minimize/expand → two-click end → session file → main window shows it → AI recap saved. `E2E_SHOTS=dir` saves the screenshots above. |
 
@@ -324,7 +345,7 @@ Live tests skip themselves when Ollama or whisper.cpp isn't installed.
 electron/
   main.ts       main window + interview popup, start/end, shortcuts, menu bar, permissions, sessions, IPC
   preload.ts    the small API the pages may call
-  ai.ts         providers (Ollama, Gemini/Groq/OpenRouter, Claude), prompts, recap, Ollama install/start/pull/delete
+  ai.ts         providers (Ollama, Gemini/Groq/OpenRouter, Claude), prompts, recap, likely questions, practice, Ollama install/start/pull/delete
   stt.ts        whisper-server process, phrase queues, retry, speech-model download, Homebrew install
   chunker.ts    audio → phrases at pauses; WAV encoding; transcript cleanup
   conflicts.ts  reads ChatGPT's and macOS's shortcuts to warn about clashes
@@ -332,8 +353,10 @@ electron/
   resume.ts     PDF (unpdf) / Word / RTF (macOS textutil) / text → plain text
   settings.ts   settings.json, default shortcuts, migration, Keychain-encrypted keys
 renderer/
-  home.html/js/css      the main window
-  overlay.html/js/css   the interview popup
+  home.html/js/css      the main window (incl. likely questions, PDF export)
+  practice.js           the Practice page: AI interviewer, voice answers, scoring
+  overlay.html/js/css   the interview popup (incl. auto-answer)
+  interview-text.js     spots questions, reads likely-question lists and scores
   shortcuts.js  key press → accelerator, accelerator → ⌘⇧ label
   markdown.js   safe Markdown renderer
   pcm-worklet.js  audio → 16 kHz 16-bit PCM frames
@@ -354,6 +377,10 @@ docs/           ARCHITECTURE.md, screenshots
 - Scanned (image-only) PDF resumes have no text to read; paste the text instead.
 - Local whisper finds phrases with a loudness threshold; very noisy rooms can split or merge sentences.
 - Speaker labels come from the audio source (mic vs system audio), not voice recognition.
+- Auto-answer decides "is this a question?" from the words (a question mark or words like *what*, *how*,
+  *tell me*, *walk me through*); an unusual phrasing can be missed, so ⌘↵ still works.
+- Small local models grade practice answers strictly and sometimes unevenly; Claude or a larger model gives
+  steadier scores.
 
 ## Changelog
 

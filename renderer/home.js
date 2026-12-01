@@ -1,4 +1,5 @@
-// The main app window. `overlay` is the global from preload.ts. This window never opens the microphone.
+// The main app window. `overlay` is the global from preload.ts. It opens the microphone only on the Practice
+// page while "answer out loud" is on (practice.js).
 const $ = id => document.getElementById(id);
 const $$ = sel => document.querySelectorAll(sel);
 let info = null, S = null;
@@ -12,10 +13,11 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;",
 // ================= navigation =================
 let page = "interview";
 function go(name) {
+  if (name !== "practice") stopRecording(); // practice.js: the mic never stays on behind another page
   page = name;
   $$("nav a").forEach(a => a.classList.toggle("active", a.dataset.page === name));
   $$("main > section").forEach(s => (s.hidden = s.id !== `page-${name}`));
-  ({ interview: renderInterview, models: renderModels, listening: renderListening, shortcuts: renderShortcuts, sessions: renderSessions, general: renderGeneral })[name]();
+  ({ interview: renderInterview, practice: renderPractice, models: renderModels, listening: renderListening, shortcuts: renderShortcuts, sessions: renderSessions, general: renderGeneral })[name]();
 }
 $$("nav a").forEach(a => (a.onclick = () => go(a.dataset.page)));
 document.addEventListener("click", e => {
@@ -28,10 +30,13 @@ document.addEventListener("click", e => {
 // ================= Interview page =================
 for (const id of ["name", "role", "company", "resume", "jobDescription"]) $(id).oninput = debounce(() => set({ [id]: $(id).value }).then(renderChecks));
 $("mode").onchange = () => set({ mode: $("mode").value });
+$("autoAnswer").onchange = () => set({ autoAnswer: $("autoAnswer").checked });
 
 async function renderInterview() {
   await refreshInfo();
   for (const id of ["name", "role", "company", "resume", "jobDescription", "mode"]) if (document.activeElement !== $(id)) $(id).value = S[id];
+  $("autoAnswer").checked = S.autoAnswer;
+  if (!prepRunning) showPrep(S.prep);
   showResumeInfo();
   renderChecks();
   $("startHint").innerHTML = `Show / hide the popup any time with <b>${prettyAccelerator(S.shortcuts.toggle)}</b>.`;
@@ -108,6 +113,34 @@ function canonicalAccel(a) {
 }
 
 $("startBtn").onclick = () => overlay.startInterview();
+
+// ================= AI tasks (likely questions, practice) =================
+let taskListener = null;
+overlay.on("task:chunk", t => taskListener?.(t));
+/** Runs a prep / practice task, streaming its text to onText. Resolves with { ok, text, by } or { ok:false, error }. */
+async function runTask(task, onText) {
+  let text = "";
+  taskListener = t => { text += t; onText(text); };
+  const r = await overlay.task(task);
+  taskListener = null;
+  return r;
+}
+
+let prepRunning = false;
+function showPrep(md) {
+  $("prepView").innerHTML = md ? renderMarkdown(md) : "";
+  $("prepBtn").textContent = md ? "Predict again" : "Predict my questions";
+  $("prepPractice").hidden = !prepQuestions(md).length;
+}
+$("prepBtn").onclick = async () => {
+  prepRunning = true; $("prepBtn").disabled = true;
+  $("prepState").textContent = "Reading your resume and the job…";
+  const r = await runTask({ kind: "prep" }, showPrep);
+  prepRunning = false; $("prepBtn").disabled = false;
+  if (r.ok) { S.prep = r.text; showPrep(r.text); }
+  $("prepState").textContent = r.ok ? `✓ ${prepQuestions(r.text).length} questions · ${r.by}` : r.cancelled ? "" : r.error;
+};
+$("prepPractice").onclick = () => { go("practice"); $("practiceStart").click(); };
 
 // ================= AI models page =================
 const RECOMMENDED = [
@@ -363,6 +396,7 @@ async function openSession(name) {
   current = name;
   $$("#sessionList a").forEach(a => a.classList.toggle("active", a.dataset.name === name));
   const md = await overlay.readSession(name);
+  if (current !== name) return; // another session was opened meanwhile: don't show this one over it
   if (!md) { $("sessionView").innerHTML = `<p class="muted">This session is gone.</p>`; $("sessionActions").hidden = true; return; }
   $("sessionActions").hidden = false;
   $("sessionView").innerHTML = renderMarkdown(md);
@@ -385,6 +419,13 @@ $("recapBtn").onclick = async () => {
 let recapListener = null;
 overlay.on("recap:chunk", t => recapListener?.(t));
 $("revealBtn").onclick = () => current && overlay.revealSession(current);
+$("pdfBtn").onclick = async () => {
+  if (!current) return;
+  $("pdfBtn").disabled = true;
+  const r = await overlay.exportPdf(current, renderMarkdown(await overlay.readSession(current)));
+  $("pdfBtn").disabled = false;
+  $("recapState").textContent = r.ok ? `✓ saved ${r.file}` : r.error;
+};
 $("trashBtn").onclick = async e => {
   if (e.target.textContent !== "sure?") { e.target.textContent = "sure?"; setTimeout(() => (e.target.textContent = "move to Trash"), 3000); return; }
   await overlay.trashSession(current);

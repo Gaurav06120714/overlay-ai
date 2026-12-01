@@ -27,6 +27,7 @@ app.setPath("documents", path.join(tmp, "docs"));
 fs.mkdirSync(path.join(tmp, "data"), { recursive: true });
 fs.writeFileSync(path.join(tmp, "data", "settings.json"), JSON.stringify({
   version: 2, stt: "local", provider: "ollama", hiddenFromCapture: true, showTray: false, mode: "behavioral",
+  autoAnswer: false, speakQuestions: false, // switched on by their own checks
   name: "Gaurav", role: "Software Engineer Intern", company: "Test Co",
 }));
 
@@ -254,6 +255,34 @@ app.whenReady().then(async () => {
     await clipboard.writeText(before); // put your clipboard back
     return { ok: copied.length > 20 && copied !== before, detail: `${copied.length} characters copied (your clipboard was restored)` };
   });
+  // ---------------- auto-answer (1.3.0) ----------------
+  // Lines arrive the way whisper delivers them (stt:text from the main process); nobody presses the answer key.
+  const heard = text => pop.webContents.send("stt:text", "them", text);
+  await feature("Auto-answer", "Answers as soon as they ask, no key press", async () => {
+    await callMain("settings:set", { autoAnswer: true });
+    const lit = await until(() => js(pop, `$("autoBtn").classList.contains("lit")`));
+    const n = await js(pop, `answers.length`), t0 = Date.now();
+    heard("What is the difference between a list and a tuple in Python");
+    const md = await until(() => js(pop, `answers.length > ${n} && answers[${n}].by ? answers[${n}].md : ""`), 90000) || "";
+    return { ok: !!lit && /tuple/i.test(md) && /mutable|change/i.test(md), detail: `done ${((Date.now() - t0) / 1000).toFixed(1)} s after the question (no key, button lit: ${!!lit}); ${await js(pop, `answers[${n}]?.by || ""`)}` };
+  });
+  await feature("Auto-answer", "Small talk doesn't trigger an answer", async () => {
+    const n = await js(pop, `answers.length`);
+    heard("Okay, let me share my screen."); heard("Great, thanks.");
+    await wait(2500);
+    const m = await js(pop, `answers.length`);
+    return { ok: m === n, detail: `${m - n} answers started for "Okay, let me share my screen." / "Great, thanks."` };
+  });
+  await feature("Auto-answer", "A question in two sentences is answered once", async () => {
+    const n = await js(pop, `answers.length`);
+    heard("How would you design a rate limiter?"); await wait(400); heard("Assume it runs across many servers.");
+    await until(() => js(pop, `answers.length > ${n} && !!answers[answers.length - 1].by`), 90000);
+    await wait(1500);
+    const m = await js(pop, `answers.length`);
+    return { ok: m === n + 1, detail: `${m - n} answer(s) for a two-sentence question` };
+  });
+  await callMain("settings:set", { autoAnswer: false });
+
   await feature("Answers", "Screenshot question", async () => {
     // Put a known coding question on screen, so the answer proves the model read it.
     const d = require("electron").screen.getDisplayNearestPoint(require("electron").screen.getCursorScreenPoint()).workArea;
@@ -266,12 +295,13 @@ app.whenReady().then(async () => {
       if (!shot) return { ok: false, detail: "screen capture failed (Screen Recording permission)" };
       // Taking the screenshot starts loading the vision model; give it the few seconds a person takes to ask.
       const loaded = await until(async () => (await (await fetch("http://127.0.0.1:11434/api/ps")).json()).models.some(m => /gemma|llava|vision|vl/i.test(m.name)), 15000);
+      const n = await js(pop, `answers.length`);
       await js(pop, `addLine("them", "Can you solve the question on my screen?"); ask()`); // resolves when the answer is done
-      const md = await js(pop, `answers[3]?.md || ""`);
+      const md = await js(pop, `answers[${n}]?.md || ""`);
       if (/No vision model installed/.test(md)) return { partial: true, detail: "no vision model installed, so the screenshot was skipped" };
       const read = /palindrome/i.test(md) && /lower\(\)|casefold|\[::-1\]/.test(md);
       const back = await until(async () => (await (await fetch("http://127.0.0.1:11434/api/ps")).json()).models.some(m => m.name === "qwen2.5-coder:7b"), 30000);
-      return { ok: read && !!back, partial: !read && !!md, detail: `${read ? "solved the on-screen question" : "answer didn't match the on-screen question"}; ${await js(pop, `answers[3]?.by || ""`)}; vision model preloaded: ${!!loaded}; text model back after: ${!!back}; image ${(shot.length * 0.75 / 1e6).toFixed(1)} MB` };
+      return { ok: read && !!back, partial: !read && !!md, detail: `${read ? "solved the on-screen question" : "answer didn't match the on-screen question"}; ${await js(pop, `answers[${n}]?.by || ""`)}; vision model preloaded: ${!!loaded}; text model back after: ${!!back}; image ${(shot.length * 0.75 / 1e6).toFixed(1)} MB` };
     } finally { q.destroy(); }
   });
 
@@ -387,6 +417,78 @@ app.whenReady().then(async () => {
     await until(() => !popup());
     const pg = await until(() => js(homeWin(), `page`));
     return { ok: pg === "interview" && fs.readdirSync(dir).length === count, detail: `main window shows "${pg}" page, no new file` };
+  });
+
+  // ---------------- likely questions + practice (1.3.0) ----------------
+  const H = homeWin;
+  let prepQs = [];
+  await feature("Prep", "Predicts likely questions from resume + job", async () => {
+    await callMain("settings:set", { jobDescription: "Software Engineer Intern. Python, REST APIs, machine learning basics, teamwork." });
+    const t0 = Date.now();
+    await js(H(), `go("interview"); $("prepBtn").click(); 0`);
+    const st = await until(() => js(H(), `!$("prepBtn").disabled && $("prepState").textContent`), 240000) || "";
+    prepQs = await js(H(), `prepQuestions(S.prep)`);
+    const saved = (await callMain("settings:get")).settings.prep;
+    return { ok: /^✓/.test(st) && prepQs.length >= 5 && saved.length > 100, detail: `${st} in ${((Date.now() - t0) / 1000).toFixed(0)} s; 1st: "${prepQs[0] || ""}"` };
+  });
+  await feature("Practice", "Asks your likely questions first", async () => {
+    await js(H(), `$("prepPractice").click(); 0`);
+    const q = await until(() => js(H(), `page === "practice" && !$("practiceGrade").disabled && $("practiceQuestion").textContent`), 30000);
+    return { ok: !!q && q === prepQs[0], detail: `"${q}"` };
+  });
+  const ANSWER = "I built a machine learning project in Python: I cleaned the data, trained an XGBoost model and served it with FastAPI. The hardest part was missing data, which I fixed with better feature engineering.";
+  await feature("Practice", "Typed answer gets a score + stronger answer", async () => {
+    const t0 = Date.now();
+    await js(H(), `$("practiceAnswer").value = ${JSON.stringify(ANSWER)}; $("practiceGrade").click(); 0`);
+    const fb = await until(() => js(H(), `!$("practiceGrade").disabled && practice.rounds[0].feedback && $("practiceFeedback").textContent`), 180000) || "";
+    const score = await js(H(), `practice.rounds[0].score`);
+    return { ok: score != null && /stronger answer/i.test(fb), detail: `score ${score}/10 in ${((Date.now() - t0) / 1000).toFixed(0)} s; "${await js(H(), `$("practiceScore").textContent`)}"` };
+  });
+  await feature("Practice", "Answer out loud → written down, mic off after", async () => {
+    await js(H(), `$("practiceNext").click(); 0`);
+    await until(() => js(H(), `practice.rounds.length === 2 && !$("practiceGrade").disabled`), 60000);
+    await js(H(), `(() => {
+      const bytes = Uint8Array.from(atob(${JSON.stringify(b64(path.join(tmp, "mic.wav")))}), c => c.charCodeAt(0));
+      navigator.mediaDevices.getUserMedia = async () => {
+        const ctx = new AudioContext(); const audio = await ctx.decodeAudioData(bytes.slice().buffer);
+        const dest = ctx.createMediaStreamDestination(); const src = ctx.createBufferSource();
+        src.buffer = audio; src.connect(dest); src.start(ctx.currentTime + 0.5); return dest.stream;
+      };
+    })()`);
+    await js(H(), `$("practiceMic").click(); 0`);
+    const on = await until(() => js(H(), `!!recorder && $("practiceMic").classList.contains("live")`), 30000);
+    await wait(6500); // the sentence takes ~4 s
+    await js(H(), `stopRecording()`); // waits for the last words
+    const text = await until(() => js(H(), `$("practiceAnswer").value`), 8000) || "";
+    const off = !(await js(H(), `!!recorder`));
+    return { ok: !!on && off && /hash ?map/i.test(text), detail: `heard: "${text}"; mic off after: ${off}` };
+  });
+  await feature("Practice", "AI interviewer asks new questions after your list", async () => {
+    await js(H(), `practice.queue = []; $("practiceNext").click(); 0`);
+    const q = await until(() => js(H(), `practice.rounds.length === 3 && !$("practiceGrade").disabled && $("practiceQuestion").textContent`), 120000) || "";
+    const asked = await js(H(), `practice.rounds.slice(0, 2).map(r => r.question)`);
+    return { ok: q.length > 15 && !asked.includes(q), detail: `"${q}"` };
+  });
+  await feature("Practice", "Questions read out loud", async () => {
+    await js(H(), `speak("Tell me about yourself.")`);
+    const speaking = await until(() => js(H(), `speechSynthesis.speaking`), 3000);
+    await js(H(), `speechSynthesis.cancel()`);
+    return { ok: !!speaking, detail: speaking ? "macOS voice spoke the question" : "nothing spoken" };
+  });
+  let practiceFile = "";
+  await feature("Practice", "Run saved to Sessions with scores", async () => {
+    await js(H(), `$("practiceEnd").click(); 0`);
+    practiceFile = await until(() => js(H(), `page === "sessions" && /Practice/.test(current) && $("sessionView").textContent.includes("Your answer") && current`), 20000) || "";
+    const md = practiceFile ? fs.readFileSync(path.join(dir, practiceFile), "utf8") : "";
+    const voice = /hash ?map/i.test(md);
+    return { ok: /Practice/.test(practiceFile) && /Score/i.test(md) && md.includes(ANSWER.slice(0, 40)) && voice, detail: `${practiceFile}; graded answer + ungraded spoken answer kept: ${voice}` };
+  });
+  await feature("Sessions", "Export PDF", async () => {
+    await js(H(), `$("pdfBtn").click(); 0`);
+    const st = await until(() => js(H(), `!$("pdfBtn").disabled && $("recapState").textContent`), 30000) || "";
+    const pdf = path.join(dir, practiceFile.replace(/\.md$/, ".pdf"));
+    const ok = fs.existsSync(pdf) && fs.readFileSync(pdf).subarray(0, 4).toString() === "%PDF";
+    return { ok, detail: `${st}${ok ? ` (${(fs.statSync(pdf).size / 1024).toFixed(0)} KB)` : ""}` };
   });
 
   // ---------------- listening setup ----------------

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { streamAnswer, warmOllama, ollamaModels, systemPrompt, userText, MAX_RESUME, MAX_JOB, type AiSettings } from "../electron/ai";
+import { streamAnswer, warmOllama, ollamaModels, systemPrompt, userText, taskPrompt, PREP_SYSTEM, FEEDBACK_SYSTEM, MAX_RESUME, MAX_JOB, type AiSettings } from "../electron/ai";
 
 const base: AiSettings = {
   provider: "ollama", ollamaModel: "qwen2.5-coder:7b", ollamaVisionModel: "gemma3:4b",
@@ -54,6 +54,21 @@ test("only the last 24 transcript lines are sent", () => {
   const transcript = Array.from({ length: 30 }, (_, i) => ({ who: "them" as const, text: `line ${i}` }));
   const t = userText({ transcript });
   assert.ok(!t.includes("line 5\n") && t.includes("line 6") && t.includes("line 29"));
+});
+
+test("prep and practice prompts carry the resume, the job, the question and the answer", () => {
+  const s = { ...base, mode: "coding" as const, resume: "Built a BLE messenger in Rust", jobDescription: "Backend intern", role: "SDE intern", company: "Acme" };
+  const prep = taskPrompt({ kind: "prep" }, s);
+  assert.equal(prep.system, PREP_SYSTEM);
+  assert.match(prep.user, /BLE messenger/); assert.match(prep.user, /Backend intern/);
+  const q = taskPrompt({ kind: "question", asked: ["Why Acme?"] }, s);
+  assert.match(q.system, /hiring for SDE intern at Acme/); assert.match(q.system, /technical and coding/);
+  assert.match(q.user, /- Why Acme\?/); assert.match(q.user, /BLE messenger/);
+  assert.match(taskPrompt({ kind: "question", asked: [] }, base).user, /\(none yet\)/);
+  const f = taskPrompt({ kind: "feedback", question: "Explain a hash map.", answer: "  It maps keys to values.  " }, s);
+  assert.equal(f.system, FEEDBACK_SYSTEM);
+  assert.match(f.user, /Question: Explain a hash map\.\n\nCandidate's answer: It maps keys to values\.$/);
+  assert.match(taskPrompt({ kind: "feedback", question: "Q", answer: " " }, s).user, /\(no answer\)/);
 });
 
 test("missing keys give a clear message instead of a crash", async () => {
