@@ -8,7 +8,7 @@
 
 <p align="center">
   <a href="https://github.com/Gaurav06120714/overlay-ai/releases/latest/download/Overlay.dmg"><b>⬇ Download for Mac (Apple Silicon)</b></a>
-  &nbsp;·&nbsp; free &amp; open source &nbsp;·&nbsp; runs offline with Ollama
+  &nbsp;·&nbsp; free to use &nbsp;·&nbsp; runs offline with Ollama
   <br><a href="https://overlayai.dev">overlayai.dev</a>
 </p>
 
@@ -289,7 +289,7 @@ Settings are in `~/Library/Application Support/Overlay/`; `keys.bin` there is Ke
 
 ## Build from source
 
-Needs Node.js 20+.
+For your own personal use only (see [License](#license)). Needs Node.js 20+.
 
 ```bash
 git clone https://github.com/Gaurav06120714/overlay-ai.git
@@ -390,4 +390,8 @@ See [CHANGELOG.md](CHANGELOG.md) for what changed in each version.
 
 ## License
 
-[MIT](LICENSE)
+**Copyright © 2026 Gaurav. All rights reserved.** See [LICENSE](LICENSE).
+
+The source is public so you can read it, report issues and download the official app. You may use the official
+Overlay app for free, and build it on your own computer for personal use, but you may not copy, modify,
+republish or redistribute the code, the website or the assets without written permission.

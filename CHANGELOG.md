@@ -1,5 +1,10 @@
 # Changelog
 
+## License change (2026-12-01)
+
+From December 1, 2026 the code is **all rights reserved** instead of MIT: free to download, use and read, but not
+to copy, modify or redistribute without permission. Copies published before that date stay under MIT.
+
 ## 1.3.1 (2026-12-01)
 
 - **ChatGPT (OpenAI API)** is now a cloud option: AI models → Cloud API → ChatGPT, paste a key from

@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Overlay: free AI interview copilot for Mac, hidden from screen share</title>
-<meta name="description" content="Overlay is a free, open-source Mac app for interviews and calls: live transcript, instant AI answers, mock interview practice and likely questions from your resume, in a window screen sharing leaves out. Works offline with Ollama, or with Gemini, ChatGPT or Claude.">
-<meta name="keywords" content="AI interview assistant, interview copilot, mock interview practice, AI meeting assistant Mac, hidden from screen share, Ollama, whisper, open source">
+<meta name="description" content="Overlay is a free Mac app for interviews and calls: live transcript, instant AI answers, mock interview practice and likely questions from your resume, in a window screen sharing leaves out. Works offline with Ollama, or with Gemini, ChatGPT or Claude.">
+<meta name="keywords" content="AI interview assistant, interview copilot, mock interview practice, AI meeting assistant Mac, hidden from screen share, Ollama, whisper, free Mac app">
 <meta name="robots" content="index, follow, max-image-preview:large">
 <link rel="canonical" href="https://overlayai.dev/">
 <meta name="theme-color" content="#F5F6F8">
@@ -31,12 +31,14 @@
       "@type": "SoftwareApplication",
       "name": "Overlay",
       "url": "https://overlayai.dev/",
-      "description": "Free, open-source AI interview and meeting copilot for Mac: live transcript, instant AI answers, mock interview practice and likely questions, in a window that screen sharing leaves out.",
+      "description": "Free AI interview and meeting copilot for Mac: live transcript, instant AI answers, mock interview practice and likely questions, in a window that screen sharing leaves out.",
       "applicationCategory": "BusinessApplication",
       "operatingSystem": "macOS 13 or later (Apple silicon)",
       "softwareVersion": "1.3.1",
       "downloadUrl": "https://github.com/Gaurav06120714/overlay-ai/releases/latest/download/Overlay.dmg",
-      "license": "https://opensource.org/licenses/MIT",
+      "license": "https://github.com/Gaurav06120714/overlay-ai/blob/main/LICENSE",
+      "copyrightHolder": { "@type": "Person", "name": "Gaurav" },
+      "copyrightYear": 2026,
       "isAccessibleForFree": true,
       "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
       "author": { "@type": "Person", "name": "Gaurav", "url": "https://github.com/Gaurav06120714" },
@@ -245,6 +247,38 @@ code, kbd, pre { font-family: var(--mono); font-variant-ligatures: none; }
 .appshot .ok { color: var(--app-green); }
 .appshot .cap { margin-top: var(--s3); color: var(--app-muted); font-size: 12.5px; }
 
+/* using the popup: a labelled picture (numbers map to the legend) */
+.use-grid { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: var(--s7); align-items: start; margin-top: var(--s7); }
+.upop { position: sticky; top: 96px; background: var(--app); color: var(--app-text); border: 1px solid #0d0e12; border-radius: 16px; padding: 14px 16px; font-size: 14px; line-height: 1.5; box-shadow: 0 30px 70px -34px rgba(18,21,28,.55); }
+.upop .ubar, .upop .ufoot { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 12.5px; color: #9EA0AC; }
+.upop .pill, .upop .b { position: relative; padding: 3px 10px; border-radius: 99px; background: rgba(255,255,255,.09); white-space: nowrap; }
+.upop .b { border-radius: 7px; background: rgba(255,255,255,.12); color: #E3E3EA; }
+.upop .b.auto { background: #2F6F4F; color: #fff; }
+.upop .rec { color: var(--app-red); font-variant-numeric: tabular-nums; } .upop .ok { color: var(--app-green); }
+.upop .grow { flex: 1; }
+.upop .utr { position: relative; margin-top: 12px; color: #9FB0B0; font-size: 13.5px; }
+.upop .uans { position: relative; margin-top: 10px; padding: 10px 0; }
+.upop .uans ul { margin: 0; padding-left: 18px; }
+.upop .ufoot { margin-top: 6px; }
+.upop .ufoot .by { color: #7E808C; }
+.upop .uchat { position: relative; margin-top: 12px; border: 1px solid rgba(255,255,255,.2); border-radius: 9px; padding: 8px 11px; color: #7E808C; font-size: 13px; background: rgba(0,0,0,.3); }
+.upop .uhint { margin-top: 8px; font-size: 11.5px; color: #6E707C; }
+.n { position: absolute; top: -9px; right: -9px; z-index: 2; display: grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 99px; background: #F2D07E; color: #12151C; font: 700 11.5px/1 var(--body); font-style: normal; box-shadow: 0 0 0 2px var(--app); }
+.legend { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; }
+.legend li { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: var(--s3); padding: var(--s3) 0; border-top: 1px solid var(--line); }
+.legend li:first-child { border-top: 0; padding-top: 0; }
+.legend .k { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 99px; background: #F2D07E; font: 700 12px/1 var(--body); margin-top: 2px; }
+.legend b { font-weight: 600; }
+.legend span { color: var(--ink-2); font-size: 16px; }
+.legend kbd, .open-steps kbd, .cantsee kbd { min-width: 24px; height: 24px; padding: 0 6px; font-size: 12.5px; vertical-align: 1px; }
+.open-steps { margin-top: var(--s8); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s5); }
+.open-steps > div { padding: var(--s5); background: var(--sheet); border: 1px solid var(--line-2); border-radius: var(--r-lg); }
+.open-steps h3 { font: 700 20px/1.25 var(--display); letter-spacing: -.01em; }
+.open-steps p { color: var(--ink-2); margin-top: var(--s2); font-size: 16px; }
+.cantsee { margin-top: var(--s5); padding: var(--s5); border-radius: var(--r-md); background: var(--accent-tint); color: #1E2A6B; font-size: 16px; }
+.cantsee b { color: var(--accent-deep); }
+.cantsee ul { margin: var(--s2) 0 0; padding-left: 1.2em; display: grid; gap: 4px; }
+
 /* auto-answer timeline (a real sequence, so it's numbered) */
 .timeline { list-style: none; margin: var(--s7) 0 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); counter-reset: step; position: relative; }
 .timeline::before { content: ""; position: absolute; left: 0; right: 0; top: 19px; height: 2px; background: var(--line-2); }
@@ -351,6 +385,9 @@ footer a:hover { color: var(--ink); text-decoration: underline; }
 @media (max-width: 1040px) {
   .hero-grid, .two, .two.flip { grid-template-columns: minmax(0, 1fr); gap: var(--s7); }
   .two.flip > :first-child, .two.flip > :last-child { order: 0; }
+  .use-grid { grid-template-columns: minmax(0, 1fr); }
+  .upop { position: relative; top: 0; }
+  .open-steps { grid-template-columns: minmax(0, 1fr); }
   .timeline { grid-template-columns: 1fr 1fr; row-gap: var(--s6); }
   .timeline::before { display: none; }
   .panel-ai { grid-template-columns: minmax(0, 1fr); }
@@ -404,7 +441,7 @@ footer a:hover { color: var(--ink); text-decoration: underline; }
     <a class="logo" href="#top" aria-label="Overlay home"><svg aria-hidden="true"><use href="#mark"/></svg>Overlay</a>
     <nav aria-label="Sections">
       <a href="#start">Get started</a>
-      <a href="#auto-answer">How it works</a>
+      <a href="#use">How to use</a>
       <a href="#practice">Practice</a>
       <a href="#privacy">Privacy</a>
       <a href="#faq">FAQ</a>
@@ -430,7 +467,7 @@ footer a:hover { color: var(--ink); text-decoration: underline; }
     </div>
     <div>
       <ul class="facts" aria-label="At a glance">
-        <li><b>Price</b><span>Free, MIT licensed</span></li>
+        <li><b>Price</b><span>Free to use</span></li>
         <li><b>AI</b><span>Offline with Ollama, or your own keys</span></li>
         <li><b>Your data</b><span>Stays on your Mac</span></li>
         <li><b>Needs</b><span>macOS 13+, Apple silicon</span></li>
@@ -628,6 +665,82 @@ footer a:hover { color: var(--ink); text-decoration: underline; }
   </div>
 </section>
 
+<!-- ================= using the popup ================= -->
+<section class="section" id="use">
+  <div class="wrap">
+    <h2>Using the popup in an interview.</h2>
+    <p class="lead">The popup appears only while an interview runs. Here's how to open it, what every part does, and how to finish.</p>
+
+    <div class="open-steps">
+      <div>
+        <h3>Open it</h3>
+        <p>In the main window, go to <b>Interview</b> and press <b>Start interview</b>, or click the menu bar icon and choose <b>Start interview</b>. The main window hides and the popup appears at the top of your screen.</p>
+      </div>
+      <div>
+        <h3>Show, hide, move</h3>
+        <p>Press <kbd>⌃</kbd> <kbd>Space</kbd> to show or hide it at any time. Move it with <kbd>⇧</kbd> <kbd>⌘</kbd> and the arrow keys; it remembers where you put it. It stays above every app, full-screen Zoom included, and on every desktop.</p>
+      </div>
+      <div>
+        <h3>It never gets in the way</h3>
+        <p>Clicks pass through the popup except on its buttons, and it never takes focus from your meeting app, so you can keep typing in the call. Interview shortcuts only work while it's open.</p>
+      </div>
+    </div>
+
+    <div class="use-grid">
+      <div class="upop" role="img" aria-label="The interview popup with numbered labels for each control">
+        <div class="ubar">
+          <span class="pill rec">● 12:04<i class="n">1</i></span>
+          <span class="pill ok">hidden<i class="n">2</i></span>
+          <span class="pill">qwen2.5-coder</span>
+          <span class="pill ok">listening<i class="n">3</i></span>
+          <span class="grow"></span>
+          <span class="b auto">auto<i class="n">4</i></span>
+          <span class="b">mic on<i class="n">5</i></span>
+          <span class="b">–<i class="n">6</i></span>
+          <span class="b">✕<i class="n">7</i></span>
+        </div>
+        <div class="utr">Them: How would you design a rate limiter for an API?<br>You: Let me think about the scale first.<i class="n">8</i></div>
+        <div class="uans"><ul><li>Token bucket per user, stored in Redis</li><li>Atomic <code>INCR</code> with a TTL for each window</li><li>Return <code>429</code> with a <code>Retry-After</code> header</li></ul><i class="n">9</i></div>
+        <div class="ufoot">
+          <span class="b">‹<i class="n">10</i></span><span>3/3</span><span class="b">›</span>
+          <span class="by">· Ollama · first word 0.3 s</span>
+          <span class="grow"></span>
+          <span class="b">screenshot<i class="n">11</i></span><span class="b">answer<i class="n">12</i></span><span class="b">copy<i class="n">13</i></span>
+        </div>
+        <div class="uchat">Ask anything · Enter to send · Esc to close<i class="n">14</i></div>
+        <div class="uhint">⌘↵ answer · ⌥⌘↵ screenshot · ⇧⌘Space type · ⌃⌘M mic · ⌃Space show/hide · ⇧⌘P hidden on/off</div>
+      </div>
+
+      <ol class="legend">
+        <li><span class="k">1</span><span><b>Timer.</b> How long the interview has been running.</span></li>
+        <li><span class="k">2</span><span><b>hidden / VISIBLE.</b> Whether screen sharing can see Overlay. Keep it on <b>hidden</b>; <kbd>⇧</kbd><kbd>⌘</kbd><kbd>P</kbd> switches it.</span></li>
+        <li><span class="k">3</span><span><b>Listening status.</b> "listening" is both sides. "listening to you only" means Screen Recording isn't allowed, so it can't hear the other side.</span></li>
+        <li><span class="k">4</span><span><b>auto.</b> Green means it answers by itself when they finish a question. Click to turn it off.</span></li>
+        <li><span class="k">5</span><span><b>mic on / off.</b> Turns your microphone fully off, and you still hear them. Shortcut <kbd>⌃</kbd><kbd>⌘</kbd><kbd>M</kbd>.</span></li>
+        <li><span class="k">6</span><span><b>Minimize.</b> Shrinks it to a thin bar; <b>+</b> brings it back.</span></li>
+        <li><span class="k">7</span><span><b>End.</b> Click twice (the first click shows "end?"). The session is saved, the mic turns off, and the main window opens it with an AI recap button.</span></li>
+        <li><span class="k">8</span><span><b>Transcript.</b> The last lines: <b>Them</b> is the call audio, <b>You</b> is your mic.</span></li>
+        <li><span class="k">9</span><span><b>Answer.</b> Streams in as short points you can say out loud; scroll it if it's long.</span></li>
+        <li><span class="k">10</span><span><b>Earlier answers.</b> ‹ and ›, or <kbd>⌃</kbd><kbd>⌘</kbd><kbd>←</kbd> <kbd>→</kbd>.</span></li>
+        <li><span class="k">11</span><span><b>screenshot.</b> Adds your screen to the next answer. Shortcut <kbd>⌥</kbd><kbd>⌘</kbd><kbd>↵</kbd>.</span></li>
+        <li><span class="k">12</span><span><b>answer.</b> Answer the latest question now. Shortcut <kbd>⌘</kbd><kbd>↵</kbd>.</span></li>
+        <li><span class="k">13</span><span><b>copy.</b> Copies the current answer.</span></li>
+        <li><span class="k">14</span><span><b>Type a question.</b> <kbd>⇧</kbd><kbd>⌘</kbd><kbd>Space</kbd> opens it; Enter sends, Esc closes.</span></li>
+      </ol>
+    </div>
+
+    <div class="cantsee">
+      <b>Can't see the popup?</b>
+      <ul>
+        <li>Press <kbd>⌃</kbd> <kbd>Space</kbd>: it may just be hidden.</li>
+        <li>Check that an interview is running: the menu bar icon shows <b>End interview</b> while one is.</li>
+        <li>If it was on a monitor you unplugged, it opens on your main screen instead.</li>
+        <li>If a shortcut does nothing, the <b>Shortcuts</b> page shows what's using those keys, and you can record new ones.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
 <!-- ================= auto-answer ================= -->
 <section class="section" id="auto-answer">
   <div class="wrap">
@@ -811,7 +924,7 @@ footer a:hover { color: var(--ink); text-decoration: underline; }
   <div class="wrap">
     <h2>Questions people ask.</h2>
     <div class="faq">
-      <details><summary>Is it really free?<svg aria-hidden="true"><use href="#plus"/></svg></summary><p>Yes. Overlay is open source under the MIT license. With Ollama and local whisper it costs nothing and works without internet. Free cloud tiers (Gemini, Groq, OpenRouter) are optional, and Claude is pay-as-you-go if you want it.</p></details>
+      <details><summary>Is it really free?<svg aria-hidden="true"><use href="#plus"/></svg></summary><p>Yes. The app is free to download and use. With Ollama and local whisper it costs nothing and works without internet. Free cloud tiers (Gemini, Groq, OpenRouter) are optional, and ChatGPT and Claude are pay-as-you-go if you want them.</p></details>
       <details><summary>Which AI should I choose?<svg aria-hidden="true"><use href="#plus"/></svg></summary><p>Start with <b>Ollama</b>: free, private and offline, and good on a 16 GB Mac. On an older or 8 GB Mac, a free <b>Gemini</b> key is faster. Choose <b>Claude</b> or <b>ChatGPT</b> when you want the strongest answers and don't mind paying per use.</p></details>
       <details><summary>Does my ChatGPT Plus subscription work?<svg aria-hidden="true"><use href="#plus"/></svg></summary><p>Not directly. Overlay uses the OpenAI API, which needs a key from <a href="https://platform.openai.com/api-keys">platform.openai.com</a> with its own pay-as-you-go billing. A ChatGPT Plus subscription doesn't include API use.</p></details>
       <details><summary>Do I need the internet?<svg aria-hidden="true"><use href="#plus"/></svg></summary><p>Only to download Overlay, Ollama and the models once. After that, Ollama and local whisper run fully offline. The cloud options (Gemini, ChatGPT, Claude, Groq, OpenRouter) need a connection.</p></details>
@@ -819,7 +932,7 @@ footer a:hover { color: var(--ink); text-decoration: underline; }
       <details><summary>Which Macs does it run on?<svg aria-hidden="true"><use href="#plus"/></svg></summary><p>macOS 13 or later on Apple silicon (M1 and newer). For local AI, a 16 GB Mac runs 7B models comfortably, and an 8 GB Mac can use a smaller model such as <code>qwen2.5:3b</code>. Intel Macs can build it from source.</p></details>
       <details><summary>Is my microphone always on?<svg aria-hidden="true"><use href="#plus"/></svg></summary><p>No. The microphone is used only while an interview runs, or while you answer out loud in practice. The mic button turns it fully off mid-call, and the macOS mic indicator goes off with it.</p></details>
       <details><summary>Why does macOS say it can't verify the app?<svg aria-hidden="true"><use href="#plus"/></svg></summary><p>Overlay isn't notarized by Apple, which needs a paid developer account. Allow it once in System Settings, Privacy and Security, then Open Anyway. The Terminal install command skips this step.</p></details>
-      <details><summary>Can I read the code?<svg aria-hidden="true"><use href="#plus"/></svg></summary><p>All of it is on <a href="https://github.com/Gaurav06120714/overlay-ai">GitHub</a>: Electron and TypeScript, with unit, end-to-end and full feature tests that run on the real app before each release.</p></details>
+      <details><summary>Can I read the code?<svg aria-hidden="true"><use href="#plus"/></svg></summary><p>Yes, it's public on <a href="https://github.com/Gaurav06120714/overlay-ai">GitHub</a> so you can see exactly what the app does with your data: Electron and TypeScript, with unit, end-to-end and full feature tests that run on the real app before each release. Reading it is welcome. Copying, modifying or republishing it is not allowed without permission (see the <a href="https://github.com/Gaurav06120714/overlay-ai/blob/main/LICENSE">license</a>).</p></details>
     </div>
     <aside class="honest" aria-label="Use it honestly">
       <svg aria-hidden="true"><use href="#warn"/></svg>
@@ -845,12 +958,13 @@ footer a:hover { color: var(--ink); text-decoration: underline; }
 <footer>
   <div class="wrap">
     <a class="logo" href="#top"><svg aria-hidden="true"><use href="#mark"/></svg>Overlay</a>
-    <span>Free and open source, made for the Mac.</span>
+    <span>© 2026 Gaurav. All rights reserved. Free to use, made for the Mac.</span>
     <nav aria-label="Footer">
       <a href="https://github.com/Gaurav06120714/overlay-ai">GitHub</a>
       <a href="https://github.com/Gaurav06120714/overlay-ai/releases">Releases</a>
       <a href="https://github.com/Gaurav06120714/overlay-ai/blob/main/docs/ARCHITECTURE.md">How it's built</a>
       <a href="https://github.com/Gaurav06120714/overlay-ai/issues">Report a bug</a>
+      <a href="https://github.com/Gaurav06120714/overlay-ai/blob/main/LICENSE">License</a>
     </nav>
   </div>
 </footer>
