@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.3.1 (2026-12-01)
+
+- **ChatGPT (OpenAI API)** is now a cloud option: AI models → Cloud API → ChatGPT, paste a key from
+  platform.openai.com. Only chat models are listed (no embedding, audio or image models).
+- The website moved to **[overlayai.dev](https://overlayai.dev)**, with a step-by-step setup guide for each AI
+  option.
+- Tests: 42 unit/live.
+
 ## 1.3.0 (2026-12-01)
 
 Four major features:

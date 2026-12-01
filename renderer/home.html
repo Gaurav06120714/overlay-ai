@@ -111,7 +111,7 @@
       <h1>AI models</h1>
       <div class="card">
         <label class="row"><input type="radio" name="provider" value="ollama"><span><b>Ollama</b>: free, runs on this Mac, works offline</span></label>
-        <label class="row"><input type="radio" name="provider" value="cloud"><span><b>Free cloud API</b>: Gemini, Groq or OpenRouter</span></label>
+        <label class="row"><input type="radio" name="provider" value="cloud"><span><b>Cloud API</b>: Gemini, Groq, OpenRouter (free tiers) or ChatGPT</span></label>
         <label class="row"><input type="radio" name="provider" value="claude"><span><b>Claude</b>: paid API, best answers</span></label>
       </div>
 
@@ -128,7 +128,7 @@
       </div>
 
       <div class="card" data-for="cloud">
-        <h2>Free cloud API</h2>
+        <h2>Cloud API</h2>
         <label>Service <select id="cloudPreset"></select></label>
         <div class="keyrow"><input id="cloudKey" type="password" placeholder="Paste API key"><button id="cloudKeySave">save</button><a href="#" id="cloudKeyLink">get a free key</a></div>
         <div id="cloudKeyStatus" class="muted"></div>

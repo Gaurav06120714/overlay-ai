@@ -255,7 +255,7 @@ async function renderCloud() {
   $("cloudModelStatus").textContent = "Loading models…";
   const r = await overlay.cloudModels(preset);
   if (!r.ok) { $("cloudModelStatus").textContent = r.error; return; }
-  const list = preset === "openrouter" ? r.models.filter(m => m.endsWith(":free")) : r.models;
+  const list = r.models; // already narrowed to chat models (and free ones for OpenRouter) by the main process
   $("cloudModel").innerHTML = `<option value="">choose…</option>` + list.map(m => `<option ${m === S.cloudModel ? "selected" : ""}>${esc(m)}</option>`).join("");
   $("cloudModelStatus").textContent = `${list.length} models${preset === "openrouter" ? " (free ones only)" : ""}.`;
 }

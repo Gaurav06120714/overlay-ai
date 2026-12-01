@@ -27,7 +27,7 @@ Overlay is an AI helper for interviews, meetings and calls:
 
 Both windows are excluded from screen sharing and recording, so Zoom, Google Meet, Teams, Discord, OBS and
 QuickTime don't show them. It runs **fully free and offline** with [Ollama](https://ollama.com) and
-[whisper.cpp](https://github.com/ggml-org/whisper.cpp); free cloud APIs (Gemini, Groq, OpenRouter) and Claude
+[whisper.cpp](https://github.com/ggml-org/whisper.cpp); free cloud APIs (Gemini, Groq, OpenRouter), ChatGPT (OpenAI API) and Claude
 are optional.
 
 > **Use it honestly.** Hiding a window from capture is a standard macOS feature (password managers,
@@ -146,7 +146,7 @@ copy next to it.
 | **Hidden from screen share** | Both windows are excluded from capture (on by default, one switch to turn off). |
 | **Resume upload** | PDF, Word, RTF, ODT, HTML, text: read locally, editable. |
 | **Knows who you are** | Name, role, company, resume and job description go into every answer. |
-| **Three kinds of AI** | Ollama (free, local), Gemini / Groq / OpenRouter free tiers, or Claude. |
+| **Your choice of AI** | Ollama (free, local), Gemini / Groq / OpenRouter free tiers, ChatGPT (OpenAI API) or Claude. |
 | **Ollama manager** | Install, start, download, choose and delete models from the app, with disk-space checks. |
 | **Fast** | The model is loaded in the background; answers begin in about 0.15 s. |
 | **Free local transcription** | whisper.cpp; your mic is "You", system audio is "Them". |
@@ -175,6 +175,7 @@ copy next to it.
 | **Google Gemini** | Free tier | [aistudio.google.com/apikey](https://aistudio.google.com/apikey) | *Create API key*. Generous free limits, reads screenshots. On the free tier Google may use prompts to improve its products. |
 | **Groq** | Free tier | [console.groq.com/keys](https://console.groq.com/keys) | Very fast open models (Llama, Qwen…). Rate-limited. |
 | **OpenRouter** | Free models | [openrouter.ai/keys](https://openrouter.ai/keys) | One key for many providers; Overlay lists only `:free` models. |
+| **ChatGPT (OpenAI API)** | Paid | [platform.openai.com/api-keys](https://platform.openai.com/api-keys) | *Create new secret key*, add billing. Pay as you go; a ChatGPT Plus subscription doesn't include API use. Only chat models are listed. |
 | **Claude** | Paid | [console.anthropic.com](https://console.anthropic.com/settings/keys) | Pay-as-you-go. `claude-opus-5-5` by default; Sonnet 5.5 / Haiku 5.5 selectable. |
 | **Speechmatics** (transcription) | Free monthly hours | [portal.speechmatics.com](https://portal.speechmatics.com/) | Cloud transcription, better than whisper `base.en` in noisy rooms. |
 
@@ -256,7 +257,7 @@ More in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 | Setup | What leaves your Mac |
 |---|---|
 | Ollama + local whisper | **Nothing.** Audio, transcript, screenshots, resume and answers stay on your Mac. |
-| Free cloud API or Claude | For each answer: the recent transcript (24 lines), your name/role/company, resume, job description and any screenshot you add. For a recap: that session's text. For likely questions and practice: your profile, resume, job description, the question and your answer. |
+| Cloud API (Gemini, Groq, OpenRouter, ChatGPT) or Claude | For each answer: the recent transcript (24 lines), your name/role/company, resume, job description and any screenshot you add. For a recap: that session's text. For likely questions and practice: your profile, resume, job description, the question and your answer. |
 | Speechmatics | Live audio from your mic and system audio while an interview runs. |
 
 The microphone and system audio are only captured while an interview runs, and the microphone (not system
@@ -307,7 +308,7 @@ wraps it in a drag-to-Applications DMG with `hdiutil`.
 ## Tests
 
 ```bash
-npm test               # 41 unit + live tests
+npm test               # 42 unit + live tests
 npm run e2e            # 18 end-to-end checks on the real app (needs Ollama running)
 RESUME=~/resume.pdf npm run test:features   # 55 checks of every feature with your resume and real speech
 ```
@@ -346,7 +347,7 @@ Live tests skip themselves when Ollama or whisper.cpp isn't installed.
 electron/
   main.ts       main window + interview popup, start/end, shortcuts, menu bar, permissions, sessions, IPC
   preload.ts    the small API the pages may call
-  ai.ts         providers (Ollama, Gemini/Groq/OpenRouter, Claude), prompts, recap, likely questions, practice, Ollama install/start/pull/delete
+  ai.ts         providers (Ollama, Gemini/Groq/OpenRouter/OpenAI, Claude), prompts, recap, likely questions, practice, Ollama install/start/pull/delete
   stt.ts        whisper-server process, phrase queues, retry, speech-model download, Homebrew install
   chunker.ts    audio → phrases at pauses; WAV encoding; transcript cleanup
   conflicts.ts  reads ChatGPT's and macOS's shortcuts to warn about clashes

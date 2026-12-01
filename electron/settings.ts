@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 export type Provider = "ollama" | "claude" | "cloud";
-export type CloudPreset = "gemini" | "groq" | "openrouter";
+export type CloudPreset = "gemini" | "groq" | "openrouter" | "openai";
 export type Stt = "local" | "speechmatics" | "off";
 export type Mode = "general" | "coding" | "behavioral";
 
@@ -53,8 +53,8 @@ export interface Settings {
   position?: { x: number; y: number };
 }
 
-export type KeyName = "anthropic" | "gemini" | "groq" | "openrouter" | "speechmatics";
-export const KEY_NAMES: KeyName[] = ["anthropic", "gemini", "groq", "openrouter", "speechmatics"];
+export type KeyName = "anthropic" | "gemini" | "groq" | "openrouter" | "openai" | "speechmatics";
+export const KEY_NAMES: KeyName[] = ["anthropic", "gemini", "groq", "openrouter", "openai", "speechmatics"];
 
 const VERSION = 2;
 const DEFAULTS: Settings = {

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { streamAnswer, warmOllama, ollamaModels, systemPrompt, userText, taskPrompt, PREP_SYSTEM, FEEDBACK_SYSTEM, MAX_RESUME, MAX_JOB, type AiSettings } from "../electron/ai";
+import { streamAnswer, warmOllama, ollamaModels, systemPrompt, userText, taskPrompt, chatModels, CLOUD, PREP_SYSTEM, FEEDBACK_SYSTEM, MAX_RESUME, MAX_JOB, type AiSettings } from "../electron/ai";
 
 const base: AiSettings = {
   provider: "ollama", ollamaModel: "qwen2.5-coder:7b", ollamaVisionModel: "gemma3:4b",
@@ -69,6 +69,16 @@ test("prep and practice prompts carry the resume, the job, the question and the 
   assert.equal(f.system, FEEDBACK_SYSTEM);
   assert.match(f.user, /Question: Explain a hash map\.\n\nCandidate's answer: It maps keys to values\.$/);
   assert.match(taskPrompt({ kind: "feedback", question: "Q", answer: " " }, s).user, /\(no answer\)/);
+});
+
+test("ChatGPT (OpenAI) is a cloud option, and model lists keep only chat models", async () => {
+  assert.equal(CLOUD.openai.baseURL, "https://api.openai.com/v1");
+  assert.deepEqual(chatModels("openai", ["gpt-5.2", "o4-mini", "text-embedding-3-small", "gpt-4o-audio-preview", "whisper-1", "dall-e-3", "chatgpt-4o-latest", "gpt-image-1"]),
+    ["gpt-5.2", "o4-mini", "chatgpt-4o-latest"]);
+  assert.deepEqual(chatModels("openrouter", ["a/b:free", "a/c"]), ["a/b:free"]);
+  assert.deepEqual(chatModels("gemini", ["gemini-2.5-flash"]), ["gemini-2.5-flash"]);
+  await assert.rejects(streamAnswer({ transcript: [] }, { settings: { ...base, provider: "cloud", cloudPreset: "openai" }, key: noKeys }, () => {}, new AbortController().signal),
+    /Add your ChatGPT \(OpenAI API\) key/);
 });
 
 test("missing keys give a clear message instead of a crash", async () => {

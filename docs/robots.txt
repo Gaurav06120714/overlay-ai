@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://overlayai.dev/sitemap.xml

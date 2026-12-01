@@ -35,7 +35,15 @@ export const CLOUD: Record<CloudPreset, { name: string; baseURL: string; keyUrl:
   gemini: { name: "Google Gemini", baseURL: "https://generativelanguage.googleapis.com/v1beta/openai", keyUrl: "https://aistudio.google.com/apikey" },
   groq: { name: "Groq", baseURL: "https://api.groq.com/openai/v1", keyUrl: "https://console.groq.com/keys" },
   openrouter: { name: "OpenRouter", baseURL: "https://openrouter.ai/api/v1", keyUrl: "https://openrouter.ai/keys" },
+  openai: { name: "ChatGPT (OpenAI API)", baseURL: "https://api.openai.com/v1", keyUrl: "https://platform.openai.com/api-keys" },
 };
+
+/** Model lists also include embedding, audio and image models: keep the ones that can chat. */
+export function chatModels(preset: CloudPreset, ids: string[]): string[] {
+  if (preset === "openrouter") return ids.filter(m => m.endsWith(":free"));
+  if (preset === "openai") return ids.filter(m => /^(gpt-|o\d|chatgpt-)/.test(m) && !/audio|realtime|transcribe|tts|image|search|embedding/.test(m));
+  return ids;
+}
 
 const MODES: Record<Mode, string> = {
   general: "Answer the latest thing \"Them\" said or asked. Start with 2-4 short bullet points the user can say out loud, then add detail only if it helps.",
@@ -277,13 +285,13 @@ export async function cloudModels(preset: CloudPreset, key: string): Promise<str
   const r = await fetch(`${CLOUD[preset].baseURL}/models`, { headers: { Authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(8000) });
   if (!r.ok) throw new Error(`${CLOUD[preset].name}: ${r.status} ${await r.text()}`);
   const { data } = (await r.json()) as { data: { id: string }[] };
-  return data.map(m => m.id.replace(/^models\//, "")).sort();
+  return chatModels(preset, data.map(m => m.id.replace(/^models\//, "")).sort());
 }
 
 async function streamCloud(req: AskRequest, cfg: AiConfig, onText: (t: string) => void, signal: AbortSignal): Promise<string> {
   const { cloudPreset: preset, cloudModel: model } = cfg.settings;
   const key = cfg.key(preset);
-  if (!key) throw new Error(`Add your free ${CLOUD[preset].name} key in Settings. Get one at ${CLOUD[preset].keyUrl}`);
+  if (!key) throw new Error(`Add your ${preset === "openai" ? "" : "free "}${CLOUD[preset].name} key in Settings. Get one at ${CLOUD[preset].keyUrl}`);
   if (!model) throw new Error(`Pick a ${CLOUD[preset].name} model in Settings.`);
 
   const user = req.screenshot

@@ -3,9 +3,53 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Overlay: answers on your screen, nothing on theirs</title>
-<meta name="description" content="Overlay is a free, open-source Mac app for interviews and calls: a live transcript and instant AI answers in a small window that screen sharing leaves out. Practice mode, likely questions, offline with Ollama.">
+<title>Overlay: free AI interview copilot for Mac, hidden from screen share</title>
+<meta name="description" content="Overlay is a free, open-source Mac app for interviews and calls: live transcript, instant AI answers, mock interview practice and likely questions from your resume, in a window screen sharing leaves out. Works offline with Ollama, or with Gemini, ChatGPT or Claude.">
+<meta name="keywords" content="AI interview assistant, interview copilot, mock interview practice, AI meeting assistant Mac, hidden from screen share, Ollama, whisper, open source">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<link rel="canonical" href="https://overlayai.dev/">
 <meta name="theme-color" content="#F5F6F8">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Overlay">
+<meta property="og:url" content="https://overlayai.dev/">
+<meta property="og:title" content="Overlay: answers on your screen, nothing on theirs">
+<meta property="og:description" content="Free Mac app for interviews and calls. Live transcript, instant AI answers and mock interview practice, in a window screen sharing leaves out.">
+<meta property="og:image" content="https://overlayai.dev/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Overlay: answers on your screen, nothing on theirs">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Overlay: answers on your screen, nothing on theirs">
+<meta name="twitter:description" content="Free Mac app for interviews and calls. Live transcript, instant AI answers and mock interview practice, hidden from screen share.">
+<meta name="twitter:image" content="https://overlayai.dev/og.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "SoftwareApplication",
+      "name": "Overlay",
+      "url": "https://overlayai.dev/",
+      "description": "Free, open-source AI interview and meeting copilot for Mac: live transcript, instant AI answers, mock interview practice and likely questions, in a window that screen sharing leaves out.",
+      "applicationCategory": "BusinessApplication",
+      "operatingSystem": "macOS 13 or later (Apple silicon)",
+      "softwareVersion": "1.3.1",
+      "downloadUrl": "https://github.com/Gaurav06120714/overlay-ai/releases/latest/download/Overlay.dmg",
+      "license": "https://opensource.org/licenses/MIT",
+      "isAccessibleForFree": true,
+      "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+      "author": { "@type": "Person", "name": "Gaurav", "url": "https://github.com/Gaurav06120714" },
+      "sameAs": ["https://github.com/Gaurav06120714/overlay-ai"]
+    },
+    {
+      "@type": "WebSite",
+      "name": "Overlay",
+      "url": "https://overlayai.dev/"
+    }
+  ]
+}
+</script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='15' fill='%2312151C'/%3E%3Ccircle cx='32' cy='32' r='16' fill='none' stroke='%23F5F6F8' stroke-width='3.5'/%3E%3Cpath d='M32 16a16 16 0 0 0 0 32z' fill='%23F5F6F8'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -35,7 +79,8 @@
 
   --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px; --s7: 48px; --s8: 72px; --s9: 112px;
   --r-sm: 6px; --r-md: 10px; --r-lg: 14px;
-  --wrap: 1180px;
+  --wrap: 1480px;
+  --gutter: clamp(16px, 4.5vw, 72px);
   --ease: cubic-bezier(.22, 1, .36, 1);
 }
 
@@ -50,7 +95,7 @@ a:hover { color: var(--accent-deep); }
 h1, h2, h3 { font-family: var(--display); color: var(--ink); margin: 0; font-weight: 700; text-wrap: balance; }
 p { margin: 0; text-wrap: pretty; }
 code, kbd, pre { font-family: var(--mono); font-variant-ligatures: none; }
-.wrap { max-width: var(--wrap); margin: 0 auto; padding: 0 var(--s5); }
+.wrap { max-width: var(--wrap); margin: 0 auto; padding: 0 var(--gutter); }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .skip { position: absolute; left: var(--s4); top: -60px; background: var(--ink); color: var(--paper); padding: var(--s2) var(--s4); border-radius: var(--r-sm); z-index: 100; }
 .skip:focus { top: var(--s4); }
@@ -81,7 +126,7 @@ code, kbd, pre { font-family: var(--mono); font-variant-ligatures: none; }
 /* ================= hero ================= */
 .hero { padding: var(--s8) 0 var(--s7); }
 .hero-grid { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 4fr); gap: var(--s7); align-items: end; }
-.hero h1 { font-size: clamp(44px, 7.4vw, 92px); line-height: 1.0; letter-spacing: -.035em; font-weight: 800; padding-bottom: .04em; }
+.hero h1 { font-size: clamp(44px, 6.6vw, 108px); line-height: 1.0; letter-spacing: -.035em; font-weight: 800; padding-bottom: .04em; }
 .hero h1 span { display: block; color: var(--muted); }
 .hero .lead { font-size: clamp(18px, 1.6vw, 20px); color: var(--ink-2); max-width: 34em; margin-top: var(--s5); }
 .hero .actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3) var(--s5); margin-top: var(--s6); }
@@ -164,6 +209,41 @@ code, kbd, pre { font-family: var(--mono); font-variant-ligatures: none; }
 .points { list-style: none; padding: 0; margin: var(--s6) 0 0; display: grid; gap: var(--s3); }
 .points li { padding-left: 26px; position: relative; color: var(--ink-2); }
 .points li::before { content: ""; position: absolute; left: 0; top: .62em; width: 12px; height: 2px; background: var(--accent); }
+
+/* get started: a real sequence, so it's numbered */
+.setup { list-style: none; margin: var(--s7) 0 0; padding: 0; counter-reset: s; display: grid; gap: var(--s5); }
+.setup > li { counter-increment: s; display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: var(--s5); padding: var(--s6); background: var(--sheet); border: 1px solid var(--line-2); border-radius: var(--r-lg); }
+.setup > li::before { content: counter(s); display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--ink); color: var(--paper); font: 700 18px/1 var(--display); }
+.setup h3 { font: 700 clamp(21px, 2vw, 26px)/1.2 var(--display); letter-spacing: -.015em; }
+.setup p { color: var(--ink-2); margin-top: var(--s2); max-width: 46em; }
+.setup .path { display: inline-block; margin-top: var(--s3); font-size: 15px; color: var(--ink); background: var(--accent-tint); border-radius: var(--r-sm); padding: 4px 10px; }
+.setup .path b { font-weight: 600; }
+
+/* the AI chooser */
+.chooser { margin-top: var(--s5); border: 1px solid var(--line-2); border-radius: var(--r-md); background: var(--paper); overflow: hidden; }
+.tabs { display: flex; gap: 2px; padding: 6px; background: #ECEEF2; overflow-x: auto; scrollbar-width: none; }
+.tabs::-webkit-scrollbar { display: none; }
+.tab { flex-shrink: 0; min-height: 44px; padding: 0 16px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--ink-2); font: 600 15px var(--body); cursor: pointer; display: inline-flex; align-items: center; gap: 8px; }
+.tab:hover { color: var(--ink); background: rgba(255,255,255,.6); }
+.tab[aria-selected=true] { background: var(--sheet); color: var(--ink); box-shadow: 0 1px 2px rgba(18,21,28,.08); }
+.tab small { font-size: 12px; font-weight: 600; padding: 1px 7px; border-radius: 99px; }
+.tab small.f { color: var(--live); background: #E5F4EC; } .tab small.p { color: #7A5410; background: #FBF0D9; }
+.panel-ai { padding: var(--s6); display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: var(--s6); align-items: start; }
+.panel-ai[hidden] { display: none; }
+.panel-ai ol { margin: 0; padding-left: 1.3em; display: grid; gap: var(--s3); color: var(--ink-2); }
+.panel-ai ol b { color: var(--ink); font-weight: 600; }
+.panel-ai .note { margin-top: var(--s4); }
+.panel-ai .getkey { display: inline-flex; align-items: center; min-height: 44px; margin-top: var(--s3); font-weight: 600; }
+/* a picture of where it goes in the app (deliberately not a real input: keys belong in the app, never on a website) */
+.appshot { background: var(--app); color: var(--app-text); border-radius: var(--r-md); padding: var(--s5); font-size: 14px; border: 1px solid #0d0e12; }
+.appshot .ttl { font: 600 15px var(--display); color: #fff; margin-bottom: var(--s3); }
+.appshot .row { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-top: 1px solid var(--app-line); color: #C9CAD3; }
+.appshot .row:first-of-type { border-top: 0; }
+.appshot .fake { flex: 1; background: #111116; border: 1px solid rgba(255,255,255,.14); border-radius: 7px; padding: 7px 10px; color: #7E808C; font: 13px var(--mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.appshot .btnx { background: rgba(255,255,255,.1); color: #E3E3EA; border-radius: 6px; padding: 6px 11px; font-weight: 600; font-size: 13px; }
+.appshot .btnx.go { background: #4A63E0; color: #fff; }
+.appshot .ok { color: var(--app-green); }
+.appshot .cap { margin-top: var(--s3); color: var(--app-muted); font-size: 12.5px; }
 
 /* auto-answer timeline (a real sequence, so it's numbered) */
 .timeline { list-style: none; margin: var(--s7) 0 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); counter-reset: step; position: relative; }
@@ -273,11 +353,11 @@ footer a:hover { color: var(--ink); text-decoration: underline; }
   .two.flip > :first-child, .two.flip > :last-child { order: 0; }
   .timeline { grid-template-columns: 1fr 1fr; row-gap: var(--s6); }
   .timeline::before { display: none; }
+  .panel-ai { grid-template-columns: minmax(0, 1fr); }
   .shot .pop { right: 0; }
 }
 @media (max-width: 760px) {
   body { font-size: 16px; }
-  .wrap { padding: 0 var(--s4); }
   .site nav { display: none; }
   .site .gh span { display: none; }
   .hero { padding: var(--s7) 0 var(--s6); }
@@ -290,6 +370,8 @@ footer a:hover { color: var(--ink); text-decoration: underline; }
   .side-tag { top: 58px; }
   .split figcaption { flex-direction: column; gap: var(--s2); }
   .timeline { grid-template-columns: 1fr; }
+  .setup > li { grid-template-columns: minmax(0, 1fr); padding: var(--s5); gap: var(--s4); }
+  .panel-ai { grid-template-columns: minmax(0, 1fr); padding: var(--s5); }
   .alsolist, .keys { grid-template-columns: 1fr; }
   .grade { grid-template-columns: 1fr; }
   .closing .wrap { grid-template-columns: 1fr; align-items: start; }
@@ -321,6 +403,7 @@ footer a:hover { color: var(--ink); text-decoration: underline; }
   <div class="wrap">
     <a class="logo" href="#top" aria-label="Overlay home"><svg aria-hidden="true"><use href="#mark"/></svg>Overlay</a>
     <nav aria-label="Sections">
+      <a href="#start">Get started</a>
       <a href="#auto-answer">How it works</a>
       <a href="#practice">Practice</a>
       <a href="#privacy">Privacy</a>
@@ -398,6 +481,152 @@ footer a:hover { color: var(--ink); text-decoration: underline; }
     <div class="foot"><span data-by>Ollama, first word 0.3 s</span><span class="b"><span>screenshot</span><span>answer</span></span></div>
   </div>
 </template>
+
+<!-- ================= get started ================= -->
+<section class="section" id="start">
+  <div class="wrap">
+    <h2>Set up in five minutes.</h2>
+    <p class="lead">Four steps after you download. The app's <b>Ready?</b> checklist shows which ones are done and links to anything missing.</p>
+    <ol class="setup">
+      <li>
+        <div>
+          <h3>Install Overlay</h3>
+          <p>Open the downloaded <code>Overlay.dmg</code> and drag Overlay into Applications. The first time you open it, macOS asks you to confirm an app from the internet: open <b>System Settings → Privacy &amp; Security</b> and click <b>Open Anyway</b>. The Terminal command at the top of this page installs it without that step.</p>
+        </div>
+      </li>
+      <li>
+        <div>
+          <h3>Choose your AI</h3>
+          <p>Run it free on your Mac with Ollama, or paste a key from a cloud service. You can switch at any time in <b>AI models</b>.</p>
+          <div class="chooser">
+            <div class="tabs" role="tablist" aria-label="AI options">
+              <button class="tab" role="tab" id="t-ollama" aria-controls="p-ollama" aria-selected="true">Offline: Ollama <small class="f">Free</small></button>
+              <button class="tab" role="tab" id="t-gemini" aria-controls="p-gemini" aria-selected="false" tabindex="-1">Google Gemini <small class="f">Free tier</small></button>
+              <button class="tab" role="tab" id="t-openai" aria-controls="p-openai" aria-selected="false" tabindex="-1">ChatGPT <small class="p">Paid</small></button>
+              <button class="tab" role="tab" id="t-claude" aria-controls="p-claude" aria-selected="false" tabindex="-1">Claude <small class="p">Paid</small></button>
+              <button class="tab" role="tab" id="t-groq" aria-controls="p-groq" aria-selected="false" tabindex="-1">Groq <small class="f">Free tier</small></button>
+              <button class="tab" role="tab" id="t-openrouter" aria-controls="p-openrouter" aria-selected="false" tabindex="-1">OpenRouter <small class="f">Free models</small></button>
+            </div>
+
+            <div class="panel-ai" role="tabpanel" id="p-ollama" aria-labelledby="t-ollama">
+              <div>
+                <ol>
+                  <li>In Overlay, open <b>AI models</b> and choose <b>Ollama</b>.</li>
+                  <li>Click <b>Install Ollama</b> (one click with Homebrew), or get it from <a href="https://ollama.com/download">ollama.com</a>. Then <b>Start Ollama</b>.</li>
+                  <li>Download a model: <b>qwen2.5-coder:7b</b> (4.7 GB) for 16 GB Macs, or <b>qwen2.5:3b</b> (1.9 GB) for 8 GB Macs.</li>
+                  <li>Optional: <b>gemma3:4b</b> (3.3 GB) so Overlay can read screenshots.</li>
+                </ol>
+                <p class="note">Works with no internet and no account. Nothing leaves your Mac.</p>
+              </div>
+              <div class="appshot" aria-hidden="true">
+                <div class="ttl">AI models · Ollama</div>
+                <div class="row"><span class="ok">✓ Ollama is running.</span></div>
+                <div class="row"><span class="fake">qwen2.5-coder:7b · 4.7 GB</span><span class="btnx go">download</span></div>
+                <div class="row"><span class="fake">gemma3:4b · 3.3 GB · vision</span><span class="btnx">download</span></div>
+                <div class="cap">Downloads that don't fit on your disk are greyed out.</div>
+              </div>
+            </div>
+
+            <div class="panel-ai" role="tabpanel" id="p-gemini" aria-labelledby="t-gemini" hidden>
+              <div>
+                <ol>
+                  <li>Open <a href="https://aistudio.google.com/apikey">Google AI Studio</a>, sign in and click <b>Create API key</b>. Copy it.</li>
+                  <li>In Overlay: <b>AI models → Cloud API</b>, set Service to <b>Google Gemini</b>.</li>
+                  <li>Paste the key and click <b>save</b>. It's encrypted with your Mac's Keychain.</li>
+                  <li>Pick a model, for example a <b>Flash</b> model for speed.</li>
+                </ol>
+                <p class="note">Generous free limits and it reads screenshots. On the free tier Google may use prompts to improve its products.</p>
+              </div>
+              <div class="appshot" aria-hidden="true">
+                <div class="ttl">AI models · Cloud API</div>
+                <div class="row">Service <span class="fake">Google Gemini</span></div>
+                <div class="row"><span class="fake">Paste API key</span><span class="btnx go">save</span></div>
+                <div class="row"><span class="ok">Key saved (encrypted in your Keychain).</span></div>
+              </div>
+            </div>
+
+            <div class="panel-ai" role="tabpanel" id="p-openai" aria-labelledby="t-openai" hidden>
+              <div>
+                <ol>
+                  <li>Open <a href="https://platform.openai.com/api-keys">platform.openai.com/api-keys</a> and click <b>Create new secret key</b>. Copy it.</li>
+                  <li>Add a payment method under <b>Billing</b>. The API is pay as you go and is separate from a ChatGPT Plus subscription.</li>
+                  <li>In Overlay: <b>AI models → Cloud API</b>, set Service to <b>ChatGPT (OpenAI API)</b>, paste the key and click <b>save</b>.</li>
+                  <li>Pick a GPT model from the list.</li>
+                </ol>
+              </div>
+              <div class="appshot" aria-hidden="true">
+                <div class="ttl">AI models · Cloud API</div>
+                <div class="row">Service <span class="fake">ChatGPT (OpenAI API)</span></div>
+                <div class="row"><span class="fake">sk-…</span><span class="btnx go">save</span></div>
+                <div class="row">Model <span class="fake">choose a GPT model</span></div>
+              </div>
+            </div>
+
+            <div class="panel-ai" role="tabpanel" id="p-claude" aria-labelledby="t-claude" hidden>
+              <div>
+                <ol>
+                  <li>Open the <a href="https://console.anthropic.com/settings/keys">Anthropic Console</a>, add credit under Billing, and create an API key.</li>
+                  <li>In Overlay: <b>AI models → Claude</b>. Paste the key and click <b>save</b>.</li>
+                  <li>Choose <b>Claude Opus 5.5</b> for the best answers, <b>Sonnet 5.5</b> for speed, or <b>Haiku 5.5</b> for the lowest cost.</li>
+                </ol>
+                <p class="note">The strongest answers and the steadiest practice scores.</p>
+              </div>
+              <div class="appshot" aria-hidden="true">
+                <div class="ttl">AI models · Claude</div>
+                <div class="row">Model <span class="fake">Claude Opus 5.5 (best)</span></div>
+                <div class="row"><span class="fake">sk-ant-…</span><span class="btnx go">save</span></div>
+              </div>
+            </div>
+
+            <div class="panel-ai" role="tabpanel" id="p-groq" aria-labelledby="t-groq" hidden>
+              <div>
+                <ol>
+                  <li>Open <a href="https://console.groq.com/keys">console.groq.com/keys</a> and create a free key.</li>
+                  <li>In Overlay: <b>AI models → Cloud API</b>, Service <b>Groq</b>, paste and <b>save</b>.</li>
+                  <li>Pick a model such as Llama or Qwen.</li>
+                </ol>
+                <p class="note">Very fast answers. The free tier is rate-limited.</p>
+              </div>
+              <div class="appshot" aria-hidden="true">
+                <div class="ttl">AI models · Cloud API</div>
+                <div class="row">Service <span class="fake">Groq</span></div>
+                <div class="row"><span class="fake">gsk_…</span><span class="btnx go">save</span></div>
+              </div>
+            </div>
+
+            <div class="panel-ai" role="tabpanel" id="p-openrouter" aria-labelledby="t-openrouter" hidden>
+              <div>
+                <ol>
+                  <li>Open <a href="https://openrouter.ai/keys">openrouter.ai/keys</a> and create a key.</li>
+                  <li>In Overlay: <b>AI models → Cloud API</b>, Service <b>OpenRouter</b>, paste and <b>save</b>.</li>
+                  <li>Overlay lists only the free models, so you're never charged by accident.</li>
+                </ol>
+              </div>
+              <div class="appshot" aria-hidden="true">
+                <div class="ttl">AI models · Cloud API</div>
+                <div class="row">Service <span class="fake">OpenRouter</span></div>
+                <div class="row">Model <span class="fake">…:free models only</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </li>
+      <li>
+        <div>
+          <h3>Turn on listening</h3>
+          <p>In <b>Listening</b>, choose <b>Local whisper</b>, click <b>install</b> and <b>download</b> the 148 MB speech model. Then allow <b>Microphone</b> (your voice) and <b>Screen Recording</b> (to hear the other side and read screenshots), and restart Overlay. Prefer to type? Set listening to Off.</p>
+          <span class="path"><b>Listening</b> → Local whisper → allow Microphone and Screen Recording</span>
+        </div>
+      </li>
+      <li>
+        <div>
+          <h3>Tell it about you, then practice</h3>
+          <p>On the <b>Interview</b> page add your name, the role, the company, your resume and the job post. Click <b>Predict my questions</b>, run a round in <b>Practice</b>, and when you're ready press <b>Start interview</b>. Show or hide Overlay any time with <kbd>⌃</kbd> <kbd>Space</kbd>.</p>
+        </div>
+      </li>
+    </ol>
+  </div>
+</section>
 
 <!-- ================= auto-answer ================= -->
 <section class="section" id="auto-answer">
@@ -524,7 +753,7 @@ footer a:hover { color: var(--ink); text-decoration: underline; }
 <section class="section" id="ai">
   <div class="wrap">
     <h2>Free by default. Your choice of AI.</h2>
-    <p class="lead">Start with Ollama on your Mac. Add a free cloud key or Claude whenever you like, and switch any time.</p>
+    <p class="lead">Start with Ollama on your Mac. Add a free cloud key, ChatGPT or Claude whenever you like, and switch any time. <a href="#start">Setup steps for each</a>.</p>
     <div class="table-wrap">
       <table>
         <thead><tr><th scope="col">Option</th><th scope="col">Cost</th><th scope="col">Runs</th><th scope="col">Good for</th></tr></thead>
@@ -533,6 +762,7 @@ footer a:hover { color: var(--ink); text-decoration: underline; }
           <tr><td>Google Gemini</td><td><span class="free">Free tier</span></td><td>Google's cloud</td><td>Generous limits, reads screenshots</td></tr>
           <tr><td>Groq</td><td><span class="free">Free tier</span></td><td>Groq's cloud</td><td>Very fast open models</td></tr>
           <tr><td>OpenRouter</td><td><span class="free">Free models</span></td><td>Many providers</td><td>One key, many models</td></tr>
+          <tr><td>ChatGPT (OpenAI API)</td><td><span class="paid">Paid</span></td><td>OpenAI's cloud</td><td>GPT models with your own API key</td></tr>
           <tr><td>Claude</td><td><span class="paid">Paid</span></td><td>Anthropic's cloud</td><td>The strongest answers and steadiest scores</td></tr>
         </tbody>
       </table>
@@ -550,7 +780,7 @@ footer a:hover { color: var(--ink); text-decoration: underline; }
         <thead><tr><th scope="col">Setup</th><th scope="col">What leaves your Mac</th></tr></thead>
         <tbody>
           <tr><td>Ollama and local whisper</td><td class="none">Nothing. Audio, transcript, screenshots, resume and answers stay on your Mac.</td></tr>
-          <tr><td>Free cloud API or Claude</td><td>For each answer: the recent transcript, your profile, resume, job description and any screenshot you add, sent only to the provider you chose.</td></tr>
+          <tr><td>Cloud API (Gemini, ChatGPT, Groq, OpenRouter) or Claude</td><td>For each answer: the recent transcript, your profile, resume, job description and any screenshot you add, sent only to the provider you chose.</td></tr>
           <tr><td>Speechmatics (optional)</td><td>Live audio while an interview runs. Local whisper is the default.</td></tr>
         </tbody>
       </table>
@@ -582,6 +812,9 @@ footer a:hover { color: var(--ink); text-decoration: underline; }
     <h2>Questions people ask.</h2>
     <div class="faq">
       <details><summary>Is it really free?<svg aria-hidden="true"><use href="#plus"/></svg></summary><p>Yes. Overlay is open source under the MIT license. With Ollama and local whisper it costs nothing and works without internet. Free cloud tiers (Gemini, Groq, OpenRouter) are optional, and Claude is pay-as-you-go if you want it.</p></details>
+      <details><summary>Which AI should I choose?<svg aria-hidden="true"><use href="#plus"/></svg></summary><p>Start with <b>Ollama</b>: free, private and offline, and good on a 16 GB Mac. On an older or 8 GB Mac, a free <b>Gemini</b> key is faster. Choose <b>Claude</b> or <b>ChatGPT</b> when you want the strongest answers and don't mind paying per use.</p></details>
+      <details><summary>Does my ChatGPT Plus subscription work?<svg aria-hidden="true"><use href="#plus"/></svg></summary><p>Not directly. Overlay uses the OpenAI API, which needs a key from <a href="https://platform.openai.com/api-keys">platform.openai.com</a> with its own pay-as-you-go billing. A ChatGPT Plus subscription doesn't include API use.</p></details>
+      <details><summary>Do I need the internet?<svg aria-hidden="true"><use href="#plus"/></svg></summary><p>Only to download Overlay, Ollama and the models once. After that, Ollama and local whisper run fully offline. The cloud options (Gemini, ChatGPT, Claude, Groq, OpenRouter) need a connection.</p></details>
       <details><summary>How is the popup hidden from screen sharing?<svg aria-hidden="true"><use href="#plus"/></svg></summary><p>It uses a standard macOS feature: a window marked as protected (<code>NSWindow.sharingType = none</code>) is left out by the window server of every capture, including screen shares, recordings and screenshots. Password managers and teleprompter apps use the same thing. You can turn it off with one switch.</p></details>
       <details><summary>Which Macs does it run on?<svg aria-hidden="true"><use href="#plus"/></svg></summary><p>macOS 13 or later on Apple silicon (M1 and newer). For local AI, a 16 GB Mac runs 7B models comfortably, and an 8 GB Mac can use a smaller model such as <code>qwen2.5:3b</code>. Intel Macs can build it from source.</p></details>
       <details><summary>Is my microphone always on?<svg aria-hidden="true"><use href="#plus"/></svg></summary><p>No. The microphone is used only while an interview runs, or while you answer out loud in practice. The mic button turns it fully off mid-call, and the macOS mic indicator goes off with it.</p></details>
@@ -639,6 +872,20 @@ footer a:hover { color: var(--ink); text-decoration: underline; }
     setTimeout(() => (copyBtn.textContent = "Copy"), 1800);
   });
 
+  // ---------- AI chooser tabs (arrow keys move between tabs, as a tablist should) ----------
+  const tabs = [...document.querySelectorAll(".tab")];
+  const pick = t => {
+    tabs.forEach(x => { const on = x === t; x.setAttribute("aria-selected", on); x.tabIndex = on ? 0 : -1; document.getElementById(x.getAttribute("aria-controls")).hidden = !on; });
+  };
+  tabs.forEach((t, i) => {
+    t.addEventListener("click", () => pick(t));
+    t.addEventListener("keydown", e => {
+      const j = e.key === "ArrowRight" ? i + 1 : e.key === "ArrowLeft" ? i - 1 : e.key === "Home" ? 0 : e.key === "End" ? tabs.length - 1 : null;
+      if (j === null) return;
+      e.preventDefault(); const n = tabs[(j + tabs.length) % tabs.length]; pick(n); n.focus();
+    });
+  });
+
   // ---------- split demo: the same call twice, the left copy with the popup ----------
   const scene = document.getElementById("callScene").content;
   const mine = document.getElementById("mine"), theirs = document.getElementById("theirs");
@@ -664,7 +911,8 @@ footer a:hover { color: var(--ink); text-decoration: underline; }
     const ease = t => 1 - Math.pow(1 - t, 4);
     const step = now => {
       if (touched) return;
-      const t = now - t0; let i = keys.findIndex(k => k[0] > t);
+      // A frame's timestamp can be a little earlier than t0, so clamp to 0 (keyframe 0 is always behind us).
+      const t = Math.max(0, now - t0), i = keys.findIndex(k => k[0] > t);
       if (i === -1) return setPos(50);
       const [ta, va] = keys[i - 1], [tb, vb] = keys[i];
       setPos(va + (vb - va) * ease((t - ta) / (tb - ta)));
