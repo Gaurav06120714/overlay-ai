@@ -9,7 +9,7 @@
 <p align="center">
   <a href="https://github.com/Gaurav06120714/overlay-ai/releases/latest/download/Overlay.dmg"><b>⬇ Download for Mac (Apple Silicon)</b></a>
   &nbsp;·&nbsp; free &amp; open source &nbsp;·&nbsp; runs offline with Ollama
-  <br><a href="https://gaurav06120714.github.io/overlay-ai/">Website</a>
+  <br><a href="https://overlayai.dev">overlayai.dev</a>
 </p>
 
 ---
