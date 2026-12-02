@@ -9,7 +9,10 @@ import { promisify } from "node:util";
 const run = promisify(execFile);
 export const RELEASES_API = "https://api.github.com/repos/Gaurav06120714/overlay-ai/releases/latest";
 
-export interface Release { version: string; url: string; dmg: string; size: number; notes: string }
+export interface Release { version: string; url: string; dmg: string; size: number; notes: string; whatsNew: string }
+
+/** The website's page listing what each version added, opened at this version. */
+export const whatsNewUrl = (version: string) => `https://overlayai.dev/whats-new.html#v${version}`;
 
 /** Is version a newer than b? ("1.10.0" > "1.9.2"; a leading "v" is ignored; pre-release tags never win). */
 export function isNewer(a: string, b: string): boolean {
@@ -28,7 +31,8 @@ export async function latestRelease(): Promise<Release | null> {
     const j = (await r.json()) as { tag_name: string; html_url: string; body?: string; assets: { name: string; browser_download_url: string; size: number }[] };
     const dmg = j.assets.find(a => a.name === "Overlay.dmg");
     if (!dmg) return null;
-    return { version: j.tag_name.replace(/^v/, ""), url: j.html_url, dmg: dmg.browser_download_url, size: dmg.size, notes: (j.body ?? "").slice(0, 2000) };
+    const version = j.tag_name.replace(/^v/, "");
+    return { version, url: j.html_url, dmg: dmg.browser_download_url, size: dmg.size, notes: (j.body ?? "").slice(0, 2000), whatsNew: whatsNewUrl(version) };
   } catch { return null; }
 }
 

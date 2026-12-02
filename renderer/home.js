@@ -449,14 +449,21 @@ $("trashBtn").onclick = async e => {
 };
 
 // ================= updates =================
-let pendingUpdate = null;
+let pendingUpdate = null, justUpdated = null;
+/** The bar at the top: "X is available" (with Update and restart), else "Updated to X" right after an update. */
 function showUpdate(u) {
   pendingUpdate = u;
-  $("updateBar").hidden = !u;
+  const done = !u && justUpdated;
+  $("updateBar").hidden = !u && !done;
+  $("updateBtn").hidden = !u;
+  $("updateClose").hidden = !done;
   if (u) $("updateText").innerHTML = `<b>Overlay ${esc(u.version)}</b> is available. You have ${esc(info?.version ?? "")}.`;
+  else if (done) $("updateText").innerHTML = `<b>Updated to ${esc(done.version)}.</b> See what this version added.`;
 }
 overlay.on("update", showUpdate);
-$("updateNotes").onclick = e => { e.preventDefault(); if (pendingUpdate) overlay.openUrl(pendingUpdate.url); };
+// Opens overlayai.dev/whats-new.html at that version, in the browser.
+$("updateNotes").onclick = e => { e.preventDefault(); const t = pendingUpdate ?? justUpdated; if (t) overlay.openUrl(t.whatsNew ?? t.url); };
+$("updateClose").onclick = () => { justUpdated = null; overlay.updateSeen(); showUpdate(pendingUpdate); };
 $("updateBtn").onclick = async () => {
   $("updateBtn").disabled = true; $("updateBtn").textContent = "Downloading…"; $("updateProgress").hidden = false;
   const r = await overlay.installUpdate();
@@ -504,6 +511,7 @@ window.addEventListener("focus", () => { if (page === "interview") renderChecks(
 (async () => {
   await refreshInfo();
   $("version").textContent = `Version ${info.version}`;
+  justUpdated = info.justUpdated;
   showUpdate(info.update);
   go("interview");
 })();

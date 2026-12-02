@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.4.1 (2026-12-02)
+
+- **New version notification**: when a new version is out, Overlay sends one macOS notification for it. Click it
+  to open the main window with **Update and restart**. It waits while an interview runs, because notifications
+  show up in a screen share. The menu bar menu also shows **Update to …**.
+- **What's new** opens [overlayai.dev/whats-new.html](https://overlayai.dev/whats-new.html) at that version,
+  listing what it added.
+- **After an update** the main window says *Updated to …* with a link to what's new.
+
 ## 1.4.0 (2026-12-01)
 
 New:

@@ -58,6 +58,10 @@ export interface Settings {
   answerInTheirLanguage: boolean;
   /** Multilingual speech model: "better" (small, 488 MB, much better for Indian languages) or "standard" (base, 148 MB). */
   speechQuality: "standard" | "better" | "best";
+  /** The version that ran last time ("" on a new install): a different one means Overlay was just updated. */
+  lastRunVersion: string;
+  /** The newest version we've already sent a "new version" notification for, so each one is announced once. */
+  notifiedVersion: string;
   position?: { x: number; y: number };
 }
 
@@ -92,6 +96,8 @@ const DEFAULTS: Settings = {
   language: "en",
   answerInTheirLanguage: false,
   speechQuality: "better",
+  lastRunVersion: "",
+  notifiedVersion: "",
 };
 
 const file = () => path.join(app.getPath("userData"), "settings.json");
@@ -112,7 +118,8 @@ export function getSettings(): Settings {
         if (shortcuts.answer === "CommandOrControl+Enter") shortcuts.answer = DEFAULT_SHORTCUTS.answer;
         if (shortcuts.hidden === "CommandOrControl+Shift+P") shortcuts.hidden = DEFAULT_SHORTCUTS.hidden;
       }
-      cache = { ...DEFAULTS, ...saved, shortcuts, version: VERSION };
+      // Versions before 1.4.1 didn't record lastRunVersion: an existing settings file means it's an update, not a new install.
+      cache = { ...DEFAULTS, ...saved, shortcuts, version: VERSION, lastRunVersion: saved.lastRunVersion ?? "older" };
     } catch { cache = { ...DEFAULTS }; }
   }
   return cache!;

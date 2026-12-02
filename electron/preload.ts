@@ -12,6 +12,7 @@ contextBridge.exposeInMainWorld("overlay", {
   quit: call("quit"),
   checkUpdate: call("update:check"),
   installUpdate: call("update:install"),
+  updateSeen: call("update:seen"),
   restart: call("restart"),
   copy: call("copy"),
   openUrl: call("open-url"),

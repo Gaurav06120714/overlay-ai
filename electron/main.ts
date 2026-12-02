@@ -1,4 +1,4 @@
-import { app, BrowserWindow, globalShortcut, ipcMain, desktopCapturer, screen, session, shell, Tray, Menu, nativeImage, clipboard, systemPreferences, dialog } from "electron";
+import { app, BrowserWindow, globalShortcut, ipcMain, desktopCapturer, screen, session, shell, Tray, Menu, nativeImage, clipboard, systemPreferences, dialog, Notification } from "electron";
 import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -8,7 +8,7 @@ import { startLocalStt, stopLocalStt, pushFrame, flushLocalStt, speechmaticsToke
 import { knownShortcuts, canonical } from "./conflicts";
 import { readResume, RESUME_TYPES } from "./resume";
 import { keepOnScreen } from "./geometry";
-import { latestRelease, isNewer, downloadDmg, installFromDmg, currentBundle, removeOldBundle, type Release } from "./update";
+import { latestRelease, isNewer, downloadDmg, installFromDmg, currentBundle, removeOldBundle, whatsNewUrl, type Release } from "./update";
 
 app.setName("Overlay"); // keeps settings in ~/Library/Application Support/Overlay for dev and packaged builds
 
@@ -116,6 +116,7 @@ function endInterview() {
   applyShortcuts();
   refreshTray();
   showHome();
+  notifyUpdate(); // one that arrived during the interview
   // Nothing said and nothing asked means no session file: don't point the main window at a missing one.
   toHome("interview-ended", fs.existsSync(path.join(sessionsDir(), file)) ? file : null);
 }
@@ -147,6 +148,7 @@ function refreshTray() {
   }
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: "Open Overlay", click: showHome },
+    ...(update ? [{ label: `Update to ${update.version}…`, click: showHome }] : []),
     interview ? { label: "End interview", click: requestEnd } : { label: "Start interview", click: startInterview },
     { label: "Hidden from screen share", type: "checkbox", checked: s.hiddenFromCapture, click: i => setHidden(i.checked) },
     { type: "separator" },
@@ -256,7 +258,7 @@ ipcMain.handle("open-url", (_e, url: string) => { if (/^(https:\/\/|x-apple\.sys
 ipcMain.handle("settings:get", () => ({
   settings: getSettings(), keys: keyStatus(), cloud: CLOUD, localStt: localSttStatus(getSettings().language, getSettings().speechQuality), modelDir: modelDir(), languages: LANGUAGES,
   defaults: DEFAULT_SHORTCUTS, permissions: permissions(), interview: interview ? { started: interview.started } : null,
-  version: appVersion(), update,
+  version: appVersion(), update, justUpdated,
 }));
 ipcMain.handle("settings:set", (_e, patch: Partial<Settings>) => {
   if (patch.hiddenFromCapture !== undefined) setHidden(patch.hiddenFromCapture);
@@ -459,8 +461,27 @@ async function checkUpdates(manual = false) {
   const rel = await latestRelease();
   update = rel && isNewer(rel.version, appVersion()) ? rel : null;
   toHome("update", update);
+  refreshTray();
+  notifyUpdate();
   return { reachable: !!rel, latest: rel?.version ?? null, current: appVersion(), update };
 }
+/** One macOS notification per new version. Held during an interview: notifications show up in a screen share. */
+function notifyUpdate() {
+  if (!update || interview || getSettings().notifiedVersion === update.version || !Notification.isSupported()) return;
+  updateSettings({ notifiedVersion: update.version });
+  const n = new Notification({ title: `Overlay ${update.version} is available`, body: "Click to update and restart. You have " + appVersion() + "." });
+  n.on("click", showHome); // the main window has the "Update and restart" bar
+  n.show();
+}
+/** Set at launch when this version differs from the last one that ran: the main window says "Updated to X". */
+let justUpdated: { version: string; whatsNew: string } | null = null;
+function noteVersion() {
+  const s = getSettings(), v = appVersion();
+  if (s.lastRunVersion === v) return;
+  if (s.lastRunVersion) justUpdated = { version: v, whatsNew: whatsNewUrl(v) };
+  updateSettings({ lastRunVersion: v });
+}
+ipcMain.handle("update:seen", () => { justUpdated = null; });
 ipcMain.handle("update:check", () => checkUpdates(true));
 ipcMain.handle("update:install", () => wrap(async () => {
   if (!update) throw new Error("There's no update to install.");
@@ -503,6 +524,7 @@ app.whenReady().then(() => {
     const [src] = await desktopCapturer.getSources({ types: ["screen"] });
     cb(src ? { video: src, audio: "loopback" } : {});
   });
+  noteVersion();
   showHome();
   applyShortcuts();
   warmUp();

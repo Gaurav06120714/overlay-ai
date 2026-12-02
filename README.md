@@ -146,7 +146,7 @@ copy next to it.
 | **Rewrite any answer** | Buttons under each answer: shorter, more detail, simpler words, or add an example. Uses the same prompt as live answers, so it's fast with Ollama. |
 | **Other languages** | Hindi, Telugu, Tamil, Kannada, Malayalam, Marathi, Bengali and more, or "detect automatically", with the multilingual speech model. Answers stay in English unless you choose the interviewer's language. |
 | **Practice progress** | A chart of your practice scores over time, your average answer time, scores by interview type, your three lowest-scoring questions and a button to practise them again. A timer shows how long you take on each answer. |
-| **Updates** | Overlay checks for a new version and installs it in one click, then restarts. It can be turned off in General. |
+| **Updates** | Overlay checks for a new version, sends one macOS notification for it (held until an interview ends) and installs it with **Update and restart**. *What's new* opens [overlayai.dev/whats-new.html](https://overlayai.dev/whats-new.html) at that version. It can be turned off in General. |
 | **Two windows** | A normal app to prepare and review; a tiny popup only while an interview runs. |
 | **Mic only during interviews** | Listening starts with *Start interview* and stops at ✕; the mic button switches the mic itself off mid-call. |
 | **Hidden from screen share** | Both windows are excluded from capture (on by default, one switch to turn off). |
