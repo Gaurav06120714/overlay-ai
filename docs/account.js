@@ -1,6 +1,7 @@
-// "Sign in with Google" in the top bar, then an account menu. No server: Google Identity Services gives the page a
-// signed ID token; we read the name, email and photo from it and keep them (and the setup checklist) in this
-// browser's localStorage only. See /privacy.html.
+// "Sign in with Google" in the top bar, then an account menu. Google Identity Services gives the page a signed
+// ID token; the Overlay server (/api, same origin) checks it and starts the session every page of the site uses,
+// so signing in here signs you in to the coding hub too. Where there is no server (a static copy of the site),
+// it falls back to keeping the name, email and photo in this browser only. See /privacy.html.
 (() => {
   const CLIENT_ID = "120705840049-prm4epgq66bkp8174hekqnhv4l8nr2fg.apps.googleusercontent.com";
   const KEY = "overlay.account";
@@ -21,6 +22,38 @@
     del: k => { try { localStorage.removeItem(k); } catch {} },
   };
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+
+  // The site's account server. Answers JSON when present; a static host answers 404 HTML, which means "no server".
+  const api = (path, body) => fetch(`/api/auth/${path}`, {
+    method: body === undefined ? "GET" : "POST",
+    credentials: "include",
+    headers: body === undefined ? {} : { "Content-Type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const json = r => (r.headers.get("content-type") || "").includes("application/json");
+
+  /** The signed-in server user, null when signed out, undefined when there is no server. */
+  async function serverUser() {
+    try {
+      let r = await api("me");
+      if (r.status === 401 && json(r)) { await api("refresh", {}); r = await api("me"); }
+      if (!json(r)) return undefined;
+      if (!r.ok) return null;
+      const u = (await r.json()).user;
+      return u ? { id: u.id, name: u.displayName || u.handle || "", email: u.email || "", picture: u.avatarUrl || "", handle: u.handle } : null;
+    } catch { return undefined; }
+  }
+
+  /** Matches this browser's account to the server session (sign-in on /login, sign-out elsewhere, expiry). */
+  async function sync() {
+    const u = await serverUser();
+    if (u === undefined) return; // no server: keep the browser-only account
+    const local = store.get(KEY);
+    if (!u) { if (local?.server) { store.del(KEY); render(); } return; }
+    const sub = local && local.email === u.email ? local.sub : `srv:${u.id}`;
+    store.set(KEY, { sub, name: u.name, email: u.email, picture: u.picture || local?.picture || "", handle: u.handle, server: true });
+    render();
+  }
 
   const css = document.createElement("style");
   css.textContent = `
@@ -73,7 +106,8 @@
           <a href="${DMG}" role="menuitem">Download Overlay for Mac</a>
           <a href="${ZIP}" role="menuitem">Download the browser extension</a>
           <a href="/#ext-install" role="menuitem">Pair the extension with the app</a>
-          <a href="https://codevault-ig6c.onrender.com/login" role="menuitem">Open your coding hub</a>
+          <a href="/dashboard" role="menuitem">Open your coding hub</a>
+          ${user.handle ? `<a href="/u/${encodeURIComponent(user.handle)}" role="menuitem">Your public profile</a>` : ""}
           <a href="/app.html" role="menuitem">Practise interviews with AI</a>
           <a href="/#features" role="menuitem">All features</a>
         </div>
@@ -82,7 +116,7 @@
           ${STEPS.map(([id, text, href]) => `<label class="${done[id] ? "done" : ""}"><input type="checkbox" data-step="${id}" ${done[id] ? "checked" : ""}><span>${esc(text)}</span><a href="${href}">how</a></label>`).join("")}
         </div>
         <button class="acct-out">Sign out</button>
-        <p class="acct-note">Saved in this browser only. <a href="/privacy.html">Privacy</a></p>
+        <p class="acct-note">${user.server ? "Signed in across overlayai.dev." : "Saved in this browser only."} <a href="/privacy.html">Privacy</a></p>
       </div>`;
     const btn = slot.querySelector(".acct-btn"), menu = slot.querySelector(".acct-menu");
     const open = on => { menu.hidden = !on; btn.setAttribute("aria-expanded", String(on)); };
@@ -96,7 +130,8 @@
       store.set(`${KEY}.steps.${user.sub}`, d);
       render(); slot.querySelector(".acct-menu").hidden = false; slot.querySelector(".acct-btn").setAttribute("aria-expanded", "true");
     });
-    slot.querySelector(".acct-out").onclick = () => {
+    slot.querySelector(".acct-out").onclick = async () => {
+      if (user.server) { try { await api("logout", {}); } catch {} }
       store.del(KEY);
       try { google.accounts.id.disableAutoSelect(); } catch {}
       render();
@@ -107,11 +142,13 @@
     if (!window.google?.accounts?.id) return; // the Google script is still loading; render() runs again when it's ready
     google.accounts.id.initialize({
       client_id: CLIENT_ID,
-      callback: r => {
+      callback: async r => {
         const p = claims(r.credential);
         if (!p) { slot.innerHTML = `<span class="acct-err">Sign-in didn't work. Please try again.</span>`; setTimeout(render, 4000); return; }
         store.set(KEY, { sub: p.sub, name: p.name || "", email: p.email || "", picture: p.picture || "" });
         render();
+        // Start the site-wide session; the server re-checks the token with Google.
+        try { const s = await api("google", { credential: r.credential }); if (json(s) && s.ok) await sync(); } catch {}
       },
       ux_mode: "popup",
       auto_select: false,
@@ -124,6 +161,7 @@
     if (!slot || document.documentElement.classList.contains("phone")) return;
     slot.classList.add("acct");
     render();
+    sync();
     // Loaded even when signed in, so "Sign out" can show the button straight away.
     const s = document.createElement("script");
     s.src = "https://accounts.google.com/gsi/client";

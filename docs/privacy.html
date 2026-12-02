@@ -31,10 +31,14 @@
   <div class="intro"><h1>Privacy policy</h1><p class="lede">Last updated 2 December 2026. Short version: Overlay keeps your data on your own Mac, and the website keeps your sign-in in your own browser.</p></div>
 
   <h2>Sign in with Google on overlayai.dev</h2>
-  <p>When you sign in, Google shares your <b>name, email address and profile photo</b> with the website. They are used only to show who is signed in and to keep your setup checklist for your account. They are stored <b>only in your browser</b> (local storage on overlayai.dev). There is no Overlay server or database: we don't receive, store, sell or share this information. Signing out removes it from the browser. We don't ask Google for any other access to your account.</p>
+  <p>When you sign in, Google shares your <b>name, email address and profile photo</b> with the website. They create your Overlay account, which keeps you signed in across every page of overlayai.dev (the home page, the coding hub, practice). We don't ask Google for any other access to your account, and we never sell or share this information.</p>
+
+  <h2>Your Overlay account</h2>
+  <p>Your account is stored on the Overlay server: your name, email, photo, the public handle you choose, the coding platforms you connect (LeetCode, Codeforces, CodeChef, HackerRank) and the stats and solutions read from them, contest and practice results, coins, messages you send to other users, and your settings. Session cookies keep you signed in (see <a href="/cookies">Cookies</a>). Your public profile at overlayai.dev/u/your-handle shows only what you choose to make public. You can download all of it or delete your account at any time in Settings; deleting removes it from the server.</p>
+  <p>If you sign in with GitHub and turn on syncing, your accepted solutions are written to a repository in your own GitHub account. The GitHub token is stored encrypted.</p>
 
   <h2>Overlay on the web (practice)</h2>
-  <p>Your profile, resume text, Gemini key and practice progress are stored only in your browser (local storage on overlayai.dev). When you ask for a question, a problem, a review or a roadmap, the page sends your profile, resume text and the request <b>directly from your browser to Google's Gemini API</b> with your own key, under Google's terms. Overlay has no server and never receives them. Resume PDFs are read inside your browser.</p>
+  <p>On the practice page (/app.html), your profile, resume text, Gemini key and practice progress are stored only in your browser (local storage on overlayai.dev). When you ask for a question, a problem, a review or a roadmap, the page sends your profile, resume text and the request <b>directly from your browser to Google's Gemini API</b> with your own key, under Google's terms. The Overlay server never receives them. Resume PDFs are read inside your browser.</p>
 
   <h2>The Overlay app</h2>
   <ul>
@@ -49,7 +53,7 @@
   <p>The extension reads the coding problem on LeetCode, HackerRank, CoderPad, Codeforces and CodeChef, or text you choose to send, and passes it only to the Overlay app on the same computer (127.0.0.1). It sends nothing to any server.</p>
 
   <h2>The website</h2>
-  <p>overlayai.dev is hosted on GitHub Pages and loads fonts from Google Fonts; both see standard request data such as your IP address, under their own policies. We use no analytics and no advertising cookies.</p>
+  <p>overlayai.dev is served by the Overlay server and loads fonts from Google Fonts; both see standard request data such as your IP address. Server logs are kept for a short time to keep the site running and secure. We use no advertising cookies.</p>
 
   <h2>Contact</h2>
   <p>Questions or requests: open an issue at <a href="https://github.com/Gaurav06120714/overlay-ai/issues">github.com/Gaurav06120714/overlay-ai/issues</a>.</p>
