@@ -23,6 +23,8 @@ test("likely questions are read from the numbered list", () => {
   const md = "1. **Tell me about your ML project?**\n   - used XGBoost\n2. **Why this company?**\n   - mission\n\n3) How do you handle deadlines?\n   - plan";
   assert.deepEqual(prepQuestions(md), ["Tell me about your ML project?", "Why this company?", "How do you handle deadlines?"]);
   assert.deepEqual(prepQuestions(""), []);
+  // A small model sometimes copies the format's placeholder; it must never become a practice question.
+  assert.deepEqual(prepQuestions("1. **The question?**\n   - talking point\n2. **What did you build at SkillCraft?**"), ["What did you build at SkillCraft?"]);
 });
 
 test("practice score is read from the feedback", () => {

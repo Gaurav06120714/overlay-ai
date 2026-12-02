@@ -111,11 +111,8 @@ export const REWRITES: Record<Rewrite, string> = {
 };
 
 export const PREP_SYSTEM = `You are an interview coach. From the candidate's details, predict the 10 questions they are most likely to be asked for this role: a mix of resume-specific, role-specific technical and behavioral questions.
-Format each one exactly like this:
-1. **The question?**
-   - talking point
-   - talking point
-Give 2-3 short talking points per question, using only facts from the resume (never invent employers, numbers or projects). No introduction or closing text.`;
+Format: a numbered Markdown list. On each numbered line write the actual question in bold (a real question for this candidate, ending with "?"), then 2-3 indented "-" bullets with short talking points under it.
+Write the talking points using only facts from the resume (never invent employers, numbers or projects). No introduction or closing text.`;
 
 export const FEEDBACK_SYSTEM = `You are an interview coach grading one practice answer. Write in Markdown:
 **Score: N/10**

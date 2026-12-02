@@ -34,7 +34,7 @@
       "description": "Free AI interview and meeting copilot for Mac: live transcript, instant AI answers, mock interview practice and likely questions, in a window that screen sharing leaves out.",
       "applicationCategory": "BusinessApplication",
       "operatingSystem": "macOS 13 or later (Apple silicon)",
-      "softwareVersion": "1.4.3",
+      "softwareVersion": "1.4.4",
       "downloadUrl": "https://github.com/Gaurav06120714/overlay-ai/releases/latest/download/Overlay.dmg",
       "license": "https://github.com/Gaurav06120714/overlay-ai/blob/main/LICENSE",
       "copyrightHolder": { "@type": "Person", "name": "Gaurav" },
@@ -266,8 +266,7 @@ code, kbd, pre { font-family: var(--mono); font-variant-ligatures: none; }
 .upop .uans ul { margin: 0; padding-left: 18px; }
 .upop .ufoot { margin-top: 6px; }
 .upop .ufoot .by { color: var(--app-muted); }
-.upop .uchat { position: relative; margin-top: 12px; border: 1px solid var(--app-edge); border-radius: 9px; padding: 8px 11px; color: var(--app-muted); font-size: 13px; background: rgba(0,0,0,.35); }
-.upop .uhint { margin-top: 8px; font-size: 11.5px; color: var(--app-muted); }
+.upop .uchat { position: relative; margin: 10px 0 8px; display: flex; align-items: center; justify-content: space-between; gap: 8px; border: 1px solid rgba(255,255,255,.22); border-radius: 9px; padding: 5px 5px 5px 11px; color: var(--app-muted); font-size: 13px; background: rgba(0,0,0,.35); }
 .n { position: absolute; top: -9px; right: -9px; z-index: 2; display: grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 99px; background: #F2D07E; color: #12151C; font: 700 11.5px/1 var(--body); font-style: normal; box-shadow: 0 0 0 2px var(--app); }
 .legend { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; }
 .legend li { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: var(--s3); padding: var(--s3) 0; border-top: 1px solid var(--line); }
@@ -708,14 +707,13 @@ footer a:hover { color: var(--ink); text-decoration: underline; }
         <div class="utr">Them: How would you design a rate limiter for an API?<br>You: Let me think about the scale first.<i class="n">8</i></div>
         <div class="uans"><ul><li>Token bucket per user, stored in Redis</li><li>Atomic <code>INCR</code> with a TTL for each window</li><li>Return <code>429</code> with a <code>Retry-After</code> header</li></ul><i class="n">9</i></div>
         <div class="ufoot"><span class="by">Rewrite:</span><span class="b">shorter<i class="n">15</i></span><span class="b">more detail</span><span class="b">simpler</span><span class="b">add example</span></div>
+        <div class="uchat"><span>Type a question and press Enter</span><span class="b">ask</span><i class="n">14</i></div>
         <div class="ufoot">
           <span class="b">‹<i class="n">10</i></span><span>3/3</span><span class="b">›</span>
           <span class="by">· Ollama · first word 0.3 s</span>
           <span class="grow"></span>
           <span class="b">screenshot<i class="n">11</i></span><span class="b">answer<i class="n">12</i></span><span class="b">copy<i class="n">13</i></span>
         </div>
-        <div class="uchat">Ask anything · Enter to send · Esc to close<i class="n">14</i></div>
-        <div class="uhint">⌃↵ answer · ⌥⌘↵ screenshot · ⇧⌘Space type · ⌃⌘M mic · ⌃Space show/hide · ⌃⌘H hidden on/off</div>
       </div>
 
       <ol class="legend">
@@ -732,7 +730,7 @@ footer a:hover { color: var(--ink); text-decoration: underline; }
         <li><span class="k">11</span><span><b>screenshot.</b> Adds your screen to the next answer. Shortcut <kbd>⌥</kbd><kbd>⌘</kbd><kbd>↵</kbd>.</span></li>
         <li><span class="k">12</span><span><b>answer.</b> Answer the latest question now. Shortcut <kbd>⌃</kbd><kbd>↵</kbd> (⌘↵ stays free for running code on coding sites).</span></li>
         <li><span class="k">13</span><span><b>copy.</b> Copies the current answer.</span></li>
-        <li><span class="k">14</span><span><b>Type a question.</b> <kbd>⇧</kbd><kbd>⌘</kbd><kbd>Space</kbd> opens it; Enter sends, Esc closes.</span></li>
+        <li><span class="k">14</span><span><b>Ask bar.</b> Type any question and press Enter (or <b>ask</b>) to get an answer. Clicking it is the only time the popup takes your keyboard; after you send, it goes back to your meeting app. <kbd>⇧</kbd><kbd>⌘</kbd><kbd>Space</kbd> jumps straight to it.</span></li>
         <li><span class="k">15</span><span><b>Rewrite.</b> Redo the answer shorter, with more detail, in simpler words or with an example. The new version is added to the history, so ‹ goes back to the first.</span></li>
       </ol>
     </div>

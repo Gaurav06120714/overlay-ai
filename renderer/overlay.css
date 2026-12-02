@@ -44,9 +44,10 @@ button.lit { background: var(--go); border-color: var(--go); color: #fff; }
 #answer::-webkit-scrollbar { width: 6px; }
 #answer::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.22); border-radius: 3px; }
 .muted { color: var(--muted); }
-#chat { display: none; width: 100%; box-sizing: border-box; padding: 7px 9px; border-radius: 8px;
+.askrow { display: flex; gap: 6px; margin: 0; }
+#chat { flex: 1; min-width: 0; box-sizing: border-box; padding: 7px 10px; border-radius: 8px;
         border: 1px solid rgba(255,255,255,0.22); background: rgba(0,0,0,0.35); color: var(--text); font: inherit; caret-color: #fff; }
 #chat::placeholder { color: var(--muted); }
-#chat:focus { outline: none; border-color: rgba(255,255,255,0.45); }
-.hint { font-size: 10.5px; color: var(--muted); }
+#chat:focus { outline: none; border-color: rgba(255,255,255,0.5); background: rgba(0,0,0,0.5); }
+#sendBtn { padding: 0 12px; border-radius: 8px; font-size: 12px; }
 #by { color: var(--muted); }

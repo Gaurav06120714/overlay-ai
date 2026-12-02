@@ -23,7 +23,11 @@ function showStatus() {
   $("priv").title = (S.hiddenFromCapture ? "Hidden from screen share and recordings" : "Visible in screen share") + ` (${k("hidden")})`;
   const model = S.provider === "ollama" ? S.ollamaModel : S.provider === "claude" ? S.claudeModel : (S.cloudModel || "pick a model");
   $("who").textContent = model;
-  $("hint").textContent = `${k("answer")} answer · ${k("screenshot")} screenshot · ${k("chat")} type · ${k("mute")} mic · ${k("toggle")} show/hide · ${k("hidden")} hidden on/off`;
+  // No hints line: each button's shortcut shows when you hover it.
+  $("askBtn").title = `Answer the last question (${k("answer")})`;
+  $("shotBtn").title = `Answer from a screenshot of your screen (${k("screenshot")})`;
+  $("chat").title = `Type a question (${k("chat")} jumps here)`;
+  $("muteBtn").title = `Mute microphone (${k("mute")})`;
 }
 function setStt(text, cls) {
   const failed = cls === "off";
@@ -81,7 +85,7 @@ function stopMic() {
 
 let themMissing = false;
 async function startListening() {
-  if (S.stt === "off") { $("muteBtn").hidden = true; return setStt(`listening off · ${k("chat")} to type`, "warn"); }
+  if (S.stt === "off") { $("muteBtn").hidden = true; return setStt("listening off · type below", "warn"); }
   let themSink;
   try {
     if (S.stt === "local") {
@@ -269,22 +273,34 @@ $("endBtn").onclick = () => {
 };
 overlay.on("request-end", finish);
 
-// ================= typed chat =================
-const chatOpen = () => $("chat").style.display === "block";
+// ================= ask bar: type a question =================
+// The popup never takes keyboard focus from your meeting app, until you click the bar (or press the type key).
+// After you send, or press Esc, focus goes back to the app you were in.
+const chatOpen = () => document.activeElement === $("chat");
 function openChat() {
   if (collapsed) $("collapseBtn").click();
-  $("chat").style.display = "block";
   overlay.setClickThrough(false);
   overlay.setFocusable(true).then(() => $("chat").focus());
 }
 function closeChat() {
-  $("chat").style.display = "none"; $("chat").value = "";
-  overlay.setFocusable(false); overlay.setClickThrough(true);
+  $("chat").blur();
+  overlay.setFocusable(false);
+  // Still pointing at a button (e.g. you clicked "ask"): keep taking clicks; otherwise let them through again.
+  if (!document.querySelector(".interactive:hover, #answer:hover")) overlay.setClickThrough(true);
 }
-$("chat").addEventListener("keydown", e => {
-  if (e.key === "Escape") closeChat();
-  if (e.key === "Enter" && $("chat").value.trim()) { addLine("them", $("chat").value.trim()); closeChat(); ask(); }
-});
+// Clicked back into the meeting app: give everything back.
+window.addEventListener("blur", () => { if (chatOpen()) closeChat(); });
+function sendChat() {
+  const q = $("chat").value.trim();
+  if (!q) return;
+  $("chat").value = "";
+  closeChat();
+  addLine("them", q); ask();
+}
+// A window that can't take focus ignores the click, so ask for focus on the press itself.
+$("chat").addEventListener("mousedown", e => { if (!chatOpen()) { e.preventDefault(); openChat(); } });
+$("askRow").addEventListener("submit", e => { e.preventDefault(); sendChat(); });
+$("chat").addEventListener("keydown", e => { if (e.key === "Escape") { $("chat").value = ""; closeChat(); } });
 
 // ================= hotkeys from main =================
 overlay.on("hotkey", name => {
@@ -303,6 +319,6 @@ overlay.on("settings-changed", s => { S = s; showStatus(); showAuto(); });
   S = info.settings;
   started = info.interview?.started ?? Date.now();
   showStatus(); showAuto();
-  $("answer").innerHTML = `<p class="muted">${S.autoAnswer ? "Answers appear as soon as they ask a question, or press" : "Press"} <b>${k("answer")}</b> (or the answer button) after a question. <b>${k("screenshot")}</b> adds a screenshot, <b>${k("chat")}</b> lets you type.</p>`;
+  $("answer").innerHTML = `<p class="muted">${S.autoAnswer ? "Answers appear here as soon as they ask a question." : `Press <b>answer</b> (${k("answer")}) after they ask a question.`} Or type your own question in the bar below.</p>`;
   startListening();
 })();

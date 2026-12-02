@@ -11,7 +11,8 @@ function isQuestion(text) {
 
 /** The questions from a "Likely questions" list ("1. **Question?**" lines). */
 function prepQuestions(md) {
-  return [...String(md).matchAll(/^\s*\d+[.)]\s+(.+)$/gm)].map(m => m[1].replace(/\*\*/g, "").trim()).filter(q => q.length > 8);
+  return [...String(md).matchAll(/^\s*\d+[.)]\s+(.+)$/gm)].map(m => m[1].replace(/\*\*/g, "").trim())
+    .filter(q => q.length > 8 && !/^(the |your |a )?(question|talking point)s?\b/i.test(q)); // a small model may copy a format placeholder
 }
 
 /** The score from practice feedback ("**Score: 7/10**"), or null. */

@@ -246,10 +246,18 @@ app.whenReady().then(async () => {
     await callMain("settings:set", { mode: "behavioral" });
     return { ok: /```/.test(md) && /(def |function |->|class |next)/.test(md), detail: `${by}; ${/```/.test(md) ? "code block present" : "no code block"}` };
   });
-  await feature("Answers", "Typed question (chat box)", async () => {
-    await js(pop, `openChat(); $("chat").value = "What is the time complexity of binary search?"; $("chat").dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }))`);
+  await feature("Answers", "Ask bar: type a question, get the answer", async () => {
+    const shown = await js(pop, `$("chat").offsetHeight > 0 && $("sendBtn").offsetHeight > 0 && !document.getElementById("hint")`);
+    await js(pop, `openChat()`);
+    const focused = await until(() => pop.isFocusable() && js(pop, `document.activeElement === $("chat")`), 5000);
+    await js(pop, `$("chat").value = "What is the time complexity of binary search?"; $("askRow").requestSubmit()`);
+    await wait(300);
+    const released = !pop.isFocusable() && (await js(pop, `$("chat").value === "" && $("chat").offsetHeight > 0`));
     const md = await until(() => js(pop, `answers[2]?.by ? answers[2].md : ""`), 90000) || "";
-    return { ok: /log/i.test(md), detail: md.replace(/\s+/g, " ").slice(0, 90) };
+    return {
+      ok: shown && !!focused && released && /log/i.test(md),
+      detail: `bar always visible, no hints line: ${shown}; took focus on click: ${!!focused}; gave focus back after sending: ${released}; answer: ${md.replace(/\s+/g, " ").slice(0, 70)}`,
+    };
   });
   await feature("Answers", "History ‹ › between answers", async () => {
     await js(pop, `$("prevBtn").click(); $("prevBtn").click()`);

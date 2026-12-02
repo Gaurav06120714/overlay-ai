@@ -121,7 +121,7 @@ Press **Start interview**. The popup shows a timer, hidden/visible state, the mo
 | **–** | Minimize to a thin bar; **+** expands it again |
 | **✕** | End the interview (click twice: the first click asks *end?*) |
 | ‹ › / ⌃⌘← ⌃⌘→ | Earlier / later answers |
-| ⇧⌘Space | Type a question instead of speaking |
+| ⇧⌘Space | Jump to the ask bar (or just click it) to type a question |
 
 The popup floats above everything (including full-screen Zoom), clicks pass through it except on its
 buttons, and it doesn't steal focus from the meeting app.

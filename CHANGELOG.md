@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.4.4 (2026-12-02)
+
+- **Ask bar in the popup**: a box above the buttons, always there. Type any question, press Enter (or *ask*)
+  and the answer appears. The popup takes your keyboard only while you're typing in it; after you send (or
+  press Esc, or click back into your meeting) it gives the keyboard back. ⇧⌘Space still jumps to it.
+- **No more shortcut hints line** at the bottom of the popup. Each button shows its shortcut when you hover it.
+- **Fixed: "Predict my questions" could list "The question?"** as a question (the model copied the format
+  example). The format is described in words now, and placeholders are filtered out.
+
+Tests: 51 unit/live, 18/18 end-to-end, 65 feature checks (64 pass, 1 partial: the room microphone misheard the
+spoken test sentence; the call-audio and practice speech checks passed).
+
 ## 1.4.3 (2026-12-02)
 
 - **The interview popup is black and see-through again**, like dark glass over your call, with white text. The

@@ -30,6 +30,10 @@
         <button data-style="simpler">simpler</button>
         <button data-style="example">add example</button>
       </div>
+      <form id="askRow" class="askrow interactive" autocomplete="off">
+        <input id="chat" placeholder="Type a question and press Enter" aria-label="Type a question">
+        <button id="sendBtn" type="submit" title="Ask this question">ask</button>
+      </form>
       <div class="foot">
         <button id="prevBtn" class="interactive" title="Previous answer">‹</button>
         <span id="pos"></span>
@@ -40,8 +44,6 @@
         <button id="askBtn" class="interactive">answer</button>
         <button id="copyBtn" class="interactive">copy</button>
       </div>
-      <input id="chat" class="interactive" placeholder="Ask anything · Enter to send · Esc to close">
-      <div id="hint" class="hint"></div>
     </div>
   </div>
   <script src="markdown.js"></script>
