@@ -12,6 +12,10 @@ services:
     dockerContext: .
     plan: free
     healthCheckPath: /api/health
+    domains:
+      - overlayai.dev
+      - www.overlayai.dev
+      - admin.overlayai.dev
     envVars:
       - key: NODE_ENV
         value: production
