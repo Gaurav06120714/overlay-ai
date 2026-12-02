@@ -227,7 +227,8 @@ export class AuthController {
       res.json(buildAuthResponse(result));
     } catch (error: any) {
       logger.error(error, 'Google Auth Controller Error');
-      res.status(500).json({ error: 'Internal server error during authentication' });
+      // The service logs the real cause; a refused or expired Google token is the common one.
+      res.status(401).json({ error: 'Google sign-in failed. Please try again.' });
     }
   }
 
