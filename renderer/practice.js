@@ -149,16 +149,16 @@ function chart(runs, avgs) {
   const W = 640, H = 190, l = 30, r = 12, t = 12, b = 26;
   const x = i => (runs.length === 1 ? (l + W - r) / 2 : l + (i * (W - l - r)) / (runs.length - 1));
   const y = v => t + ((10 - v) / 10) * (H - t - b);
-  const grid = [0, 5, 10].map(v => `<line x1="${l}" x2="${W - r}" y1="${y(v)}" y2="${y(v)}" stroke="rgba(255,255,255,0.08)"/><text x="${l - 8}" y="${y(v) + 4}" text-anchor="end" fill="#8d8d99" font-size="11">${v}</text>`).join("");
+  const grid = [0, 5, 10].map(v => `<line x1="${l}" x2="${W - r}" y1="${y(v)}" y2="${y(v)}" class="g"/><text class="ax" x="${l - 8}" y="${y(v) + 4}" text-anchor="end">${v}</text>`).join("");
   const pts = avgs.map((v, i) => `${x(i)},${y(v)}`).join(" ");
   const day = s => new Date(s).toLocaleDateString(undefined, { month: "short", day: "numeric" });
   return `<div class="chart" id="chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Average practice score per run, from ${avgs[0].toFixed(1)} to ${avgs[avgs.length - 1].toFixed(1)} out of 10">
     ${grid}
-    ${runs.length > 1 ? `<polyline points="${pts}" fill="none" stroke="#6f8fe8" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>` : ""}
-    ${avgs.map((v, i) => `<circle cx="${x(i)}" cy="${y(v)}" r="4" fill="#6f8fe8" stroke="#1b1b21" stroke-width="2"/>`).join("")}
+    ${runs.length > 1 ? `<polyline class="ln" points="${pts}" fill="none" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>` : ""}
+    ${avgs.map((v, i) => `<circle class="pt" cx="${x(i)}" cy="${y(v)}" r="4" stroke-width="2"/>`).join("")}
     ${avgs.map((v, i) => `<circle class="hit" data-i="${i}" cx="${x(i)}" cy="${y(v)}" r="14" fill="transparent"/>`).join("")}
-    <text x="${l}" y="${H - 6}" fill="#8d8d99" font-size="11">${day(runs[0].started)}</text>
-    ${runs.length > 1 ? `<text x="${W - r}" y="${H - 6}" text-anchor="end" fill="#8d8d99" font-size="11">${day(runs[runs.length - 1].started)}</text>` : ""}
+    <text class="ax" x="${l}" y="${H - 6}">${day(runs[0].started)}</text>
+    ${runs.length > 1 ? `<text class="ax" x="${W - r}" y="${H - 6}" text-anchor="end">${day(runs[runs.length - 1].started)}</text>` : ""}
   </svg><div class="tip" hidden></div></div>`;
 }
 function wireChart(runs, avgs) {

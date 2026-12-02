@@ -45,7 +45,7 @@ function showHome() {
   if (!alive(home)) {
     home = new BrowserWindow({
       width: 1040, height: 720, minWidth: 860, minHeight: 580, show: false,
-      titleBarStyle: "hiddenInset", backgroundColor: "#121216", title: "Overlay",
+      titleBarStyle: "hiddenInset", backgroundColor: "#F5F6F8", title: "Overlay",
       webPreferences: { preload: path.join(__dirname, "preload.js") },
     });
     home.setContentProtection(getSettings().hiddenFromCapture);

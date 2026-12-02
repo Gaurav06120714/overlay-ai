@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.4.2 (2026-12-02)
+
+- **New light look.** The main window and the interview popup are light now, in the same colors as
+  overlayai.dev: white cards on a soft gray, one blue for buttons and the selected page, and green, amber and
+  red only for status. The black backgrounds and the purple gradient are gone.
+- **Fixed: an empty bar with only "What's new"** showed at the top of the main window when there was no update.
+- **Fixed: the "By interview type" bars** on the Practice page didn't fill in.
+
 ## 1.4.1 (2026-12-02)
 
 - **New version notification**: when a new version is out, Overlay sends one macOS notification for it. Click it
