@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.4.3 (2026-12-02)
+
+- **The interview popup is black and see-through again**, like dark glass over your call, with white text. The
+  main window stays light. Still no purple: buttons are plain, and only status uses color (red timer, green
+  "hidden" / "listening" / auto). *Popup opacity* in General still sets how see-through it is.
+
 ## 1.4.2 (2026-12-02)
 
 - **New light look.** The main window and the interview popup are light now, in the same colors as

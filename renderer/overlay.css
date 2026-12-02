@@ -1,47 +1,52 @@
-/* Light popup, same palette as the main window and overlayai.dev. */
+/* The popup: translucent black glass over whatever is behind it (the main window stays light).
+   Neutral whites only, no purple; green / amber / red are kept for status. */
 :root {
-  color-scheme: light;
-  --text: #12151C; --text-2: #353B49; --muted: #5B6170; --line: #E0E3E9; --line-2: #C8CDD7; --sunk: #F2F4F7;
-  --accent: #2B45D4; --accent-deep: #1D2F9C; --accent-tint: #E8EBFB;
-  --ok: #137A49; --ok-tint: #E3F3EA; --warn: #8A5A00; --warn-tint: #FBF1DC; --bad: #B8322A; --bad-tint: #FBE9E7;
+  color-scheme: dark;
+  --text: #F5F6F8; --text-2: #D7DAE0; --muted: #A9AEB9;
+  --chip: rgba(255,255,255,0.10); --chip-hover: rgba(255,255,255,0.18); --edge: rgba(255,255,255,0.16);
+  --ok: #7EE2A8; --ok-tint: rgba(60,200,120,0.18); --warn: #F5D27A; --warn-tint: rgba(245,190,70,0.16);
+  --bad: #FF8F85; --bad-tint: rgba(255,95,85,0.18); --bad-solid: #D9473D; --go: #1F8A55;
 }
 html, body { margin: 0; background: transparent; font: 13px/1.45 -apple-system, system-ui, sans-serif; color: var(--text); overflow: hidden; -webkit-font-smoothing: antialiased; }
-::selection { background: #C9D1F6; }
+::selection { background: rgba(255,255,255,0.28); }
 [hidden] { display: none !important; }
-#card { margin: 8px; padding: 10px 12px; border-radius: 14px; background: rgba(252, 252, 253, 0.98);
-        border: 1px solid rgba(18,21,28,0.12); box-shadow: 0 2px 6px rgba(18,21,28,0.10);
+#card { margin: 8px; padding: 10px 12px; border-radius: 14px; background: rgba(10, 11, 14, 0.86);
+        border: 1px solid rgba(255,255,255,0.14); box-shadow: 0 2px 8px rgba(0,0,0,0.25);
+        text-shadow: 0 1px 2px rgba(0,0,0,0.35); /* keeps text readable over bright windows behind */
         height: calc(100vh - 16px); box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; }
 .body { display: flex; flex-direction: column; gap: 8px; flex: 1; min-height: 0; }
 body.collapsed .body { display: none; }
 .bar, .foot { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--muted); }
 .grow { flex: 1; }
-.pill { padding: 2px 8px; border-radius: 99px; background: var(--sunk); color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 1 auto; }
+.pill { padding: 2px 8px; border-radius: 99px; background: var(--chip); color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 1 auto; }
 #priv, #timer { flex-shrink: 0; }
 .rec { color: var(--bad); background: var(--bad-tint); font-variant-numeric: tabular-nums; font-weight: 500; }
 .on { color: var(--ok); } .off { color: var(--bad); } .warn { color: var(--warn); }
 .pill.on { background: var(--ok-tint); } .pill.off { background: var(--bad-tint); } .pill.warn { background: var(--warn-tint); }
-button { background: #fff; color: var(--text); border: 1px solid var(--line-2); border-radius: 6px; padding: 2px 8px; font-size: 11px; cursor: pointer; flex-shrink: 0; transition: background .15s; }
-button:hover { background: var(--sunk); }
+button { background: var(--chip); color: var(--text); border: 1px solid var(--edge); border-radius: 6px; padding: 2px 8px; font-size: 11px; cursor: pointer; flex-shrink: 0; transition: background .15s; text-shadow: none; }
+button:hover { background: var(--chip-hover); }
 button.icon { min-width: 26px; }
-button.end:hover, button.confirm { background: var(--bad); border-color: var(--bad); color: #fff; }
-button.muted { background: var(--bad); border-color: var(--bad); color: #fff; }
-button.lit { background: var(--ok); border-color: var(--ok); color: #fff; }
+button.end:hover, button.confirm { background: var(--bad-solid); border-color: var(--bad-solid); color: #fff; }
+button.muted { background: var(--bad-solid); border-color: var(--bad-solid); color: #fff; }
+button.lit { background: var(--go); border-color: var(--go); color: #fff; }
 .redo { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--muted); }
-.redo[hidden] { display: none; }
-.redo button { background: var(--accent-tint); border-color: transparent; color: var(--accent-deep); }
-.redo button:hover { background: #D6DCF8; }
+.redo button { border-color: transparent; }
 #notice { font-size: 11.5px; color: var(--bad); }
 #notice:empty { display: none; }
 #transcript { color: var(--muted); font-size: 12px; white-space: pre-wrap; max-height: 56px; overflow: hidden; }
 #answer { flex: 1; overflow-y: auto; }
 #answer p { margin: 0 0 6px; } #answer ul { margin: 0 0 6px; padding-left: 18px; }
-#answer pre { background: var(--sunk); border: 1px solid var(--line); padding: 8px; border-radius: 8px; overflow-x: auto; font: 12px/1.4 ui-monospace, Menlo, monospace; }
-#answer code { font: 12px ui-monospace, Menlo, monospace; background: var(--sunk); padding: 0 3px; border-radius: 3px; }
+#answer b, #answer strong { color: #fff; }
+#answer pre { background: rgba(0,0,0,0.38); border: 1px solid rgba(255,255,255,0.08); padding: 8px; border-radius: 8px; overflow-x: auto; font: 12px/1.4 ui-monospace, Menlo, monospace; text-shadow: none; }
+#answer code { font: 12px ui-monospace, Menlo, monospace; background: rgba(255,255,255,0.10); padding: 0 3px; border-radius: 3px; }
 #answer pre code { background: none; padding: 0; }
 #answer h1, #answer h2, #answer h3 { font-size: 13px; margin: 6px 0 4px; }
+#answer::-webkit-scrollbar { width: 6px; }
+#answer::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.22); border-radius: 3px; }
 .muted { color: var(--muted); }
 #chat { display: none; width: 100%; box-sizing: border-box; padding: 7px 9px; border-radius: 8px;
-        border: 1px solid var(--line-2); background: #fff; color: var(--text); font: inherit; caret-color: var(--accent); }
-#chat:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-tint); }
+        border: 1px solid rgba(255,255,255,0.22); background: rgba(0,0,0,0.35); color: var(--text); font: inherit; caret-color: #fff; }
+#chat::placeholder { color: var(--muted); }
+#chat:focus { outline: none; border-color: rgba(255,255,255,0.45); }
 .hint { font-size: 10.5px; color: var(--muted); }
 #by { color: var(--muted); }

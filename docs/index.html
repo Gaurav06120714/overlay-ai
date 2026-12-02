@@ -34,7 +34,7 @@
       "description": "Free AI interview and meeting copilot for Mac: live transcript, instant AI answers, mock interview practice and likely questions, in a window that screen sharing leaves out.",
       "applicationCategory": "BusinessApplication",
       "operatingSystem": "macOS 13 or later (Apple silicon)",
-      "softwareVersion": "1.4.2",
+      "softwareVersion": "1.4.3",
       "downloadUrl": "https://github.com/Gaurav06120714/overlay-ai/releases/latest/download/Overlay.dmg",
       "license": "https://github.com/Gaurav06120714/overlay-ai/blob/main/LICENSE",
       "copyrightHolder": { "@type": "Person", "name": "Gaurav" },
@@ -75,6 +75,7 @@
   --app: #FCFCFD; --app-2: #F2F4F7; --app-line: #E0E3E9; --app-text: #12151C; --app-text-2: #353B49; --app-muted: #5B6170;
   --app-chip: #EDEFF3; --app-edge: #C8CDD7;
   --app-green: #137A49; --app-green-tint: #E3F3EA; --app-amber: #8A5A00; --app-red: #B8322A; --app-red-tint: #FBE9E7;
+  --app-btn: #fff; --app-go: #137A49;
 
   --display: "Bricolage Grotesque", "Avenir Next", system-ui, sans-serif;
   --body: "Instrument Sans", "Helvetica Neue", system-ui, sans-serif;
@@ -180,14 +181,17 @@ code, kbd, pre { font-family: var(--mono); font-variant-ligatures: none; }
 .tile.code .k { color: #2B45D4; } .tile.code .c { color: #8A909C; }
 .stack { display: grid; grid-template-rows: 1fr 1.15fr; gap: 10px; min-height: 0; }
 
-/* the Overlay popup, as it looks in the app */
+/* the Overlay popup, as it looks in the app: translucent black (the main window is light) */
+.pop, .upop { --app: rgba(10,11,14,.86); --app-2: rgba(255,255,255,.10); --app-line: rgba(255,255,255,.12); --app-edge: rgba(255,255,255,.16);
+  --app-text: #F5F6F8; --app-text-2: #D7DAE0; --app-muted: #A9AEB9; --app-green: #7EE2A8; --app-green-tint: rgba(60,200,120,.18);
+  --app-red: #FF8F85; --app-red-tint: rgba(255,95,85,.18); --app-btn: rgba(255,255,255,.10); --app-go: #1F8A55; }
 .pop { position: absolute; top: 88px; left: 16%; width: min(46%, 480px); z-index: 3; background: var(--app); color: var(--app-text); border: 1px solid var(--app-edge); border-radius: var(--r-lg); padding: 11px 13px; font-size: 13px; line-height: 1.5; box-shadow: 0 18px 50px -12px rgba(18,21,28,.45); }
 .pop .row { display: flex; align-items: center; gap: 6px; }
 .pop .pill { font-size: 11.5px; padding: 2px 9px; border-radius: 99px; background: var(--app-2); color: var(--app-muted); white-space: nowrap; }
 .pop .pill.rec { color: var(--app-red); background: var(--app-red-tint); font-variant-numeric: tabular-nums; } .pop .pill.ok { color: var(--app-green); background: var(--app-green-tint); }
-.pop .pill.auto { background: var(--app-green); color: #fff; }
+.pop .pill.auto { background: var(--app-go); color: #fff; }
 .pop .x { margin-left: auto; display: flex; gap: 5px; }
-.pop .x span { font-size: 11.5px; padding: 1px 8px; border-radius: 6px; background: #fff; border: 1px solid var(--app-edge); color: var(--app-text); }
+.pop .x span { font-size: 11.5px; padding: 1px 8px; border-radius: 6px; background: var(--app-btn); border: 1px solid var(--app-edge); color: var(--app-text); }
 .pop .heard { margin-top: 9px; color: var(--app-muted); font-size: 12.5px; min-height: 19px; }
 .pop .ans { margin-top: 6px; min-height: 112px; }
 .pop .ans ul { margin: 0; padding-left: 17px; }
@@ -197,8 +201,8 @@ code, kbd, pre { font-family: var(--mono); font-variant-ligatures: none; }
 .pop .ans .wait { color: var(--app-muted); }
 .pop .foot { margin-top: 8px; display: flex; align-items: center; gap: 8px; font-size: 11.5px; color: var(--app-muted); }
 .pop .foot .b { margin-left: auto; display: flex; gap: 5px; }
-.pop .foot .b span { padding: 1px 8px; border-radius: 6px; background: #fff; border: 1px solid var(--app-edge); color: var(--app-text); }
-.caret { display: inline-block; width: 7px; height: 13px; margin-left: 2px; vertical-align: -2px; background: var(--accent); animation: blink 1s steps(2) infinite; }
+.pop .foot .b span { padding: 1px 8px; border-radius: 6px; background: var(--app-btn); border: 1px solid var(--app-edge); color: var(--app-text); }
+.caret { display: inline-block; width: 7px; height: 13px; margin-left: 2px; vertical-align: -2px; background: var(--app-green); animation: blink 1s steps(2) infinite; }
 @keyframes blink { 50% { opacity: 0; } }
 
 /* ================= sections ================= */
@@ -253,8 +257,8 @@ code, kbd, pre { font-family: var(--mono); font-variant-ligatures: none; }
 .upop { position: sticky; top: 96px; background: var(--app); color: var(--app-text); border: 1px solid var(--app-edge); border-radius: 16px; padding: 14px 16px; font-size: 14px; line-height: 1.5; box-shadow: 0 30px 70px -34px rgba(18,21,28,.4); }
 .upop .ubar, .upop .ufoot { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 12.5px; color: var(--app-muted); }
 .upop .pill, .upop .b { position: relative; padding: 3px 10px; border-radius: 99px; background: var(--app-2); white-space: nowrap; }
-.upop .b { border-radius: 7px; background: #fff; border: 1px solid var(--app-edge); padding: 2px 10px; color: var(--app-text); }
-.upop .b.auto { background: var(--app-green); border-color: var(--app-green); color: #fff; }
+.upop .b { border-radius: 7px; background: var(--app-btn); border: 1px solid var(--app-edge); padding: 2px 10px; color: var(--app-text); }
+.upop .b.auto { background: var(--app-go); border-color: var(--app-go); color: #fff; }
 .upop .rec { color: var(--app-red); background: var(--app-red-tint); font-variant-numeric: tabular-nums; } .upop .ok { color: var(--app-green); background: var(--app-green-tint); }
 .upop .grow { flex: 1; }
 .upop .utr { position: relative; margin-top: 12px; color: var(--app-muted); font-size: 13.5px; }
@@ -262,7 +266,7 @@ code, kbd, pre { font-family: var(--mono); font-variant-ligatures: none; }
 .upop .uans ul { margin: 0; padding-left: 18px; }
 .upop .ufoot { margin-top: 6px; }
 .upop .ufoot .by { color: var(--app-muted); }
-.upop .uchat { position: relative; margin-top: 12px; border: 1px solid var(--app-edge); border-radius: 9px; padding: 8px 11px; color: var(--app-muted); font-size: 13px; background: #fff; }
+.upop .uchat { position: relative; margin-top: 12px; border: 1px solid var(--app-edge); border-radius: 9px; padding: 8px 11px; color: var(--app-muted); font-size: 13px; background: rgba(0,0,0,.35); }
 .upop .uhint { margin-top: 8px; font-size: 11.5px; color: var(--app-muted); }
 .n { position: absolute; top: -9px; right: -9px; z-index: 2; display: grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 99px; background: #F2D07E; color: #12151C; font: 700 11.5px/1 var(--body); font-style: normal; box-shadow: 0 0 0 2px var(--app); }
 .legend { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; }

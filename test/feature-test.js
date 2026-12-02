@@ -166,8 +166,8 @@ app.whenReady().then(async () => {
   await feature("Hidden from screen share", "Popup invisible to screen capture", async () => {
     const b = pop.getBounds();
     const rect = { x: b.x + 30, y: b.y + 60, width: b.width - 60, height: b.height - 140 }; // inside the card
-    // A black backdrop behind the (light) popup, so "hidden" can't be confused with a light window behind it.
-    const backdrop = new BrowserWindow({ ...b, frame: false, show: false, focusable: false, backgroundColor: "#000000", hasShadow: false });
+    // A white backdrop behind the (translucent black) popup, so "hidden" can't be confused with a dark window behind it.
+    const backdrop = new BrowserWindow({ ...b, frame: false, show: false, focusable: false, backgroundColor: "#FFFFFF", hasShadow: false });
     backdrop.showInactive(); pop.moveTop();
     try {
     await callMain("settings:set", { hiddenFromCapture: false }); await wait(600);
