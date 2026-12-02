@@ -49,7 +49,9 @@
     const u = await serverUser();
     if (u === undefined) return; // no server: keep the browser-only account
     const local = store.get(KEY);
-    if (!u) { if (local?.server) { store.del(KEY); render(); } return; }
+    // Signed out on the server: drop any browser-only sign-in too (from before the site had a server), so the
+    // Google button shows and one sign-in covers every page, instead of a name here and a login wall in the hub.
+    if (!u) { if (local) { store.del(KEY); render(); } return; }
     const sub = local && local.email === u.email ? local.sub : `srv:${u.id}`;
     store.set(KEY, { sub, name: u.name, email: u.email, picture: u.picture || local?.picture || "", handle: u.handle, server: true });
     render();
