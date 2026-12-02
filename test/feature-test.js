@@ -166,12 +166,17 @@ app.whenReady().then(async () => {
   await feature("Hidden from screen share", "Popup invisible to screen capture", async () => {
     const b = pop.getBounds();
     const rect = { x: b.x + 30, y: b.y + 60, width: b.width - 60, height: b.height - 140 }; // inside the card
+    // A black backdrop behind the (light) popup, so "hidden" can't be confused with a light window behind it.
+    const backdrop = new BrowserWindow({ ...b, frame: false, show: false, focusable: false, backgroundColor: "#000000", hasShadow: false });
+    backdrop.showInactive(); pop.moveTop();
+    try {
     await callMain("settings:set", { hiddenFromCapture: false }); await wait(600);
     const card = cardShare(rect, path.join(tmp, "off.png"));
     const visibleShare = +cardShare(rect, path.join(tmp, "off2.png"), card);
     await callMain("settings:set", { hiddenFromCapture: true }); await wait(600);
     const hiddenShare = +cardShare(rect, path.join(tmp, "on.png"), card);
     return { ok: visibleShare > 0.5 && hiddenShare < 0.2, detail: `card colour fills ${(visibleShare * 100) | 0}% of a capture when visible, ${(hiddenShare * 100) | 0}% when hidden` };
+    } finally { backdrop.destroy(); }
   });
 
   // ---------------- recording ----------------
