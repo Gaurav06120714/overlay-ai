@@ -49,11 +49,10 @@ services:
     envVars:
       - key: NODE_ENV
         value: production
-      - key: BACKEND_URL            # runtime: same-origin /api and /gitapi proxy target
-        fromService:
-          type: web
-          name: overlay-server
-          property: hostport
+      # Runtime same-origin /api and /gitapi proxy target. The public address: free services can't
+      # receive traffic over Render's private network.
+      - key: BACKEND_URL
+        value: https://overlay-server-wapk.onrender.com
       - key: NEXT_PUBLIC_API_URL
         value: /api
       - key: NEXT_PUBLIC_APP_URL
