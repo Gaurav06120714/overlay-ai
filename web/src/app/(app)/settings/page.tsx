@@ -504,7 +504,7 @@ export default function SettingsPage() {
           { id: "sync", label: "Sync" },
           { id: "profile", label: "Public profile" },
           { id: "notif", label: "Notifications" },
-          { id: "extsessions", label: "Extension" },
+          { id: "extsessions", label: "Apps & devices" },
           { id: "appearance", label: "Appearance" },
           { id: "danger", label: "Danger zone" },
         ].map((sec) => (
@@ -886,15 +886,21 @@ export default function SettingsPage() {
 
         {/* EXTENSION SESSIONS */}
         <section className="panel" id="extsessions">
-          <h2>Extension sessions</h2>
+          <h2>Signed-in apps and devices</h2>
           <p className="desc">
-            Devices where the browser extension is signed in as you. Revoking a session
-            immediately blocks its captures and identity reports.
+            Overlay for Mac and browser extensions signed in as you. Signing one out here stops it
+            straight away.
           </p>
           {extSessions === null ? (
             <p className="desc">Loading…</p>
           ) : extSessions.length === 0 ? (
-            <p className="desc">No active extension sessions. Sign in from the extension to add one.</p>
+            <div className="empty-devices">
+              <b>Nothing signed in yet</b>
+              <span>
+                Sign in from Overlay for Mac (General → Account) to connect your solved problems to interviews.{" "}
+                <a href="/download">Download Overlay</a> · <a href="/extension">Get the extension</a>
+              </span>
+            </div>
           ) : (
             <>
               {extSessions.map((s) => (
@@ -911,7 +917,7 @@ export default function SettingsPage() {
                     disabled={revokingJti === s.jti}
                     onClick={() => revokeExtensionSession(s.jti)}
                   >
-                    {revokingJti === s.jti ? "Revoking…" : "Revoke"}
+                    {revokingJti === s.jti ? "Signing out…" : "Sign out"}
                   </button>
                 </div>
               ))}
@@ -923,7 +929,7 @@ export default function SettingsPage() {
                   disabled={extRevokingAll}
                   onClick={revokeAllExtensionSessions}
                 >
-                  {extRevokingAll ? "Revoking…" : "Revoke all sessions"}
+                  {extRevokingAll ? "Signing out…" : "Sign out everywhere"}
                 </button>
               </div>
             </>
@@ -962,7 +968,7 @@ export default function SettingsPage() {
               <div className="n">Contact us</div>
               <div className="m">If you have any issues, please reach out to our support team.</div>
             </div>
-            <a href="https://github.com/Gaurav06120714/overlay-ai/issues" className="btn right" style={{ textDecoration: 'none' }}>Email Support</a>
+            <a href="mailto:hello@overlayai.dev" className="btn right" style={{ textDecoration: 'none' }}>Email Support</a>
           </div>
         </section>
 

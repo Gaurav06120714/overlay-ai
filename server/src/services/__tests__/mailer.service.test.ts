@@ -63,7 +63,7 @@ describe('MailerService.sendMagicLinkEmail', () => {
     expect(mail.from).toContain('no-reply@overlay.dev');
     expect(mail.to).toBe('user@example.com');
     expect(mail.subject).toBe('Sign in to Overlay');
-    expect(mail.html).toContain('#f1543f');
+    expect(mail.html).toContain('#2B45D4');
     expect(mail.html).toContain('href="http://localhost:3000/login/callback/email?token=abc"');
     expect(mail.text).toContain('http://localhost:3000/login/callback/email?token=abc');
   });

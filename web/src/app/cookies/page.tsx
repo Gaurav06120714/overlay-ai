@@ -59,7 +59,7 @@ export default function CookiesPage() {
 
       <h2>Contact</h2>
       <p>
-        Questions about this page: <a href="mailto:gauravganeshteegulla@gmail.com">gauravganeshteegulla@gmail.com</a>.
+        Questions about this page: <a href="mailto:hello@overlayai.dev">hello@overlayai.dev</a>.
       </p>
     </main>
   );

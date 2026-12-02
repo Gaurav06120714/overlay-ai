@@ -69,7 +69,7 @@ const TIERS: Tier[] = [
     price: "Custom",
     period: "per seat",
     blurb: "Colleges, bootcamps and hiring teams — cohort dashboards, admin, and bulk management.",
-    cta: { label: "Contact us", href: "https://github.com/Gaurav06120714/overlay-ai/issues" },
+    cta: { label: "Contact us", href: "mailto:hello@overlayai.dev?subject=Overlay%20Teams" },
     features: [
       "Everything in Max for every seat",
       "Cohort dashboard + progress tracking",

@@ -462,7 +462,7 @@ function showUpdate(u) {
   else if (done) $("updateText").innerHTML = `<b>Updated to ${esc(done.version)}.</b> See what this version added.`;
 }
 overlay.on("update", showUpdate);
-// Opens overlayai.dev/whats-new.html at that version, in the browser.
+// Opens overlayai.dev/whats-new at that version, in the browser.
 $("updateNotes").onclick = e => { e.preventDefault(); const t = pendingUpdate ?? justUpdated; if (t) overlay.openUrl(t.whatsNew ?? t.url); };
 $("updateClose").onclick = () => { justUpdated = null; overlay.updateSeen(); showUpdate(pendingUpdate); };
 $("updateBtn").onclick = async () => {

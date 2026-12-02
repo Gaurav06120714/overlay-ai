@@ -25,12 +25,14 @@ import roadmapRoutes from './routes/roadmap.routes';
 import studyroomRoutes from './routes/studyroom.routes';
 import gameRoutes from './routes/game.routes';
 import analyticsRoutes from './routes/analytics.routes';
+import adminRoutes from './routes/admin.routes';
 import { csrfMiddleware } from './middlewares/csrf.middleware';
 import { globalRateLimit } from './middlewares/rateLimit.middleware';
 import { metricsMiddleware, metricsHandler } from './lib/metrics';
 import { captureException } from './lib/sentry';
 import { openapiSpec } from './docs/openapi';
 import { randomUUID } from 'crypto';
+import { webProxy } from './lib/webProxy';
 // Admin is a standalone app (see /admin/) running on its own port — no longer mounted here.
 
 export const createApp = (): Application => {
@@ -42,6 +44,10 @@ export const createApp = (): Application => {
   // bucket — either over-blocking everyone or failing to isolate an abuser.
   // `1` (not `true`) so a client can't spoof X-Forwarded-For to forge its IP.
   app.set('trust proxy', 1);
+
+  // One-service deploy: pages and assets go straight to the website (before helmet/body parsing, which are
+  // for the API only and would change the website's headers and swallow request bodies).
+  if (env.WEB_INTERNAL_URL) app.use(webProxy(env.WEB_INTERNAL_URL));
 
   // Security Middlewares
   app.use(helmet());
@@ -130,6 +136,7 @@ export const createApp = (): Application => {
   app.use('/api/rooms', studyroomRoutes);
   app.use('/api/games', gameRoutes);
   app.use('/api/analytics', analyticsRoutes);
+  app.use('/api/admin', adminRoutes);
 
   // Folded-in git-service (GitHub sync, "Path B"): its entire sub-app is mounted
   // under /gitapi so the whole product runs as ONE backend service (leaner free-tier

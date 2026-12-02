@@ -5,15 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Overlay on the web: interview, coding and roadmap practice</title>
 <meta name="description" content="Practise interviews, coding problems and a roadmap built from your resume, free in your browser with your own Gemini key.">
-<link rel="canonical" href="https://overlayai.dev/app.html">
+<link rel="canonical" href="https://overlayai.dev/app">
 <meta name="theme-color" content="#F5F6F8">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="pages.css">
+<link rel="stylesheet" href="/pages.css?v=3">
 <style>
-  .appwrap { max-width: 1120px; margin: 0 auto; padding: 28px var(--gutter) 64px; }
+  .appwrap { max-width: 1480px; margin: 0 auto; padding: 28px var(--gutter) 64px; }
   .apphead h1 { font: 800 clamp(30px, 4vw, 44px)/1.05 var(--display); margin: 0 0 6px; letter-spacing: -.02em; }
   .apphead p { color: var(--ink-2); margin: 0; }
   .status { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 0; }
@@ -54,8 +54,8 @@
   .err { color: #B8322A; font-size: 14.5px; }
   @media (max-width: 820px) { .grid2 { grid-template-columns: minmax(0, 1fr); } }
 </style>
-<script src="phone-gate.js"></script>
-<script src="account.js?v=2" defer></script>
+<script src="/phone-gate.js"></script>
+<script src="/account.js?v=3" defer></script>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -64,8 +64,8 @@
 <header>
   <div class="bar">
     <a class="logo" href="/" aria-label="Overlay home"><svg aria-hidden="true"><use href="#mark"/></svg>Overlay</a>
-    <nav aria-label="Pages"><a href="/#features">Features</a><a href="/#coding-hub">Coding hub</a><a href="/#extension">Extension</a></nav>
-    <div class="end"><div id="account"></div><a class="btn btn-primary" href="https://github.com/Gaurav06120714/overlay-ai/releases/latest/download/Overlay.dmg">Download for Mac</a></div>
+    <nav aria-label="Pages"><a href="/features">Features</a><a href="/coding-hub">Coding hub</a><a href="/extension">Extension</a><a href="/app" aria-current="page">Practise</a><a href="/faq">FAQ</a><a href="/whats-new">What's new</a></nav>
+    <div class="end"><div id="account"></div><a class="btn btn-primary" href="/download">Download for Mac</a></div>
   </div>
 </header>
 
@@ -166,7 +166,7 @@
   </section>
 </main>
 
-<footer><div class="bar"><span>© 2026 Gaurav. All rights reserved.</span><span class="end"><a href="/">Home</a><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a></span></div></footer>
-<script src="app.js"></script>
+<footer><div class="bar"><span>© 2026 Gaurav. All rights reserved.</span><span class="end"><a href="/">Home</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/faq">FAQ</a></span></div></footer>
+<script src="/app.js"></script>
 </body>
 </html>

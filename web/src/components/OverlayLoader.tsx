@@ -1,44 +1,50 @@
 "use client";
 
-// Branded full-area loading state: a spinning coral/gold/rose gradient ring
-// around the breathing Overlay icon. Used wherever data is loading.
+// Branded loading state built from the Overlay mark: the half-filled circle turns like a moon phase while a
+// translucent cobalt layer glides across the tile (an overlay passing over), and the text's dots ripple.
+// Used wherever a page's data is loading.
 export function OverlayLoader({ text = "Loading" }: { text?: string }) {
   return (
-    <div className="cv-loader-wrap">
-      <div className="cv-loader">
-        <div className="cv-ring" />
-        <img src="/overlay-icon.png" alt="Overlay" className="cv-mark-img" />
+    <div className="ol-wrap" role="status" aria-live="polite">
+      <div className="ol-tile" aria-hidden="true">
+        <svg viewBox="0 0 64 64" className="ol-mark">
+          <rect width="64" height="64" rx="16" fill="#12151C" />
+          <circle cx="32" cy="32" r="16" fill="none" stroke="#F5F6F8" strokeWidth="3.5" className="ol-ring" />
+          <g className="ol-phase">
+            <path d="M32 16a16 16 0 0 0 0 32z" fill="#F5F6F8" />
+          </g>
+        </svg>
+        <span className="ol-layer" />
+        <span className="ol-shadow" />
       </div>
-      <div className="cv-loader-text">
+      <div className="ol-text">
         {text}
-        <span className="cv-dots" />
+        <span className="ol-dots"><i>.</i><i>.</i><i>.</i></span>
       </div>
 
       <style>{`
-        .cv-loader-wrap {
-          display: flex; flex-direction: column; align-items: center; justify-content: center;
-          min-height: 70vh; gap: 22px;
-        }
-        .cv-loader { position: relative; width: 92px; height: 92px; display: grid; place-items: center; }
-        .cv-ring {
-          position: absolute; inset: 0; border-radius: 24px; padding: 3px;
-          background: conic-gradient(from 0deg, #2B45D4, #e87a6a, #1D2F9C, #2B45D4);
-          -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-          -webkit-mask-composite: xor; mask-composite: exclude;
-          animation: cv-spin 1.1s linear infinite;
-        }
-        .cv-mark-img {
-          width: 60px; height: 60px; border-radius: 16px; background: #fff; padding: 9px;
-          object-fit: contain; box-shadow: 0 10px 28px rgba(43,69,212,.28);
-          animation: cv-breathe 1.6s ease-in-out infinite;
-        }
-        .cv-loader-text { color: var(--muted); font-size: 14px; font-weight: 600; letter-spacing: .01em; }
-        .cv-dots::after { content: ''; animation: cv-dots 1.4s steps(4, end) infinite; }
-        @keyframes cv-spin { to { transform: rotate(360deg); } }
-        @keyframes cv-breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.08); } }
-        @keyframes cv-dots { 0% { content: ''; } 25% { content: '.'; } 50% { content: '..'; } 75% { content: '...'; } }
+        .ol-wrap { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 70vh; gap: 22px; }
+        .ol-tile { position: relative; width: 84px; height: 84px; border-radius: 22px; overflow: hidden;
+          box-shadow: 0 18px 40px -18px rgba(18,21,28,.55); animation: ol-float 2.4s ease-in-out infinite; }
+        .ol-mark { display: block; width: 100%; height: 100%; }
+        .ol-phase { transform-origin: 32px 32px; animation: ol-turn 2.4s cubic-bezier(.65,0,.35,1) infinite; }
+        .ol-ring { stroke-dasharray: 101; stroke-dashoffset: 0; animation: ol-draw 2.4s ease-in-out infinite; }
+        .ol-layer { position: absolute; inset: 0; border-radius: inherit;
+          background: linear-gradient(115deg, transparent 20%, rgba(43,69,212,.55) 45%, rgba(120,140,240,.35) 55%, transparent 80%);
+          mix-blend-mode: screen; transform: translateX(-110%); animation: ol-glide 2.4s cubic-bezier(.45,0,.2,1) infinite; }
+        .ol-shadow { position: absolute; left: 12%; right: 12%; bottom: -14px; height: 10px; border-radius: 50%;
+          background: rgba(18,21,28,.18); filter: blur(6px); }
+        .ol-text { color: var(--muted); font-size: 14px; font-weight: 600; letter-spacing: .01em; }
+        .ol-dots i { font-style: normal; display: inline-block; animation: ol-dot 1.2s ease-in-out infinite; }
+        .ol-dots i:nth-child(2) { animation-delay: .15s; } .ol-dots i:nth-child(3) { animation-delay: .3s; }
+        @keyframes ol-turn { 0% { transform: rotate(0deg); } 50% { transform: rotate(180deg); } 100% { transform: rotate(360deg); } }
+        @keyframes ol-draw { 0%, 100% { stroke-dashoffset: 0; } 50% { stroke-dashoffset: 40; } }
+        @keyframes ol-glide { 0% { transform: translateX(-110%); } 60%, 100% { transform: translateX(110%); } }
+        @keyframes ol-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+        @keyframes ol-dot { 0%, 60%, 100% { transform: translateY(0); opacity: .45; } 30% { transform: translateY(-4px); opacity: 1; } }
         @media (prefers-reduced-motion: reduce) {
-          .cv-ring, .cv-mark-img, .cv-dots::after { animation: none; }
+          .ol-tile, .ol-phase, .ol-ring, .ol-layer, .ol-dots i { animation: none; }
+          .ol-layer { display: none; }
         }
       `}</style>
     </div>

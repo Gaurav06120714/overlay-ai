@@ -31,6 +31,7 @@ const envSchema = z.object({
   SMTP_PASS: z.string().optional(),
   SMTP_FROM: z.string().optional(), // legacy alias — prefer MAIL_FROM
   MAIL_FROM: z.string().optional(),
+  MAIL_REPLY_TO: z.string().optional(), // where replies to lifecycle mails go (default hello@overlayai.dev)
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info'),
   // Allowed browser origin(s) for CORS, comma-separated (deployed frontend/admin URLs).
@@ -38,6 +39,10 @@ const envSchema = z.object({
   // When true, session cookies use SameSite=None (needed when frontend + backend are on
   // different sites, e.g. app.fly.dev vs api.fly.dev). Requires HTTPS (Secure).
   CROSS_SITE_COOKIES: z.enum(['true', 'false']).optional(),
+  // Shares the sign-in cookie with subdomains (".overlayai.dev" → admin.overlayai.dev). Unset = host-only.
+  COOKIE_DOMAIN: z.string().optional(),
+  // One-service deploy: the Next.js website's internal address; every non-API request is proxied there.
+  WEB_INTERNAL_URL: z.string().optional(),
   // Optional error-reporting DSN. When unset, Sentry stays a no-op.
   SENTRY_DSN: z.string().optional(),
 

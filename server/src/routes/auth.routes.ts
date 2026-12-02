@@ -26,6 +26,7 @@ router.get('/extension-token', authLimit, requireAuth, AuthController.extensionT
 // Overlay Mac app sign-in: signed-in page → single-use code → app trades it for its token.
 router.post('/app/code', authLimit, requireAuth, AuthController.appCode);
 router.post('/app/exchange', authLimit, AuthController.appExchange);
+router.post('/mail/download', authLimit, requireAuth, AuthController.downloadMail);
 // Extension-session management (Settings → "Extension sessions").
 router.get('/extension/sessions', requireAuth, AuthController.listExtensionSessions);
 router.delete('/extension/sessions', requireAuth, AuthController.revokeAllExtensionSessions);

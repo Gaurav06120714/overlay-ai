@@ -12,10 +12,15 @@ const API_URL = process.env.NEXT_PUBLIC_API_URL || "/api";
 
 type Gis = { accounts: { id: { initialize: (o: object) => void; renderButton: (el: HTMLElement, o: object) => void } } };
 
-/** Where to go after sign-in: ?next=/path on this site, else the dashboard. */
+/** Where to go after sign-in: ?next=/path on this site (or the admin console on our own subdomain), else the dashboard. */
 function nextPath() {
   const n = new URLSearchParams(window.location.search).get("next") || "";
-  return n.startsWith("/") && !n.startsWith("//") ? n : "/dashboard";
+  if (n.startsWith("/") && !n.startsWith("//")) return n;
+  try {
+    const u = new URL(n);
+    if (u.protocol === "https:" && u.hostname === `admin.${window.location.hostname}`) return u.href;
+  } catch { /* not a URL */ }
+  return "/dashboard";
 }
 
 export default function Login() {

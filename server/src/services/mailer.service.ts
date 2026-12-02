@@ -36,16 +36,16 @@ export class MailerService {
 
     const from = env.MAIL_FROM || env.SMTP_FROM || '"Overlay" <noreply@overlayai.dev>';
     const subject = 'Sign in to Overlay';
-    // Inline styles only, no external images, coral brand accent (#f1543f).
+    // Inline styles only, no external images, Overlay cobalt accent (#2B45D4).
     const html = `
 <!doctype html>
 <html>
-  <body style="margin:0;padding:0;background:#f8f6f1;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f8f6f1;padding:32px 12px;">
+  <body style="margin:0;padding:0;background:#F5F6F8;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F5F6F8;padding:32px 12px;">
       <tr><td align="center">
         <table role="presentation" width="500" cellpadding="0" cellspacing="0"
-               style="max-width:500px;width:100%;background:#fffcf5;border:1px solid #e0dcd0;border-radius:12px;overflow:hidden;">
-          <tr><td style="background:#f1543f;padding:18px 28px;">
+               style="max-width:500px;width:100%;background:#ffffff;border:1px solid #E0E3E9;border-radius:12px;overflow:hidden;">
+          <tr><td style="background:#2B45D4;padding:18px 28px;">
             <span style="color:#ffffff;font-size:18px;font-weight:700;letter-spacing:.5px;">Overlay</span>
           </td></tr>
           <tr><td style="padding:28px;">
@@ -55,9 +55,9 @@ export class MailerService {
               This link expires in 15 minutes and can be used only once.
             </p>
             <table role="presentation" cellpadding="0" cellspacing="0" align="center" style="margin:24px 0;">
-              <tr><td align="center" bgcolor="#f1543f" style="border-radius:8px;">
+              <tr><td align="center" bgcolor="#2B45D4" style="border-radius:8px;">
                 <a href="${loginUrl}" target="_blank"
-                   style="display:inline-block;padding:13px 30px;background-color:#f1543f;color:#ffffff;
+                   style="display:inline-block;padding:13px 30px;background-color:#2B45D4;color:#ffffff;
                           font-weight:700;font-size:15px;text-decoration:none;border-radius:8px;">Sign in to Overlay</a>
               </td></tr>
             </table>

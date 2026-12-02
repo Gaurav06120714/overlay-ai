@@ -6,6 +6,7 @@ import { env } from '../config/env';
 import { signToken } from '../utils/jwt';
 import { encryptToken } from '../lib/crypto';
 import { MailerService } from './mailer.service';
+import { sendOnce } from './lifecycleMail.service';
 import { Request } from 'express';
 
 interface GitHubUserResponse {
@@ -47,6 +48,8 @@ export class AuthService {
     req: Request,
     familyId?: string,
   ): Promise<{ accessToken: string; refreshToken: string }> {
+    // First sign-in by any method: welcome mail (sent once per person, in the background).
+    if (!familyId) void sendOnce('welcome', userId);
     const accessToken = signToken({ userId, tokenKind: 'session' });
 
     // Generate opaque refresh token and hash it for storage

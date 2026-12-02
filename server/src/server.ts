@@ -5,6 +5,7 @@ import logger from './lib/logger';
 import prisma from './lib/prisma';
 import { redis } from './lib/redis';
 import { runRetentionJob } from './jobs/retention.job';
+import { sendReviewRequests } from './services/lifecycleMail.service';
 import { runStatsRefreshJob } from './jobs/stats-refresh.job';
 import { initRealtime } from './realtime/io';
 import { startContestWorkers, stopContestWorkers } from './jobs/contest.worker';
@@ -33,6 +34,12 @@ export const startServer = async (app: Application) => {
     );
   }, { timezone: 'UTC' });
   logger.info('[RetentionJob] Scheduled daily at 02:00 UTC');
+
+  // Review-request mails to people who signed up 3–4 days ago (once each), daily at 15:00 UTC.
+  cron.schedule('0 15 * * *', () => {
+    sendReviewRequests().then((n) => n && logger.info({ n }, '[ReviewMail] sent'))
+      .catch((err) => logger.error({ err }, '[ReviewMail] failed'));
+  }, { timezone: 'UTC' });
 
   // ── Stats-refresh cron: proactively warm active users' aggregated stats ──
   // Off by default. Enable with STATS_REFRESH_ENABLED=true; tune via

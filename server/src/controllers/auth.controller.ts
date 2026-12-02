@@ -10,6 +10,7 @@ import {
 import { env } from '../config/env';
 import logger from '../lib/logger';
 import { signToken } from '../utils/jwt';
+import { sendOnce } from '../services/lifecycleMail.service';
 import { redis } from '../lib/redis';
 import prisma from '../lib/prisma';
 
@@ -36,74 +37,40 @@ const COOKIE_SAMESITE: 'strict' | 'lax' | 'none' = CROSS_SITE
     ? 'strict'
     : 'lax';
 
+// COOKIE_DOMAIN (e.g. ".overlayai.dev") shares the session with subdomains such as admin.overlayai.dev.
+const COOKIE_DOMAIN = env.COOKIE_DOMAIN || undefined;
+const base = (path: string, domain?: string) => ({ httpOnly: true, secure: COOKIE_SECURE, sameSite: COOKIE_SAMESITE, path, ...(domain ? { domain } : {}) });
+
+/** Clears every place an older version may have left this cookie (other paths, host-only). */
+function clearAll(res: Response, name: string, legacyPath: string): void {
+  res.clearCookie(name, base(legacyPath));
+  res.clearCookie(name, base('/'));
+  if (COOKIE_DOMAIN) res.clearCookie(name, base('/', COOKIE_DOMAIN));
+}
+
 /** Set the refresh-token HttpOnly cookie on the response. */
 function setRefreshCookie(res: Response, refreshToken: string): void {
-  // Clear any stuck legacy cookies
-  res.clearCookie(REFRESH_COOKIE, {
-    httpOnly: true,
-    secure: COOKIE_SECURE,
-    sameSite: COOKIE_SAMESITE,
-    path: '/api/auth',
-  });
-  
-  res.cookie(REFRESH_COOKIE, refreshToken, {
-    httpOnly: true,
-    secure: COOKIE_SECURE,
-    sameSite: COOKIE_SAMESITE,
-    path: '/',  // sent to all endpoints including /gitapi
-    maxAge: REFRESH_COOKIE_MAX_AGE,
-  });
+  res.clearCookie(REFRESH_COOKIE, base('/api/auth'));
+  if (COOKIE_DOMAIN) res.clearCookie(REFRESH_COOKIE, base('/')); // a host-only copy would shadow the shared one
+  // path '/': sent to all endpoints including /gitapi
+  res.cookie(REFRESH_COOKIE, refreshToken, { ...base('/', COOKIE_DOMAIN), maxAge: REFRESH_COOKIE_MAX_AGE });
 }
 
 /** Clear the refresh-token cookie. */
 function clearRefreshCookie(res: Response): void {
-  res.clearCookie(REFRESH_COOKIE, {
-    httpOnly: true,
-    secure: COOKIE_SECURE,
-    sameSite: COOKIE_SAMESITE,
-    path: '/',
-  });
-  res.clearCookie(REFRESH_COOKIE, {
-    httpOnly: true,
-    secure: COOKIE_SECURE,
-    sameSite: COOKIE_SAMESITE,
-    path: '/api/auth',
-  });
+  clearAll(res, REFRESH_COOKIE, '/api/auth');
 }
 
 /** Set the access-token HttpOnly cookie on the response. */
 function setAccessCookie(res: Response, accessToken: string): void {
-  // Clear any stuck legacy cookies
-  res.clearCookie(ACCESS_COOKIE, {
-    httpOnly: true,
-    secure: COOKIE_SECURE,
-    sameSite: COOKIE_SAMESITE,
-    path: '/api',
-  });
-
-  res.cookie(ACCESS_COOKIE, accessToken, {
-    httpOnly: true,
-    secure: COOKIE_SECURE,
-    sameSite: COOKIE_SAMESITE,
-    path: '/',  // sent to all endpoints including /gitapi
-    maxAge: ACCESS_COOKIE_MAX_AGE,
-  });
+  res.clearCookie(ACCESS_COOKIE, base('/api'));
+  if (COOKIE_DOMAIN) res.clearCookie(ACCESS_COOKIE, base('/'));
+  res.cookie(ACCESS_COOKIE, accessToken, { ...base('/', COOKIE_DOMAIN), maxAge: ACCESS_COOKIE_MAX_AGE });
 }
 
 /** Clear the access-token cookie. */
 function clearAccessCookie(res: Response): void {
-  res.clearCookie(ACCESS_COOKIE, {
-    httpOnly: true,
-    secure: COOKIE_SECURE,
-    sameSite: COOKIE_SAMESITE,
-    path: '/',
-  });
-  res.clearCookie(ACCESS_COOKIE, {
-    httpOnly: true,
-    secure: COOKIE_SECURE,
-    sameSite: COOKIE_SAMESITE,
-    path: '/api',
-  });
+  clearAll(res, ACCESS_COOKIE, '/api');
 }
 
 /** Build the JSON response body (access token + user, never the refresh token). */
@@ -283,11 +250,18 @@ export class AuthController {
       await trackExtensionSession(userId, jti, 'Overlay for Mac');
       const code = crypto.randomBytes(32).toString('hex');
       await redis.set(`${APP_EXCHANGE_PREFIX}${code}`, token, 'EX', MOBILE_EXCHANGE_TTL_SEC);
+      void sendOnce('appConnected', userId);
       res.json({ code });
     } catch (error: any) {
       logger.error(error, 'App code error');
       res.status(500).json({ error: 'Something went wrong' });
     }
+  }
+
+  /** POST /api/auth/mail/download — the website tells us a signed-in person clicked Download (thank-you mail, once). */
+  static async downloadMail(req: Request, res: Response): Promise<void> {
+    void sendOnce('download', req.user!.userId);
+    res.status(204).end();
   }
 
   /** POST /api/auth/app/exchange — the app trades the single-use code for its token. */

@@ -1,5 +1,8 @@
 import type { NextConfig } from "next";
 
+// Static pages of the Overlay website (../docs/<name>.html, copied into public/ at build).
+const SITE_PAGES = ["features", "coding-hub", "extension", "download", "faq", "whats-new", "app", "privacy", "terms"];
+
 const nextConfig: NextConfig = {
   // Hide the built-in Next.js dev badge (the black circle/triangle in the corner) so it
   // doesn't get mistaken for Overlay branding. Only affects `npm run dev`.
@@ -7,13 +10,17 @@ const nextConfig: NextConfig = {
 
   // The Overlay website (../docs, copied into public/ by predev/prebuild) is the home page and
   // owns the privacy and terms pages, so the whole site lives on one origin with one sign-in.
+  // Clean addresses: /features serves features.html, and old .html links redirect to the clean one.
   async rewrites() {
-    return [{ source: "/", destination: "/index.html" }];
+    return [
+      { source: "/", destination: "/index.html" },
+      ...SITE_PAGES.map((p) => ({ source: `/${p}`, destination: `/${p}.html` })),
+    ];
   },
   async redirects() {
     return [
-      { source: "/privacy", destination: "/privacy.html", permanent: false },
-      { source: "/terms", destination: "/terms.html", permanent: false },
+      { source: "/index.html", destination: "/", permanent: true },
+      ...SITE_PAGES.map((p) => ({ source: `/${p}.html`, destination: `/${p}`, permanent: true })),
     ];
   },
 

@@ -1,17 +1,14 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 150 168" width="150" height="168">
   <defs>
-    <radialGradient id="face" cx="42%" cy="32%" r="80%"><stop offset="0%" stop-color="#95dfd6"/><stop offset="48%" stop-color="#14b8a6"/><stop offset="100%" stop-color="#0b6a60"/></radialGradient>
-    <linearGradient id="bez" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#bdebe6"/><stop offset="100%" stop-color="#0e8477"/></linearGradient>
-    <linearGradient id="gloss" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#fff" stop-opacity="0.55"/><stop offset="55%" stop-color="#fff" stop-opacity="0.05"/><stop offset="100%" stop-color="#fff" stop-opacity="0"/></linearGradient>
-    <radialGradient id="spec" cx="38%" cy="26%" r="30%"><stop offset="0%" stop-color="#fff" stop-opacity="0.9"/><stop offset="100%" stop-color="#fff" stop-opacity="0"/></radialGradient>
-    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="2" stdDeviation="3.5" flood-color="#14b8a6" flood-opacity="0.55"/></filter>
+    <linearGradient id="rim14centuryclub" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#C7EDFF"/><stop offset=".5" stop-color="#0E9BD8"/><stop offset="1" stop-color="#064D6E"/></linearGradient>
+    <radialGradient id="face14centuryclub" cx="40%" cy="28%" r="85%"><stop offset="0" stop-color="#C7EDFF"/><stop offset=".45" stop-color="#0E9BD8"/><stop offset="1" stop-color="#064D6E"/></radialGradient>
+    <linearGradient id="gloss14centuryclub" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset=".6" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    <filter id="sh14centuryclub" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="3" stdDeviation="3" flood-color="#064D6E" flood-opacity=".45"/></filter>
   </defs>
-  <path d="M75 22 L116 40 L116 84 Q116 118 75 138 Q34 118 34 84 L34 40 Z" fill="none" stroke="url(#bez)" stroke-width="3.2" transform="scale(1.07)" transform-origin="75 78"/>
-  <path d="M75 22 L116 40 L116 84 Q116 118 75 138 Q34 118 34 84 L34 40 Z" fill="url(#bez)" transform="scale(1.05)" transform-origin="75 78"/>
-  <path d="M75 22 L116 40 L116 84 Q116 118 75 138 Q34 118 34 84 L34 40 Z" fill="url(#face)" filter="url(#glow)"/>
-  <path d="M75 22 L116 40 L116 84 Q116 118 75 138 Q34 118 34 84 L34 40 Z" fill="none" stroke="#95dfd6" stroke-width="1.4" opacity="0.7"/>
-  <path d="M75 26 L112 42 Q94 50 75 50 Q56 50 40 42 Z" fill="url(#gloss)"/>
-  <ellipse cx="60" cy="46" rx="20" ry="12" fill="url(#spec)"/>
-  <text x="75" y="80" font-family="Arial Black,Arial" font-weight="900" font-size="27" fill="#fff" text-anchor="middle">100</text>
-  
+  <path d="M75 6 136 28v56c0 40-27 64-61 78C41 148 14 124 14 84V28z" fill="url(#rim14centuryclub)" stroke="#064D6E" stroke-width="2"/>
+  <path d="M75 17 125 35v49c0 34-22 55-50 67-28-12-50-33-50-67V35z" fill="url(#face14centuryclub)"/>
+  <path d="M75 17 125 35v28c-18 8-34 11-50 11s-32-3-50-11V35z" fill="url(#gloss14centuryclub)"/>
+  <g filter="url(#sh14centuryclub)"><text x="75" y="96.5" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-weight="800" font-size="30" fill="#fff" letter-spacing="-1">100</text></g>
+  <path d="M38 136h74l-6 10 6 10H38l6-10z" fill="#064D6E" opacity=".9"/>
+  <path transform="translate(50.5 146) scale(.42)" d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01z" fill="#fff"/><path transform="translate(63.5 146) scale(.42)" d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01z" fill="#fff"/><path transform="translate(76.5 146) scale(.42)" d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01z" fill="#fff"/><path transform="translate(89.5 146) scale(.42)" d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01z" fill="#fff"/>
 </svg>

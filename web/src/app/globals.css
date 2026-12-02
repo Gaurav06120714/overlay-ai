@@ -128,35 +128,13 @@ svg.ico.sm{width:14px;height:14px}
 .menu-btn span{position:relative;display:block;width:16px;height:2px;background:var(--ink);border-radius:2px}
 .spacer{margin-left:auto}
 
-/* ── Desktop: auto-hide sidebar. Collapsed (peeking a thin strip) by default,
-   slides out on hover. It OVERLAYS the content — the page never resizes — and its
-   background is transparent frosted glass. Mouse/desktop only; touch keeps the drawer. ── */
-@media (min-width: 901px) and (hover: hover) and (pointer: fine) {
-  .app { display: block; height: 100dvh; overflow: hidden; }
-  /* Content stays put behind the peeking rail — no hover-push, no reflow. */
-  .main { margin-left: 14px; }
-  .side {
-    position: fixed; left: 0; top: 0; bottom: 0; height: 100dvh; width: 236px;
-    transform: translateX(-222px);
-    transition: transform .28s cubic-bezier(.4, 0, .2, 1), box-shadow .28s ease;
-    z-index: 70;
-    /* Apple-style frosted glass: translucent tint + glossy top-light + heavy blur. */
-    background:
-      linear-gradient(180deg, rgba(255,255,255,.30), rgba(255,255,255,.06) 40%, rgba(255,255,255,0)),
-      color-mix(in srgb, var(--card) 68%, transparent);
-    backdrop-filter: blur(30px) saturate(180%);
-    border-right: 1px solid color-mix(in srgb, var(--ink) 8%, transparent);
-    box-shadow: inset -1px 0 0 rgba(255,255,255,.55), 16px 0 48px rgba(0,0,0,.14);
-  }
-  .side:hover { transform: translateX(0); box-shadow: 14px 0 48px rgba(0,0,0,.16); }
-  /* Brand grip at the left edge so the panel is discoverable; fades once it opens. */
-  .app::before {
-    content: ""; position: fixed; left: 4px; top: 50%; transform: translateY(-50%);
-    width: 4px; height: 92px; border-radius: 4px; z-index: 68; pointer-events: none;
-    background: var(--brand); opacity: .5; transition: opacity .25s ease;
-  }
-  .app:has(.side:hover)::before { opacity: 0; }
-}
+/* Desktop: the sidebar is always visible next to the page (the grid above); it never covers content. */
+
+/* Settings → Signed-in apps and devices, when there are none */
+.empty-devices { display: grid; gap: 4px; margin-top: 12px; padding: 16px 18px; border: 1px dashed var(--border-2); border-radius: 12px; background: var(--paper); }
+.empty-devices b { color: var(--ink); }
+.empty-devices span { color: var(--muted); font-size: 14px; }
+.empty-devices a { color: var(--brand); font-weight: 600; }
 
 /* Login Page CSS - Preserved because login.tsx uses it */
 .auth{display:grid;grid-template-columns:1.05fr .95fr;min-height:100vh;min-height:100dvh}

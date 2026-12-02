@@ -12,7 +12,7 @@ export const RELEASES_API = "https://api.github.com/repos/Gaurav06120714/overlay
 export interface Release { version: string; url: string; dmg: string; size: number; notes: string; whatsNew: string }
 
 /** The website's page listing what each version added, opened at this version. */
-export const whatsNewUrl = (version: string) => `https://overlayai.dev/whats-new.html#v${version}`;
+export const whatsNewUrl = (version: string) => `https://overlayai.dev/whats-new#v${version}`;
 
 /** Is version a newer than b? ("1.10.0" > "1.9.2"; a leading "v" is ignored; pre-release tags never win). */
 export function isNewer(a: string, b: string): boolean {

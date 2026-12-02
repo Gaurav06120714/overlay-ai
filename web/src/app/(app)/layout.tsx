@@ -144,7 +144,7 @@ export default function AppLayout({
             <svg className="ico"><use href="#ic-settings"/></svg>
             Settings
           </Link>
-          <a href="https://github.com/Gaurav06120714/overlay-ai/issues" className="support-link" style={{ marginTop: 'auto', opacity: 0.7, fontSize: 13, display: 'flex', alignItems: 'center', gap: 12, padding: '10px 16px', color: 'var(--text)', textDecoration: 'none' }}>
+          <a href="mailto:hello@overlayai.dev" className="support-link" style={{ marginTop: 'auto', opacity: 0.7, fontSize: 13, display: 'flex', alignItems: 'center', gap: 12, padding: '10px 16px', color: 'var(--text)', textDecoration: 'none' }}>
             <svg className="ico sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
             Contact Support
           </a>

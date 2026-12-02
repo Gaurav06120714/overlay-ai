@@ -34,7 +34,7 @@ export default function SecurityPage() {
 
       <h2>How to report</h2>
       <p>
-        Email <a href="mailto:gauravganeshteegulla@gmail.com">gauravganeshteegulla@gmail.com</a> with
+        Email <a href="mailto:hello@overlayai.dev">hello@overlayai.dev</a> with
         a description of the issue, steps to reproduce (or a proof of concept), and the affected
         URL, endpoint, or extension version. Please do not open a public GitHub issue for security
         reports. Reports are acknowledged within <strong>48 hours</strong> and triaged within{" "}

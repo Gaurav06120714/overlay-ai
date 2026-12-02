@@ -2,12 +2,397 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Features · Overlay</title>
-<meta name="robots" content="noindex">
-<link rel="canonical" href="https://overlayai.dev/#features">
-<!-- Moved to the home page. -->
-<script>location.replace("/#features");</script>
-<meta http-equiv="refresh" content="0; url=/#features">
+<meta name="description" content="Everything Overlay does in an interview: live transcript, instant answers, auto-answer, practice rounds, likely questions, screenshots of code and saved sessions, with offline or cloud AI.">
+<link rel="canonical" href="https://overlayai.dev/features">
+<meta property="og:url" content="https://overlayai.dev/features">
+<meta property="og:title" content="Features · Overlay">
+<meta property="og:description" content="Everything Overlay does in an interview: live transcript, instant answers, auto-answer, practice rounds, likely questions, screenshots of code and saved sessions, with offline or cloud AI.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Overlay">
+<meta property="og:image" content="https://overlayai.dev/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#F5F6F8">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='15' fill='%2312151C'/%3E%3Ccircle cx='32' cy='32' r='16' fill='none' stroke='%23F5F6F8' stroke-width='3.5'/%3E%3Cpath d='M32 16a16 16 0 0 0 0 32z' fill='%23F5F6F8'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700;12..96,800&family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/site.css?v=3">
+<script src="/phone-gate.js"></script>
+<script src="/account.js?v=3" defer></script>
+<script src="/site.js?v=3" defer></script>
 </head>
-<body><p><a href="/#features">Features</a></p></body>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <symbol id="mark" viewBox="0 0 64 64"><rect width="64" height="64" rx="15" fill="#12151C"/><circle cx="32" cy="32" r="16" fill="none" stroke="#F5F6F8" stroke-width="3.5"/><path d="M32 16a16 16 0 0 0 0 32z" fill="#F5F6F8"/></symbol>
+  <symbol id="apple" viewBox="0 0 24 24"><path fill="currentColor" d="M16.37 12.62c-.02-2.2 1.8-3.26 1.88-3.31-1.02-1.5-2.62-1.7-3.19-1.73-1.36-.14-2.65.8-3.34.8-.69 0-1.75-.78-2.88-.76-1.48.02-2.85.86-3.61 2.19-1.54 2.67-.39 6.62 1.1 8.79.73 1.06 1.6 2.25 2.74 2.2 1.1-.04 1.52-.71 2.85-.71 1.33 0 1.7.71 2.87.69 1.18-.02 1.93-1.08 2.65-2.14.84-1.23 1.18-2.42 1.2-2.48-.03-.01-2.3-.88-2.32-3.5zM14.18 6.15c.6-.73 1.01-1.75.9-2.76-.87.04-1.92.58-2.55 1.3-.56.65-1.05 1.69-.92 2.68.97.08 1.96-.49 2.57-1.22z"/></symbol>
+  <symbol id="gh" viewBox="0 0 24 24"><path fill="currentColor" d="M12 .5C5.65.5.5 5.65.5 12a11.5 11.5 0 0 0 7.86 10.92c.58.1.79-.25.79-.56v-2c-3.2.7-3.87-1.37-3.87-1.37-.53-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.71 1.26 3.37.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.42-2.7 5.39-5.26 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z"/></symbol>
+  <symbol id="drag" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M9 6 3 12l6 6M15 6l6 6-6 6"/></symbol>
+  <symbol id="plus" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="speaker" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M11 5 6 9H2v6h4l5 4V5zM15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></symbol>
+  <symbol id="warn" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></symbol>
+</svg>
+
+<header class="site" id="top">
+  <div class="wrap">
+    <a class="logo" href="/" aria-label="Overlay home"><svg aria-hidden="true"><use href="#mark"/></svg>Overlay</a>
+    <nav aria-label="Pages">
+      <a href="/features">Features</a>
+      <a href="/coding-hub">Coding hub</a>
+      <a href="/extension">Extension</a>
+      <a href="/app">Practise</a>
+      <a href="/faq">FAQ</a>
+      <a href="/whats-new">What's new</a>
+    </nav>
+    <div class="end">
+      <div id="account"></div>
+      <a class="gh" href="https://github.com/Gaurav06120714/overlay-ai"><svg aria-hidden="true"><use href="#gh"/></svg><span>GitHub</span></a>
+      <a class="btn btn-primary btn-small" href="/download"><svg aria-hidden="true"><use href="#apple"/></svg>Download for Mac</a>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+<!-- ================= using the popup ================= -->
+<section class="section" id="use">
+  <div class="wrap">
+    <h2>Using the popup in an interview.</h2>
+    <p class="lead">The popup appears only while an interview runs. Here's how to open it, what every part does, and how to finish.</p>
+
+    <div class="open-steps">
+      <div>
+        <h3>Open it</h3>
+        <p>In the main window, go to <b>Interview</b> and press <b>Start interview</b>, or click the menu bar icon and choose <b>Start interview</b>. The main window hides and the popup appears at the top of your screen.</p>
+      </div>
+      <div>
+        <h3>Show, hide, move</h3>
+        <p>Press <kbd>⌃</kbd> <kbd>Space</kbd> to show or hide it at any time. Move it with <kbd>⇧</kbd> <kbd>⌘</kbd> and the arrow keys; it remembers where you put it. It stays above every app, full-screen Zoom included, and on every desktop.</p>
+      </div>
+      <div>
+        <h3>It never gets in the way</h3>
+        <p>Clicks pass through the popup except on its buttons, and it never takes focus from your meeting app, so you can keep typing in the call. Interview shortcuts only work while it's open.</p>
+      </div>
+    </div>
+
+    <div class="use-grid">
+      <div class="upop" role="img" aria-label="The interview popup with numbered labels for each control">
+        <div class="ubar">
+          <span class="pill rec">● 12:04<i class="n">1</i></span>
+          <span class="pill ok">hidden<i class="n">2</i></span>
+          <span class="pill">qwen2.5-coder</span>
+          <span class="pill ok">listening<i class="n">3</i></span>
+          <span class="grow"></span>
+          <span class="b auto">auto<i class="n">4</i></span>
+          <span class="b">mic on<i class="n">5</i></span>
+          <span class="b">–<i class="n">6</i></span>
+          <span class="b">✕<i class="n">7</i></span>
+        </div>
+        <div class="utr">Them: How would you design a rate limiter for an API?<br>You: Let me think about the scale first.<i class="n">8</i></div>
+        <div class="uans"><ul><li>Token bucket per user, stored in Redis</li><li>Atomic <code>INCR</code> with a TTL for each window</li><li>Return <code>429</code> with a <code>Retry-After</code> header</li></ul><i class="n">9</i></div>
+        <div class="ufoot"><span class="by">Rewrite:</span><span class="b">shorter<i class="n">15</i></span><span class="b">more detail</span><span class="b">simpler</span><span class="b">add example</span></div>
+        <div class="uchat"><span>Type a question and press Enter</span><span class="b">ask</span><i class="n">14</i></div>
+        <div class="ufoot">
+          <span class="b">‹<i class="n">10</i></span><span>3/3</span><span class="b">›</span>
+          <span class="by">· Ollama · first word 0.3 s</span>
+          <span class="grow"></span>
+          <span class="b">screenshot<i class="n">11</i></span><span class="b">answer<i class="n">12</i></span><span class="b">copy<i class="n">13</i></span>
+        </div>
+      </div>
+
+      <ol class="legend">
+        <li><span class="k">1</span><span><b>Timer.</b> How long the interview has been running.</span></li>
+        <li><span class="k">2</span><span><b>hidden / VISIBLE.</b> Whether screen sharing can see Overlay. Keep it on <b>hidden</b>; <kbd>⌃</kbd><kbd>⌘</kbd><kbd>H</kbd> switches it.</span></li>
+        <li><span class="k">3</span><span><b>Listening status.</b> "listening" is both sides. "listening to you only" means Screen Recording isn't allowed, so it can't hear the other side.</span></li>
+        <li><span class="k">4</span><span><b>auto.</b> Green means it answers by itself when they finish a question. Click to turn it off.</span></li>
+        <li><span class="k">5</span><span><b>mic on / off.</b> Turns your microphone fully off, and you still hear them. Shortcut <kbd>⌃</kbd><kbd>⌘</kbd><kbd>M</kbd>.</span></li>
+        <li><span class="k">6</span><span><b>Minimize.</b> Shrinks it to a thin bar; <b>+</b> brings it back.</span></li>
+        <li><span class="k">7</span><span><b>End.</b> Click twice (the first click shows "end?"). The session is saved, the mic turns off, and the main window opens it with an AI recap button.</span></li>
+        <li><span class="k">8</span><span><b>Transcript.</b> The last lines: <b>Them</b> is the call audio, <b>You</b> is your mic.</span></li>
+        <li><span class="k">9</span><span><b>Answer.</b> Streams in as short points you can say out loud; scroll it if it's long.</span></li>
+        <li><span class="k">10</span><span><b>Earlier answers.</b> ‹ and ›, or <kbd>⌃</kbd><kbd>⌘</kbd><kbd>←</kbd> <kbd>→</kbd>.</span></li>
+        <li><span class="k">11</span><span><b>screenshot.</b> Adds your screen to the next answer. Shortcut <kbd>⌥</kbd><kbd>⌘</kbd><kbd>↵</kbd>.</span></li>
+        <li><span class="k">12</span><span><b>answer.</b> Answer the latest question now. Shortcut <kbd>⌃</kbd><kbd>↵</kbd> (⌘↵ stays free for running code on coding sites).</span></li>
+        <li><span class="k">13</span><span><b>copy.</b> Copies the current answer.</span></li>
+        <li><span class="k">14</span><span><b>Ask bar.</b> Type any question and press Enter (or <b>ask</b>) to get an answer. Clicking it is the only time the popup takes your keyboard; after you send, it goes back to your meeting app. <kbd>⇧</kbd><kbd>⌘</kbd><kbd>Space</kbd> jumps straight to it.</span></li>
+        <li><span class="k">15</span><span><b>Rewrite.</b> Redo the answer shorter, with more detail, in simpler words or with an example. The new version is added to the history, so ‹ goes back to the first.</span></li>
+      </ol>
+    </div>
+
+    <div class="cantsee">
+      <b>Can't see the popup?</b>
+      <ul>
+        <li>Press <kbd>⌃</kbd> <kbd>Space</kbd>: it may just be hidden.</li>
+        <li>Check that an interview is running: the menu bar icon shows <b>End interview</b> while one is.</li>
+        <li>If it was on a monitor you unplugged, it opens on your main screen instead.</li>
+        <li>If a shortcut does nothing, the <b>Shortcuts</b> page shows what's using those keys, and you can record new ones.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- ================= auto-answer ================= -->
+<section class="section" id="auto-answer">
+  <div class="wrap">
+    <h2>It answers before you have to ask.</h2>
+    <p class="lead">When the interviewer finishes a question, Overlay writes it down and starts the answer by itself. Small talk like "let me share my screen" is ignored, and a question spoken over two sentences gets one answer.</p>
+    <ol class="timeline">
+      <li><span class="t">0 s</span><h3>They finish the question</h3><p>"How would you design a rate limiter?"</p></li>
+      <li><span class="t">+0.5 s</span><h3>The pause ends the phrase</h3><p>Local whisper turns it into text on your Mac in about 0.1 s.</p></li>
+      <li><span class="t">+0.9 s</span><h3>A short wait</h3><p>In case they keep talking. If they do, the wait starts over.</p></li>
+      <li><span class="t">+0.3 s</span><h3>The answer starts</h3><p>Short points you can say out loud, streaming into the popup.</p></li>
+    </ol>
+    <div class="timeline-sum"><b>About 2 seconds from their last word to your first point.</b><span>Measured with Ollama (qwen2.5-coder 7B) and whisper base.en on an Apple silicon Mac. Prefer to decide yourself? Turn auto off and press ⌃↵.</span></div>
+  </div>
+</section>
+
+<!-- ================= practice ================= -->
+<section class="section" id="practice">
+  <div class="wrap two">
+    <div>
+      <h2>Rehearse with an interviewer that talks back.</h2>
+      <p class="lead">Practice mode runs a mock interview from your resume and the job post. It reads each question out loud, listens to your answer, then grades it.</p>
+      <ul class="points">
+        <li>Answer out loud or by typing. The mic is on only while you're answering.</li>
+        <li>A score out of 10, what worked, what to improve and a stronger answer.</li>
+        <li>General, coding or behavioral questions, never inventing your experience.</li>
+        <li>Every run is saved with your average score, so you can see progress.</li>
+      </ul>
+    </div>
+    <div class="panel" role="img" aria-label="Practice mode: a question, your spoken answer and a score of 8 out of 10">
+      <div class="top"><span>Question 3</span><span class="spk"><svg aria-hidden="true"><use href="#speaker"/></svg>Reading the question</span></div>
+      <p class="q">Walk me through a time you debugged something under pressure.</p>
+      <div class="said"><small>Your answer, transcribed</small>Our demo API started timing out an hour before a review. I traced it to an N+1 query, added a join and a cache, and cut the response time from 4 s to 300 ms.</div>
+      <div class="grade">
+        <div class="ring"><div>8<small>out of 10</small></div></div>
+        <div>
+          <h4>What worked</h4><p>A clear situation, a concrete fix and a measured result.</p>
+          <h4 class="i">Improve</h4><p>Say how you found the cause, and what you changed so it can't happen again.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= likely questions ================= -->
+<section class="section" id="prep">
+  <div class="wrap two flip">
+    <div>
+      <h2>Know the questions before they're asked.</h2>
+      <p class="lead">Drop in your resume and paste the job post. Overlay predicts the ten questions you're most likely to get, each with talking points taken from your own experience. Practice mode asks these first.</p>
+      <p class="note">Reads PDF, Word, RTF, ODT, HTML and plain text, on your Mac.</p>
+    </div>
+    <div class="panel" role="img" aria-label="Three predicted interview questions with talking points">
+      <ol class="qlist">
+        <li><b><span>1</span>Tell me about the project you're most proud of.</b><ul><li>Exam-proctoring app with OpenCV and FastAPI</li><li>Real-time face and tab-switch detection</li></ul></li>
+        <li><b><span>2</span>How would you design a REST API for this role's product?</b><ul><li>Resources, versioning and pagination</li><li>Auth and rate limits from your backend work</li></ul></li>
+        <li><b><span>3</span>Describe a time you disagreed with a teammate.</b><ul><li>A situation from your hackathon team</li><li>How you settled it with data</li></ul></li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<!-- ================= screenshots ================= -->
+<section class="section" id="screen">
+  <div class="wrap two">
+    <div>
+      <h2>Shows a problem on screen? It reads it.</h2>
+      <p class="lead">Press ⌥⌘↵ to add a screenshot: a coding question, a slide or a diagram. A vision model reads it and answers in the popup, and the popup itself is never in the picture.</p>
+      <p class="note">With Ollama, screenshots go to a local vision model such as gemma3. It starts loading the moment you take the screenshot.</p>
+    </div>
+    <div class="shot" role="img" aria-label="A coding question on a web page and Overlay's answer with Python code">
+      <div class="page">
+        <div class="addr"><i></i><i></i><i></i><span>assessment / question 7</span></div>
+        <div class="body">
+          <h3>Question 7</h3>
+          <p>Write a Python function <code>is_palindrome(s)</code> that ignores letter case.</p>
+          <p>Example: <code>is_palindrome("Level")</code> returns <code>True</code>.</p>
+          <pre>def is_palindrome(s):
+    # your answer
+
+
+</pre>
+        </div>
+      </div>
+      <div class="pop">
+        <div class="row"><span class="pill ok">hidden</span><span class="pill">with screenshot</span></div>
+        <div class="ans" style="min-height:0">Lower-case the string, then compare it with its reverse. O(n) time.
+<pre>def is_palindrome(s):
+    s = s.lower()
+    return s == s[::-1]</pre></div>
+        <div class="foot"><span>Ollama, gemma3 4B</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= sessions ================= -->
+<section class="section" id="sessions">
+  <div class="wrap">
+    <div class="two" style="align-items:end">
+      <h2>Every interview becomes a lesson.</h2>
+      <p class="lead" style="margin-top:0">Each session is saved with the full transcript and every answer. One click writes a coaching recap: the questions you were asked, stronger answers and three things to work on. Export any session as a PDF.</p>
+    </div>
+    <div class="frame"><img src="screenshots/5-session-recap.png" width="2080" height="1440" alt="Overlay's Sessions page showing a saved interview with its AI recap" loading="lazy" decoding="async"></div>
+  </div>
+</section>
+
+<!-- ================= features ================= -->
+<section class="section" id="features">
+  <div class="wrap">
+    <h2>Everything Overlay does.</h2>
+    <p class="lead">A Mac app for interviews and calls: it hears both sides, answers each question as it's asked, and stays out of every screen share.</p>
+
+    <div class="fgroup">
+      <h3>During the interview</h3>
+      <div class="fcards">
+        <div class="fcard"><h4>Hidden from screen share</h4><p>macOS leaves the window out of every share, recording and screenshot, in Zoom, Meet and Teams. ⌃⌘H switches it.</p></div>
+        <div class="fcard"><h4>Live transcript of both sides</h4><p>Your mic is "You", the call audio "Them", transcribed on your Mac. Mic noise is filtered out before the AI sees it.</p></div>
+        <div class="fcard"><h4>Answers as soon as they ask</h4><p>Auto-answer starts when the interviewer finishes a question and ignores small talk. Or press ⌃↵.</p></div>
+        <div class="fcard"><h4>Answers in your voice <span class="badge">New</span></h4><p>What you should say, in the first person, from your resume. Technical questions get a straight explanation, and it never invents projects.</p></div>
+        <div class="fcard"><h4>Ask bar</h4><p>Type any question ("what should I say to this?") and press Enter. It takes your keyboard only while you type.</p></div>
+        <div class="fcard"><h4>Rewrite any answer</h4><p>Shorter, more detail, simpler words or add an example, in one click.</p></div>
+        <div class="fcard"><h4>Screenshot answers</h4><p>Reads a coding question or diagram on your screen with a vision model and answers it.</p></div>
+        <div class="fcard"><h4>Black, see-through window</h4><p>Dark glass over your call. Set how see-through it is, shrink it to a bar, or end with two clicks.</p></div>
+      </div>
+    </div>
+
+    <div class="fgroup">
+      <h3>Before and after</h3>
+      <div class="fcards three">
+        <div class="fcard"><h4>Your profile</h4><p>Name, role, company, resume (PDF, Word, RTF, text) and the job description shape every answer.</p></div>
+        <div class="fcard"><h4>Likely questions</h4><p>The 10 questions you're most likely to get, each with talking points from your resume.</p></div>
+        <div class="fcard"><h4>Mock interviews with scores</h4><p>An AI interviewer asks out loud; answer by speaking or typing and get a score, what to improve and a stronger answer.</p></div>
+        <div class="fcard"><h4>Progress over time</h4><p>A chart of your practice scores, your weakest interview type and one click to retry your lowest questions.</p></div>
+        <div class="fcard"><h4>Sessions, recaps, PDFs</h4><p>Every interview saved on your Mac, with an AI recap of what to work on and a PDF export.</p></div>
+        <div class="fcard"><h4>Your own solved problems <span class="badge">New</span></h4><p>Connect your coding hub account: a problem you've solved before is answered your way, in your language.</p></div>
+      </div>
+    </div>
+
+    <div class="fgroup">
+      <h3>Yours to control</h3>
+      <dl class="alsolist">
+      <div><dt>Mic on only when it's needed</dt><dd>During an interview, or while you answer in practice. One click turns it fully off mid-call.</dd></div>
+      <div><dt>A built-in Ollama manager</dt><dd>Install Ollama, download and choose models, and free up disk space without the Terminal.</dd></div>
+      <div><dt>Separate from ChatGPT</dt><dd>Show and hide with ⌃Space. Overlay warns when a shortcut is already used by ChatGPT or macOS.</dd></div>
+      <div><dt>Hindi, Telugu, Tamil and more</dt><dd>Follow interviews in Indian and other languages, or mixed with English. Answers stay in English unless you choose the interviewer's language.</dd></div>
+      <div><dt>Progress you can see</dt><dd>A chart of your practice scores over time, your weakest interview type, an answer timer, and one click to retry your lowest-scoring questions.</dd></div>
+      <div><dt>Always up to date</dt><dd>Overlay tells you when a new version is out and installs it in one click.</dd></div>
+      <div><dt>Shortcuts that don't fight your tools</dt><dd>⌘↵ stays free for running code on CoderPad and LeetCode, and ⇧⌘P for VS Code: Overlay uses ⌃↵ and ⌃⌘H.</dd></div>
+      <div><dt>Built not to fail mid-call</dt><dd>Never loses a session, never opens off-screen, and keeps your transcript going if call audio is blocked.</dd></div>
+      </dl>
+    </div>
+  </div>
+</section>
+<!-- ================= AI choice ================= -->
+<section class="section" id="ai">
+  <div class="wrap">
+    <h2>Free by default. Your choice of AI.</h2>
+    <p class="lead">Start with Ollama on your Mac. Add a free cloud key, ChatGPT or Claude whenever you like, and switch any time. <a href="/download">Setup steps for each</a>.</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th scope="col">Option</th><th scope="col">Cost</th><th scope="col">Runs</th><th scope="col">Good for</th></tr></thead>
+        <tbody>
+          <tr><td>Ollama</td><td><span class="free">Free</span></td><td>On your Mac, offline</td><td>Privacy, no account, no limits</td></tr>
+          <tr><td>Google Gemini</td><td><span class="free">Free tier</span></td><td>Google's cloud</td><td>Generous limits, reads screenshots</td></tr>
+          <tr><td>Groq</td><td><span class="free">Free tier</span></td><td>Groq's cloud</td><td>Very fast open models</td></tr>
+          <tr><td>OpenRouter</td><td><span class="free">Free models</span></td><td>Many providers</td><td>One key, many models</td></tr>
+          <tr><td>ChatGPT (OpenAI API)</td><td><span class="paid">Paid</span></td><td>OpenAI's cloud</td><td>GPT models with your own API key</td></tr>
+          <tr><td>Claude</td><td><span class="paid">Paid</span></td><td>Anthropic's cloud</td><td>The strongest answers and steadiest scores</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- ================= privacy ================= -->
+<section class="section" id="privacy">
+  <div class="wrap">
+    <h2>Your interview stays yours.</h2>
+    <p class="lead">No account, no telemetry and no server of ours. API keys are encrypted with your macOS Keychain.</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th scope="col">Setup</th><th scope="col">What leaves your Mac</th></tr></thead>
+        <tbody>
+          <tr><td>Ollama and local whisper</td><td class="none">Nothing. Audio, transcript, screenshots, resume and answers stay on your Mac. The only request is the update check, which asks GitHub for the latest version number (you can turn it off).</td></tr>
+          <tr><td>Cloud API (Gemini, ChatGPT, Groq, OpenRouter) or Claude</td><td>For each answer: the recent transcript, your profile, resume, job description and any screenshot you add, sent only to the provider you chose.</td></tr>
+          <tr><td>Speechmatics (optional)</td><td>Live audio while an interview runs. Local whisper is the default.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- ================= shortcuts ================= -->
+<section class="section" id="keys">
+  <div class="wrap">
+    <h2>Never reach for the mouse.</h2>
+    <p class="lead">Every shortcut can be re-recorded. Interview shortcuts only switch on while the popup is open, so they never get in your way.</p>
+    <div class="keys">
+      <div><span>Show or hide Overlay</span><span><kbd>⌃</kbd><kbd>Space</kbd></span></div>
+      <div><span>Answer now</span><span><kbd>⌃</kbd><kbd>↵</kbd></span></div>
+      <div><span>Add a screenshot</span><span><kbd>⌥</kbd><kbd>⌘</kbd><kbd>↵</kbd></span></div>
+      <div><span>Type a question</span><span><kbd>⇧</kbd><kbd>⌘</kbd><kbd>Space</kbd></span></div>
+      <div><span>Microphone on or off</span><span><kbd>⌃</kbd><kbd>⌘</kbd><kbd>M</kbd></span></div>
+      <div><span>Hidden from screen share on or off</span><span><kbd>⌃</kbd><kbd>⌘</kbd><kbd>H</kbd></span></div>
+      <div><span>Previous or next answer</span><span><kbd>⌃</kbd><kbd>⌘</kbd><kbd>←</kbd><kbd>→</kbd></span></div>
+      <div><span>Move the popup</span><span><kbd>⇧</kbd><kbd>⌘</kbd><kbd>↑</kbd><kbd>↓</kbd></span></div>
+    </div>
+  </div>
+</section>
+</main>
+
+<section class="closing" aria-label="Download">
+  <div class="wrap">
+    <div>
+      <h2>Ready for your next interview.</h2>
+      <p>Download Overlay and run your first practice round in five minutes.</p>
+    </div>
+    <div class="actions">
+      <a class="btn btn-primary" href="https://github.com/Gaurav06120714/overlay-ai/releases/latest/download/Overlay.dmg"><svg aria-hidden="true"><use href="#apple"/></svg>Download for Mac</a>
+      <a class="text-link" href="/download">How to set it up</a>
+    </div>
+  </div>
+</section>
+
+<footer class="site-foot">
+  <div class="wrap">
+    <div class="foot-brand">
+      <a class="logo" href="/"><svg aria-hidden="true"><use href="#mark"/></svg>Overlay</a>
+      <p>Answers on your screen, nothing on theirs. A free Mac app, plus a coding hub on the web.</p>
+    </div>
+    <nav class="foot-col" aria-label="Product">
+      <h3>Product</h3>
+      <a href="/features">Features</a>
+      <a href="/download">Download</a>
+      <a href="/extension">Browser extension</a>
+      <a href="/app">Practise interviews</a>
+      <a href="/whats-new">What's new</a>
+    </nav>
+    <nav class="foot-col" aria-label="Coding hub">
+      <h3>Coding hub</h3>
+      <a href="/dashboard">Dashboard</a>
+      <a href="/connect">Connect platforms</a>
+      <a href="/compiler">Compiler</a>
+      <a href="/codecontest">Contests</a>
+      <a href="/leaderboard">Leaderboard</a>
+    </nav>
+    <nav class="foot-col" aria-label="Company">
+      <h3>Company</h3>
+      <a href="/faq">FAQ</a>
+      <a href="/privacy">Privacy</a>
+      <a href="/terms">Terms</a>
+      <a href="/cookies">Cookies</a>
+      <a href="/security">Security</a>
+      <a href="mailto:hello@overlayai.dev">Contact</a>
+    </nav>
+  </div>
+  <div class="wrap foot-legal">
+    <span>© 2026 Gaurav. All rights reserved.</span>
+    <span><a href="https://github.com/Gaurav06120714/overlay-ai">GitHub</a> · <a href="https://github.com/Gaurav06120714/overlay-ai/issues">Report a bug</a> · <a href="https://github.com/Gaurav06120714/overlay-ai/blob/main/LICENSE">License</a></span>
+  </div>
+</footer>
+</body>
 </html>

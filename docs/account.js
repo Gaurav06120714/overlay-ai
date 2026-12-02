@@ -9,11 +9,11 @@
   const ZIP = "https://github.com/Gaurav06120714/overlay-ai/releases/latest/download/Overlay-Extension.zip";
   const STEPS = [
     ["install", "Install Overlay on your Mac", DMG],
-    ["ai", "Choose your AI (Ollama is free and offline)", "/#start"],
-    ["resume", "Add your resume in Overlay → Interview", "/#features"],
-    ["extension", "Install the browser extension", "/#ext-install"],
-    ["pair", "Pair it: paste the key from Overlay → General", "/#ext-install"],
-    ["practice", "Do one practice interview", "/#practice"],
+    ["ai", "Choose your AI (Ollama is free and offline)", "/download"],
+    ["resume", "Add your resume in Overlay → Interview", "/features"],
+    ["extension", "Install the browser extension", "/extension#ext-install"],
+    ["pair", "Pair it: paste the key from Overlay → General", "/extension#ext-install"],
+    ["practice", "Do one practice interview", "/features#practice"],
   ];
 
   const store = {
@@ -107,18 +107,18 @@
         <div class="acct-links">
           <a href="${DMG}" role="menuitem">Download Overlay for Mac</a>
           <a href="${ZIP}" role="menuitem">Download the browser extension</a>
-          <a href="/#ext-install" role="menuitem">Pair the extension with the app</a>
+          <a href="/extension#ext-install" role="menuitem">Pair the extension with the app</a>
           <a href="/dashboard" role="menuitem">Open your coding hub</a>
           ${user.handle ? `<a href="/u/${encodeURIComponent(user.handle)}" role="menuitem">Your public profile</a>` : ""}
-          <a href="/app.html" role="menuitem">Practise interviews with AI</a>
-          <a href="/#features" role="menuitem">All features</a>
+          <a href="/app" role="menuitem">Practise interviews with AI</a>
+          <a href="/features" role="menuitem">All features</a>
         </div>
         <div class="acct-steps">
           <h4><span>Your setup</span><span>${count} of ${STEPS.length}</span></h4>
           ${STEPS.map(([id, text, href]) => `<label class="${done[id] ? "done" : ""}"><input type="checkbox" data-step="${id}" ${done[id] ? "checked" : ""}><span>${esc(text)}</span><a href="${href}">how</a></label>`).join("")}
         </div>
         <button class="acct-out">Sign out</button>
-        <p class="acct-note">${user.server ? "Signed in across overlayai.dev." : "Saved in this browser only."} <a href="/privacy.html">Privacy</a></p>
+        <p class="acct-note">${user.server ? "Signed in across overlayai.dev." : "Saved in this browser only."} <a href="/privacy">Privacy</a></p>
       </div>`;
     const btn = slot.querySelector(".acct-btn"), menu = slot.querySelector(".acct-menu");
     const open = on => { menu.hidden = !on; btn.setAttribute("aria-expanded", String(on)); };
@@ -164,6 +164,11 @@
     slot.classList.add("acct");
     render();
     sync();
+    // A signed-in person clicked Download: the server sends a thank-you mail with the setup steps (once).
+    document.addEventListener("click", e => {
+      const a = e.target.closest && e.target.closest('a[href*="Overlay.dmg"]');
+      if (a && store.get(KEY)?.server) fetch("/api/auth/mail/download", { method: "POST", credentials: "include", keepalive: true }).catch(() => {});
+    });
     // Loaded even when signed in, so "Sign out" can show the button straight away.
     const s = document.createElement("script");
     s.src = "https://accounts.google.com/gsi/client";

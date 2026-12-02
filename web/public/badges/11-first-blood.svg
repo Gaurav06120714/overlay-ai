@@ -1,17 +1,14 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 150 168" width="150" height="168">
   <defs>
-    <radialGradient id="face" cx="42%" cy="32%" r="80%"><stop offset="0%" stop-color="#f6acd1"/><stop offset="48%" stop-color="#ec4899"/><stop offset="100%" stop-color="#882958"/></radialGradient>
-    <linearGradient id="bez" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#f9cbe2"/><stop offset="100%" stop-color="#a9336e"/></linearGradient>
-    <linearGradient id="gloss" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#fff" stop-opacity="0.55"/><stop offset="55%" stop-color="#fff" stop-opacity="0.05"/><stop offset="100%" stop-color="#fff" stop-opacity="0"/></linearGradient>
-    <radialGradient id="spec" cx="38%" cy="26%" r="30%"><stop offset="0%" stop-color="#fff" stop-opacity="0.9"/><stop offset="100%" stop-color="#fff" stop-opacity="0"/></radialGradient>
-    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="2" stdDeviation="3.5" flood-color="#ec4899" flood-opacity="0.55"/></filter>
+    <linearGradient id="rim11firstblood" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFC9C9"/><stop offset=".5" stop-color="#D42A2A"/><stop offset="1" stop-color="#6E0F0F"/></linearGradient>
+    <radialGradient id="face11firstblood" cx="40%" cy="28%" r="85%"><stop offset="0" stop-color="#FFC9C9"/><stop offset=".45" stop-color="#D42A2A"/><stop offset="1" stop-color="#6E0F0F"/></radialGradient>
+    <linearGradient id="gloss11firstblood" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset=".6" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    <filter id="sh11firstblood" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="3" stdDeviation="3" flood-color="#6E0F0F" flood-opacity=".45"/></filter>
   </defs>
-  
-  <path d="M75 22 L116 40 L116 84 Q116 118 75 138 Q34 118 34 84 L34 40 Z" fill="url(#bez)" transform="scale(1.05)" transform-origin="75 78"/>
-  <path d="M75 22 L116 40 L116 84 Q116 118 75 138 Q34 118 34 84 L34 40 Z" fill="url(#face)" filter="url(#glow)"/>
-  <path d="M75 22 L116 40 L116 84 Q116 118 75 138 Q34 118 34 84 L34 40 Z" fill="none" stroke="#f6acd1" stroke-width="1.4" opacity="0.7"/>
-  <path d="M75 26 L112 42 Q94 50 75 50 Q56 50 40 42 Z" fill="url(#gloss)"/>
-  <ellipse cx="60" cy="46" rx="20" ry="12" fill="url(#spec)"/>
-  <path d="M75 50 c10 11 4 15 4 19 a6.5 6.5 0 0 1 -13 0 c0 -3 2 -5 2 -5 s-9 6 -9 16 a15 15 0 0 0 30 0 c0 -15 -14 -21 -14 -30z" fill="#fff"/>
-  
+  <path d="M75 6 136 28v56c0 40-27 64-61 78C41 148 14 124 14 84V28z" fill="url(#rim11firstblood)" stroke="#6E0F0F" stroke-width="2"/>
+  <path d="M75 17 125 35v49c0 34-22 55-50 67-28-12-50-33-50-67V35z" fill="url(#face11firstblood)"/>
+  <path d="M75 17 125 35v28c-18 8-34 11-50 11s-32-3-50-11V35z" fill="url(#gloss11firstblood)"/>
+  <g filter="url(#sh11firstblood)"><g transform="translate(47 54) scale(2.33)" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/><path d="M11 10h2v6"/></g></g>
+  <path d="M38 136h74l-6 10 6 10H38l6-10z" fill="#6E0F0F" opacity=".9"/>
+  <path transform="translate(63.5 146) scale(.42)" d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01z" fill="#fff"/><path transform="translate(76.5 146) scale(.42)" d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01z" fill="#fff"/>
 </svg>
