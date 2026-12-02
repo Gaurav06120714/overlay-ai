@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { getSettings, updateSettings, setKey, getKey, keyStatus, KEY_NAMES, DEFAULT_SHORTCUTS, ALWAYS_ON, type Settings, type KeyName, type CloudPreset, type Action } from "./settings";
-import { streamAnswer, ollamaModels, cloudModels, warmOllama, warmVision, pullOllama, deleteOllama, ollamaStatus, installOllama, startOllama, systemPrompt, taskPrompt, CLOUD, LANGUAGES, RECAP_SYSTEM, type AskRequest, type Task } from "./ai";
+import { streamAnswer, ollamaModels, cloudModels, warmOllama, warmVision, unloadOllama, pullOllama, deleteOllama, ollamaStatus, installOllama, startOllama, systemPrompt, taskPrompt, CLOUD, LANGUAGES, RECAP_SYSTEM, type AskRequest, type Task } from "./ai";
 import { startLocalStt, stopLocalStt, pushFrame, flushLocalStt, speechmaticsToken, localSttStatus, modelDir, downloadSpeechModel, installWhisper, modelToDownload } from "./stt";
 import { knownShortcuts, canonical } from "./conflicts";
 import { readResume, RESUME_TYPES } from "./resume";
@@ -45,6 +45,9 @@ const logConsole = (w: BrowserWindow, tag: string) =>
 
 // ================= main app window =================
 
+let homeIdle: NodeJS.Timeout | undefined;
+const HOME_IDLE = 10 * 60 * 1000;
+
 function showHome() {
   if (!alive(home)) {
     home = new BrowserWindow({
@@ -57,6 +60,13 @@ function showHome() {
     home.loadFile(path.join(RENDERER, "home.html"));
     home.once("ready-to-show", () => { home?.show(); app.focus({ steal: true }); });
     home.on("close", e => { if (!quitting) { e.preventDefault(); home?.hide(); } }); // keep running in the menu bar
+    // Hidden for 10 minutes: free its page (~60–100 MB); showHome builds it again in well under a second.
+    home.on("hide", () => {
+      clearTimeout(homeIdle);
+      homeIdle = setTimeout(() => { if (alive(home) && !home.isVisible()) { home.destroy(); home = undefined; } }, HOME_IDLE);
+      homeIdle.unref();
+    });
+    home.on("show", () => clearTimeout(homeIdle));
   } else { home.show(); home.focus(); app.focus({ steal: true }); } // switches to the window even from a full-screen app
   if (!interview) app.dock?.show();
 }
@@ -99,6 +109,7 @@ function sessionFileName(kind = "") {
 
 function startInterview() {
   if (interview) { overlay?.showInactive(); return; }
+  clearTimeout(unloadTimer);
   interview = { started: Date.now(), file: sessionFileName() };
   home?.hide();
   app.dock?.hide();
@@ -111,12 +122,27 @@ function startInterview() {
 }
 
 /** Ends the interview: the popup (and with it the microphone and system audio) goes away, the main app comes back. */
+// Battery and memory: after an interview, give the AI model's RAM back (a few minutes later, so an AI recap of
+// the session doesn't have to reload it), and let the hidden main window's page go after a while (a closed
+// menu-bar app shouldn't hold a renderer).
+let unloadTimer: NodeJS.Timeout | undefined;
+const UNLOAD_AFTER = 3 * 60 * 1000;
+function scheduleUnload() {
+  clearTimeout(unloadTimer);
+  unloadTimer = setTimeout(() => {
+    const s = getSettings();
+    if (!interview && s.provider === "ollama") unloadOllama([s.ollamaModel, s.ollamaVisionModel]);
+  }, UNLOAD_AFTER);
+  unloadTimer.unref();
+}
+
 function endInterview() {
   if (!interview) return;
   const file = interview.file;
   interview = undefined;
   answering?.abort();
   stopLocalStt();
+  scheduleUnload();
   if (alive(overlay)) overlay.destroy();
   overlay = undefined;
   applyShortcuts();

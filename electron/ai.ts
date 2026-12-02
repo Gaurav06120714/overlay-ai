@@ -256,6 +256,17 @@ export async function warmOllama(model: string, system = ""): Promise<boolean> {
   } catch { return false; }
 }
 
+/** Frees the memory a loaded Ollama model holds (a 7B model is ~5 GB of RAM). Ollama keeps a model loaded for
+ *  keep_alive after its last use; after an interview nothing needs it, so the Mac gets the memory back now. */
+export async function unloadOllama(models: string[]): Promise<void> {
+  try {
+    const r = await fetch(`${OLLAMA}/api/ps`, { signal: AbortSignal.timeout(2000) });
+    const loaded = ((await r.json()) as { models?: { name: string }[] }).models?.map(m => m.name) ?? [];
+    await Promise.all(loaded.filter(n => models.includes(n)).map(model =>
+      fetch(`${OLLAMA}/api/generate`, { method: "POST", body: JSON.stringify({ model, keep_alive: 0 }), signal: AbortSignal.timeout(5000) }).then(x => x.text())));
+  } catch { /* Ollama not running: nothing to free */ }
+}
+
 // ---------------- Ollama (local, free) ----------------
 
 /** The model that reads screenshots: the chosen model if it can see images, else the chosen vision model, else any. */

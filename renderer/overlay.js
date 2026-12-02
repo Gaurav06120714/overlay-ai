@@ -36,6 +36,7 @@ function setStt(text, cls) {
   $("notice").textContent = failed ? text : "";
 }
 setInterval(() => {
+  if (document.hidden) return; // nothing to repaint while the popup is hidden
   const s = Math.floor((Date.now() - started) / 1000);
   $("timer").textContent = `● ${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
 }, 1000);

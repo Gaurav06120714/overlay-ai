@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.6.0 (2026-12-03)
+
+- **Sign in with Google** in General → Account. Overlay opens overlayai.dev in your browser; sign in there (or
+  skip it if you already are) and confirm once. Your account then connects **Your solved problems** by itself: no
+  server address or token to paste. Sign out in the app or from the website (Settings → Signed-in apps and
+  devices). The app never sees your Google password, and the sign-in code it receives is single-use.
+- **Uses less memory and battery.** After an interview, the local AI model is released from memory a few
+  minutes later (a 7B model holds about 5 GB of RAM; before, it stayed loaded for 30 minutes). The main window's
+  page is freed after it has been hidden for 10 minutes, and the popup's clock stops while the popup is hidden.
+- **overlayai.dev is one site with one sign-in:** the coding hub (dashboard, contests, compiler, roadmaps, public
+  profile) lives next to the Overlay pages, and signing in once covers all of it. The pages have clean
+  addresses: [Features](https://overlayai.dev/features), [Coding hub](https://overlayai.dev/coding-hub),
+  [Download](https://overlayai.dev/download), [FAQ](https://overlayai.dev/faq).
+
 ## 1.5.1 (2026-12-02)
 
 Better answers in the interview window, found by replaying a real session that went wrong:
