@@ -20,7 +20,7 @@
     #phone-gate p { margin: 0 0 12px; color: #353B49; }
     #phone-gate .url { margin: 22px 0 18px; padding: 12px 14px; border: 1px solid #C8CDD7; border-radius: 10px; background: #fff; font: 500 16px "JetBrains Mono", ui-monospace, Menlo, monospace; }
     #phone-gate .row { display: flex; gap: 10px; flex-wrap: wrap; }
-    #phone-gate button { min-height: 48px; padding: 0 20px; border-radius: 10px; font: 600 16px inherit; font-family: inherit; border: 1px solid #C8CDD7; background: #fff; color: #12151C; }
+    #phone-gate button { min-height: 48px; padding: 0 20px; border-radius: 10px; font-family: inherit; font-size: 16px; font-weight: 600; border: 1px solid #C8CDD7; background: #fff; color: #12151C; }
     #phone-gate button.go { background: #2B45D4; border-color: #2B45D4; color: #fff; }
     #phone-gate small { display: block; margin-top: 28px; color: #5B6170; font-size: 14px; }`;
   document.head.appendChild(style);
