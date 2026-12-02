@@ -1,0 +1,324 @@
+// Overlay on the web: resume-based mock interviews, coding practice and a roadmap, using the user's own Gemini key.
+// No server: the key, profile and progress live in this browser's localStorage (per Google account when signed in).
+(() => {
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+  const ls = {
+    get: (k, d) => { try { const v = JSON.parse(localStorage.getItem(k) || "null"); return v ?? d; } catch { return d; } },
+    set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+  };
+  const who = () => ls.get("overlay.account", null)?.sub || "guest";
+  const DATA = () => `overlay.web.${who()}`;
+  let D = ls.get(DATA(), {});
+  const save = () => ls.set(DATA(), D);
+  D.profile ??= { role: "", company: "", level: "intermediate", lang: "Python", resume: "" };
+  D.interviews ??= []; D.coding ??= []; D.plan ??= null; D.planDone ??= {};
+
+  // ---------------- tiny Markdown (escaped first) ----------------
+  function md(src) {
+    const out = []; let list = null, code = null;
+    const inline = t => esc(t).replace(/`([^`]+)`/g, "<code>$1</code>").replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>").replace(/(^|\s)\*([^*]+)\*(?=\s|[.,;:!?)]|$)/g, "$1<i>$2</i>");
+    for (const line of String(src).split("\n")) {
+      if (/^```/.test(line)) { if (code) { out.push(`<pre><code>${esc(code.join("\n"))}</code></pre>`); code = null; } else { if (list) { out.push(`<ul>${list}</ul>`); list = null; } code = []; } continue; }
+      if (code) { code.push(line); continue; }
+      const li = line.match(/^\s*(?:[-*]|\d+\.)\s+(.*)/);
+      if (li) { list = (list || "") + `<li>${inline(li[1])}</li>`; continue; }
+      if (list) { out.push(`<ul>${list}</ul>`); list = null; }
+      const h = line.match(/^#{1,4}\s+(.*)/);
+      if (h) out.push(`<h3>${inline(h[1])}</h3>`); else if (line.trim()) out.push(`<p>${inline(line)}</p>`);
+    }
+    if (list) out.push(`<ul>${list}</ul>`); if (code) out.push(`<pre><code>${esc(code.join("\n"))}</code></pre>`);
+    return out.join("");
+  }
+
+  // ---------------- Gemini ----------------
+  const API = "https://generativelanguage.googleapis.com/v1beta";
+  const key = () => ls.get("overlay.web.key", "");
+  async function pickModel() {
+    const cached = ls.get("overlay.web.model", "");
+    if (cached) return cached;
+    const r = await fetch(`${API}/models?pageSize=200`, { headers: { "x-goog-api-key": key() } });
+    if (!r.ok) throw await apiError(r);
+    const { models = [] } = await r.json();
+    const ok = models.filter(m => (m.supportedGenerationMethods || []).includes("generateContent") && /gemini-[\d.]+-flash/.test(m.name) && !/lite|image|tts|audio|live|exp|preview|thinking/.test(m.name));
+    const ver = n => parseFloat((n.match(/gemini-([\d.]+)/) || [0, 0])[1]);
+    ok.sort((a, b) => ver(b.name) - ver(a.name));
+    const name = ok[0]?.name || "models/gemini-2.0-flash";
+    ls.set("overlay.web.model", name);
+    return name;
+  }
+  async function apiError(r) {
+    let msg = ""; try { msg = (await r.json()).error?.message || ""; } catch {}
+    if (r.status === 400 && /API key/i.test(msg) || r.status === 403) return new Error("Your Gemini key was refused. Check it in Your profile.");
+    if (r.status === 429) return new Error("Gemini's free limit was reached. Wait a minute and try again.");
+    return new Error(`Gemini error ${r.status}${msg ? `: ${msg.slice(0, 160)}` : ""}`);
+  }
+  /** One request. onText streams the answer as it's written. json:true asks for JSON back. */
+  async function ai(prompt, { system = "", json = false, onText } = {}) {
+    if (!key()) throw new Error("Add your free Gemini key in Your profile first.");
+    const model = await pickModel();
+    const body = { contents: [{ role: "user", parts: [{ text: prompt }] }], generationConfig: { temperature: json ? 0.7 : 0.8, ...(json ? { responseMimeType: "application/json" } : {}) } };
+    if (system) body.systemInstruction = { parts: [{ text: system }] };
+    const url = `${API}/${model}:${onText ? "streamGenerateContent?alt=sse" : "generateContent"}`;
+    const r = await fetch(url, { method: "POST", headers: { "content-type": "application/json", "x-goog-api-key": key() }, body: JSON.stringify(body) });
+    if (!r.ok) { if (r.status === 404) ls.set("overlay.web.model", ""); throw await apiError(r); }
+    if (!onText) {
+      const j = await r.json();
+      return (j.candidates?.[0]?.content?.parts || []).map(p => p.text || "").join("");
+    }
+    const reader = r.body.getReader(), dec = new TextDecoder(); let buf = "", all = "";
+    for (;;) {
+      const { value, done } = await reader.read(); if (done) break;
+      buf += dec.decode(value, { stream: true });
+      let i; while ((i = buf.indexOf("\n")) >= 0) {
+        const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
+        if (!line.startsWith("data:")) continue;
+        try { const t = (JSON.parse(line.slice(5)).candidates?.[0]?.content?.parts || []).map(p => p.text || "").join(""); if (t) { all += t; onText(all); } } catch {}
+      }
+    }
+    return all;
+  }
+  const parseJSON = t => { try { return JSON.parse(t); } catch { const m = t.match(/\{[\s\S]*\}/); return m ? JSON.parse(m[0]) : null; } };
+  const RESUME_MAX = 12000;
+  const ctx = () => {
+    const p = D.profile;
+    return [`Target role: ${p.role || "software engineer"}${p.company ? ` at ${p.company}` : ""}.`, `Level: ${p.level}. Preferred language: ${p.lang}.`,
+      p.resume ? `Candidate's resume:\n${p.resume.slice(0, RESUME_MAX)}` : "No resume given."].join("\n");
+  };
+
+  // ---------------- status + tabs ----------------
+  function status() {
+    const acct = ls.get("overlay.account", null);
+    $("status").innerHTML = [
+      acct ? `<span class="chip ok">Signed in as ${esc(acct.name || acct.email)}</span>` : `<span class="chip">Not signed in: progress is saved for this browser (sign in at the top to keep it per account)</span>`,
+      key() ? `<span class="chip ok">Gemini key saved</span>` : `<span class="chip warn">Add your Gemini key in Your profile</span>`,
+      D.profile.resume ? `<span class="chip ok">Resume: ${D.profile.resume.split(/\s+/).length} words</span>` : `<span class="chip warn">No resume yet</span>`,
+    ].join("");
+  }
+  function tab(name) {
+    document.querySelectorAll("[role=tab]").forEach(b => b.setAttribute("aria-selected", String(b.dataset.tab === name)));
+    document.querySelectorAll(".pane").forEach(p => (p.hidden = p.id !== `pane-${name}`));
+    history.replaceState(null, "", `#${name}`);
+  }
+  document.querySelectorAll("[role=tab]").forEach(b => (b.onclick = () => tab(b.dataset.tab)));
+
+  // ---------------- profile ----------------
+  function loadProfile() {
+    const p = D.profile;
+    $("role").value = p.role; $("company").value = p.company; $("level").value = p.level; $("lang").value = p.lang; $("resume").value = p.resume;
+    $("resumeInfo").textContent = p.resume ? `${p.resume.split(/\s+/).length} words saved.` : "";
+    $("key").placeholder = key() ? "saved · paste a new key to replace it" : "AIza…";
+  }
+  $("saveProfile").onclick = () => {
+    D.profile = { role: $("role").value.trim(), company: $("company").value.trim(), level: $("level").value, lang: $("lang").value, resume: $("resume").value.trim() };
+    save(); status(); $("profileState").textContent = "Saved."; setTimeout(() => ($("profileState").textContent = ""), 2000);
+  };
+  $("resumeFile").onchange = async e => {
+    const f = e.target.files[0]; if (!f) return;
+    $("resumeInfo").textContent = "Reading…";
+    try {
+      let text = "";
+      if (/\.pdf$/i.test(f.name)) {
+        if (!window.pdfjsLib) await new Promise((res, rej) => { const s = document.createElement("script"); s.src = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
+        pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+        const pdf = await pdfjsLib.getDocument({ data: await f.arrayBuffer() }).promise;
+        for (let i = 1; i <= pdf.numPages; i++) text += (await (await pdf.getPage(i)).getTextContent()).items.map(t => t.str + (t.hasEOL ? "\n" : " ")).join("") + "\n";
+      } else text = await f.text();
+      text = text.replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+      $("resume").value = text;
+      $("resumeInfo").textContent = `${f.name}: ${text.split(/\s+/).length} words read. Check it, then Save profile.`;
+    } catch { $("resumeInfo").textContent = "Couldn't read that file. Paste the text instead."; }
+  };
+  $("saveKey").onclick = async () => {
+    const k = $("key").value.trim();
+    if (k) { ls.set("overlay.web.key", k); ls.set("overlay.web.model", ""); $("key").value = ""; }
+    $("keyState").textContent = "Testing…";
+    try { const m = await pickModel(); $("keyState").innerHTML = `<span style="color:#137A49">✓ Works</span> · ${esc(m.replace("models/", ""))}`; }
+    catch (e) { $("keyState").innerHTML = `<span class="err">${esc(e.message)}</span>`; }
+    loadProfile(); status();
+  };
+
+  // ---------------- mock interview ----------------
+  const FOCUS = {
+    general: "Ask about their background, a project from the resume, or motivation for the role.",
+    behavioral: "Ask a behavioral question (teamwork, conflict, failure, leadership, deadlines) they should answer with a STAR story.",
+    technical: "Ask a technical concepts question for the role (CS fundamentals, systems, the tools on their resume).",
+    coding: "Ask them to explain how they'd solve a coding problem (data structures and algorithms), out loud, without writing code.",
+  };
+  let current = null;
+  $("nextQ").onclick = async () => {
+    const type = $("ivType").value;
+    $("nextQ").disabled = true; $("ivState").textContent = ""; $("feedback").innerHTML = ""; $("qBox").hidden = false; $("question").textContent = "Thinking of a question…"; $("answer").value = "";
+    try {
+      const asked = D.interviews.slice(-12).map(x => `- ${x.q}`).join("\n") || "(none)";
+      const q = (await ai(`${ctx()}\n\nQuestions already asked (don't repeat):\n${asked}\n\nAsk the next question.`, {
+        system: `You are a friendly but rigorous interviewer. ${FOCUS[type]} Tailor it to the candidate's resume and target role. Ask exactly one question in one or two sentences. Reply with the question only.`,
+      })).trim().replace(/^"|"$/g, "");
+      current = { q, type };
+      $("question").textContent = q;
+      if ($("speakQ").checked && "speechSynthesis" in window) speechSynthesis.speak(new SpeechSynthesisUtterance(q));
+    } catch (e) { $("question").innerHTML = `<span class="err">${esc(e.message)}</span>`; }
+    $("nextQ").disabled = false;
+  };
+  $("grade").onclick = async () => {
+    if (!current) return;
+    const a = $("answer").value.trim();
+    if (!a) { $("ivState").textContent = "Answer first (type or speak)."; return; }
+    $("grade").disabled = true; $("ivState").textContent = "Grading…";
+    try {
+      const text = await ai(`${ctx()}\n\nQuestion: ${current.q}\n\nCandidate's answer: ${a}`, {
+        system: `You are an interview coach grading one practice answer. Write in Markdown:\n**Score: N/10**\n### What worked\n- 1-3 bullets\n### Improve\n- 1-3 specific bullets\n### Stronger answer\nA better answer they could say in about 45 seconds, using only real facts from their resume (never invent employers, numbers or projects).`,
+        onText: t => ($("feedback").innerHTML = md(t)),
+      });
+      const score = Number((text.match(/score:?\**\s*(\d{1,2})\s*\/\s*10/i) || [])[1] || NaN);
+      D.interviews.push({ q: current.q, type: current.type, score: Number.isFinite(score) ? Math.min(10, score) : null, at: Date.now() });
+      save(); history_(); $("ivState").textContent = "";
+    } catch (e) { $("ivState").innerHTML = `<span class="err">${esc(e.message)}</span>`; }
+    $("grade").disabled = false;
+  };
+  function history_() {
+    const h = D.interviews.slice().reverse();
+    const scored = D.interviews.filter(x => x.score != null);
+    const avg = scored.length ? (scored.reduce((s, x) => s + x.score, 0) / scored.length).toFixed(1) : "–";
+    $("ivHist").innerHTML = h.length ? `<p class="muted">${h.length} answer${h.length > 1 ? "s" : ""} · average ${avg}/10</p>` + h.slice(0, 20).map(x => `<div><b>${x.score ?? "–"}/10</b><span>${esc(x.q)}</span></div>`).join("") : `<p class="muted">Nothing yet.</p>`;
+  }
+  // Answer out loud: the browser's speech recognition (Chrome, Edge; not every browser has it).
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  let rec = null;
+  $("speak").onclick = () => {
+    if (!SR) { $("ivState").textContent = "This browser can't take spoken answers: type instead (or use Chrome)."; return; }
+    if (rec) { rec.stop(); return; }
+    rec = new SR(); rec.lang = "en-US"; rec.continuous = true; rec.interimResults = true;
+    const base = $("answer").value ? $("answer").value + " " : "";
+    rec.onresult = e => { $("answer").value = base + [...e.results].map(r => r[0].transcript).join(" "); };
+    rec.onend = () => { rec = null; $("speak").textContent = "🎙 Speak"; $("speak").classList.remove("rec"); };
+    rec.onerror = e => { $("ivState").textContent = e.error === "not-allowed" ? "Allow the microphone to answer out loud." : `Speech: ${e.error}`; };
+    rec.start(); $("speak").textContent = "■ Stop"; $("speak").classList.add("rec");
+  };
+
+  // ---------------- coding practice ----------------
+  let prob = null;
+  const LANG_KEY = { Python: "python", JavaScript: "javascript", Java: "java", "C++": "cpp" };
+  $("newProblem").onclick = async () => {
+    $("newProblem").disabled = true; $("cState").textContent = "Writing a problem…"; $("reviewOut").innerHTML = "";
+    try {
+      const done = D.coding.slice(-15).map(x => x.title).join(", ") || "none";
+      const t = await ai(`${ctx()}\n\nDifficulty: ${$("diff").value}. Topic: ${$("topic").value.trim() || "pick one that fits their level and the role"}. Already practised (don't repeat): ${done}.`, {
+        json: true,
+        system: `You write coding interview problems. Return JSON only: {"title":"…","topic":"…","difficulty":"Easy|Medium|Hard","statement":"Markdown problem statement with constraints","inputFormat":"how stdin is laid out","outputFormat":"what to print","examples":[{"input":"exact stdin text","output":"exact expected stdout"}],"starter":{"python":"…","javascript":"…","java":"…","cpp":"…"}}. Give 3 examples whose outputs are definitely correct. Each starter reads stdin, calls a solve function left for the candidate, and prints the result. The Java starter uses class Main. JavaScript reads all of stdin with require('fs').readFileSync(0,'utf8').`,
+      });
+      const p = parseJSON(t);
+      if (!p?.statement || !p.examples?.length) throw new Error("Gemini sent an incomplete problem. Try again.");
+      prob = p;
+      $("problem").innerHTML = `<h3>${esc(p.title)} · ${esc(p.difficulty)} · ${esc(p.topic)}</h3>` + md(p.statement) +
+        (p.inputFormat ? `<p><b>Input:</b> ${esc(p.inputFormat)}</p>` : "") + (p.outputFormat ? `<p><b>Output:</b> ${esc(p.outputFormat)}</p>` : "") +
+        p.examples.map((e, i) => `<p><b>Example ${i + 1}</b></p><pre><code>Input:\n${esc(e.input)}\nOutput:\n${esc(e.output)}</code></pre>`).join("");
+      const lk = LANG_KEY[D.profile.lang] || "python";
+      $("code").value = p.starter?.[lk] || ""; $("codeLang").textContent = D.profile.lang;
+      $("codeArea").hidden = false; $("console").textContent = lk === "python" || lk === "javascript" ? "Press Run examples." : `${D.profile.lang} can't run in the browser: use Review my code to check it.`;
+      $("run").disabled = !(lk === "python" || lk === "javascript");
+      D.coding.push({ title: p.title, topic: p.topic, difficulty: p.difficulty, at: Date.now(), passed: null }); save();
+      $("cState").textContent = "";
+    } catch (e) { $("cState").innerHTML = `<span class="err">${esc(e.message)}</span>`; }
+    $("newProblem").disabled = false;
+  };
+  $("code").addEventListener("keydown", e => {
+    if (e.key !== "Tab") return;
+    e.preventDefault(); const t = e.target, s = t.selectionStart;
+    t.value = t.value.slice(0, s) + "    " + t.value.slice(t.selectionEnd); t.selectionStart = t.selectionEnd = s + 4;
+  });
+
+  let pyodide = null;
+  async function runPython(code, stdin) {
+    if (!pyodide) {
+      $("console").textContent = "Loading Python (first run takes a few seconds)…";
+      await new Promise((res, rej) => { const s = document.createElement("script"); s.src = "https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js"; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
+      pyodide = await loadPyodide();
+    }
+    let out = "";
+    pyodide.setStdout({ batched: s => (out += s + "\n") });
+    pyodide.setStderr({ batched: s => (out += s + "\n") });
+    pyodide.globals.set("__stdin", stdin);
+    try { await pyodide.runPythonAsync(`import sys, io\nsys.stdin = io.StringIO(__stdin)\n` + code); return { out }; }
+    catch (e) { return { out, err: String(e.message || e).split("\n").slice(-4).join("\n") }; }
+  }
+  function runJS(code, stdin) {
+    return new Promise(resolve => {
+      const src = `let __o="";const console={log:(...a)=>{__o+=a.map(x=>typeof x==="string"?x:JSON.stringify(x)).join(" ")+"\\n"}};
+        const require=m=>{if(m!=="fs")throw new Error("Only fs is available");return{readFileSync:()=>${JSON.stringify(stdin)}}};
+        onmessage=()=>{try{(new Function("console","require",${JSON.stringify(code)}))(console,require);postMessage({out:__o})}catch(e){postMessage({out:__o,err:String(e)})}}`;
+      const w = new Worker(URL.createObjectURL(new Blob([src], { type: "text/javascript" })));
+      const timer = setTimeout(() => { w.terminate(); resolve({ out: "", err: "Time limit: over 5 seconds (an endless loop?)" }); }, 5000);
+      w.onmessage = e => { clearTimeout(timer); w.terminate(); resolve(e.data); };
+      w.postMessage(0);
+    });
+  }
+  $("run").onclick = async () => {
+    if (!prob) return;
+    $("run").disabled = true;
+    const lk = LANG_KEY[D.profile.lang]; const lines = []; let passed = 0;
+    for (const [i, ex] of prob.examples.entries()) {
+      const r = lk === "python" ? await runPython($("code").value, ex.input) : await runJS($("code").value, ex.input);
+      const got = (r.out || "").trim(), ok = !r.err && got === String(ex.output).trim();
+      if (ok) passed++;
+      lines.push(`<span class="${ok ? "pass" : "fail"}">${ok ? "✔" : "✖"} Example ${i + 1}</span>\n  expected: ${esc(ex.output)}\n  got:      ${esc(got || "(nothing)")}${r.err ? `\n  error:    ${esc(r.err)}` : ""}`);
+    }
+    $("console").innerHTML = `${passed}/${prob.examples.length} examples passed\n\n` + lines.join("\n\n");
+    const last = D.coding[D.coding.length - 1]; if (last && last.title === prob.title) { last.passed = passed === prob.examples.length; save(); }
+    $("run").disabled = false;
+  };
+  $("hint").onclick = async () => {
+    if (!prob) return;
+    $("reviewOut").innerHTML = "<p class='muted'>Thinking of a hint…</p>";
+    try { await ai(`Problem:\n${prob.statement}\n\nTheir code so far:\n${$("code").value}`, { system: "Give one short hint toward the next step. Don't give the full solution or code.", onText: t => ($("reviewOut").innerHTML = md(t)) }); }
+    catch (e) { $("reviewOut").innerHTML = `<p class="err">${esc(e.message)}</p>`; }
+  };
+  $("review").onclick = async () => {
+    if (!prob) return;
+    $("reviewOut").innerHTML = "<p class='muted'>Reviewing…</p>";
+    try {
+      await ai(`Problem:\n${prob.statement}\n\nExamples:\n${prob.examples.map(e => `in: ${e.input} → out: ${e.output}`).join("\n")}\n\nCandidate's ${D.profile.lang} code:\n${$("code").value}`, {
+        system: "You review interview code. In Markdown: ### Correct? (yes/no and why, walking one example), ### Complexity (time and space), ### Improve (1-3 bullets), and only if it's wrong ### Fixed version as a code block.",
+        onText: t => ($("reviewOut").innerHTML = md(t)),
+      });
+    } catch (e) { $("reviewOut").innerHTML = `<p class="err">${esc(e.message)}</p>`; }
+  };
+
+  // ---------------- roadmap ----------------
+  $("makePlan").onclick = async () => {
+    $("makePlan").disabled = true; $("rState").textContent = "Building your roadmap…";
+    try {
+      const t = await ai(`${ctx()}\n\nLength: ${$("weeks").value} weeks.`, {
+        json: true,
+        system: `You are a placement mentor. From the resume, target role and level, build a week-by-week interview prep roadmap that fills their gaps and builds on what they know. Return JSON only: {"summary":"2 sentences on their strengths and the main gaps","weeks":[{"title":"Week 1: …","goal":"…","topics":["…"],"problems":[{"name":"exact LeetCode problem title","difficulty":"Easy|Medium|Hard"}],"project":"optional resume-related task or empty"}]}. 3-5 topics and 4-6 real, well-known LeetCode problems per week.`,
+      });
+      const p = parseJSON(t);
+      if (!p?.weeks?.length) throw new Error("Gemini sent an incomplete roadmap. Try again.");
+      D.plan = p; D.planDone = {}; save(); renderPlan(); $("rState").textContent = "";
+    } catch (e) { $("rState").innerHTML = `<span class="err">${esc(e.message)}</span>`; }
+    $("makePlan").disabled = false;
+  };
+  function renderPlan() {
+    const p = D.plan; if (!p) return;
+    const items = p.weeks.flatMap((w, wi) => [...(w.topics || []).map((_, i) => `w${wi}t${i}`), ...(w.problems || []).map((_, i) => `w${wi}p${i}`)]);
+    const done = items.filter(k => D.planDone[k]).length;
+    const slug = n => n.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+    $("plan").hidden = false;
+    $("plan").innerHTML = `<h2>Your roadmap</h2><p class="muted">${esc(p.summary)}</p><div class="pbar"><i style="width:${items.length ? Math.round(100 * done / items.length) : 0}%"></i></div><p class="muted">${done} of ${items.length} done</p>` +
+      p.weeks.map((w, wi) => `<div class="week"><h3><span>${esc(w.title)}</span><button class="b" data-practise="${esc((w.topics || [])[0] || w.title)}">Practise this week</button></h3><p class="muted">${esc(w.goal || "")}</p>` +
+        (w.topics || []).map((t, i) => `<label class="${D.planDone[`w${wi}t${i}`] ? "done" : ""}"><input type="checkbox" data-k="w${wi}t${i}" ${D.planDone[`w${wi}t${i}`] ? "checked" : ""}><span>Learn: ${esc(t)}</span></label>`).join("") +
+        (w.problems || []).map((q, i) => `<label class="${D.planDone[`w${wi}p${i}`] ? "done" : ""}"><input type="checkbox" data-k="w${wi}p${i}" ${D.planDone[`w${wi}p${i}`] ? "checked" : ""}><span>Solve: <a href="https://leetcode.com/problems/${slug(q.name)}/" target="_blank" rel="noopener">${esc(q.name)}</a> · ${esc(q.difficulty || "")}</span></label>`).join("") +
+        (w.project ? `<p class="muted">Project: ${esc(w.project)}</p>` : "") + `</div>`).join("");
+    $("plan").querySelectorAll("input[data-k]").forEach(cb => (cb.onchange = () => { D.planDone[cb.dataset.k] = cb.checked; save(); renderPlan(); }));
+    $("plan").querySelectorAll("[data-practise]").forEach(b => (b.onclick = () => { $("topic").value = b.dataset.practise; tab("coding"); $("newProblem").click(); }));
+  }
+
+  // ---------------- start ----------------
+  window.__overlayWeb = { runPython, runJS, md }; // for checks from the console
+  loadProfile(); status(); history_(); renderPlan();
+  const start = location.hash.slice(1);
+  tab(["profile", "interview", "coding", "roadmap"].includes(start) ? start : (key() && D.profile.resume ? "interview" : "profile"));
+  // Signing in or out in the top bar switches whose data is shown.
+  let lastWho = who();
+  setInterval(() => { if (who() !== lastWho) { lastWho = who(); D = ls.get(DATA(), {}); location.reload(); } }, 1500);
+})();
