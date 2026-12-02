@@ -70,6 +70,8 @@ export interface Settings {
   libraryUrl: string;
   /** Use their own past solutions and practice record in answers. */
   useLibrary: boolean;
+  /** Moved once from the old default coding model to the general one (answers about the candidate were invented). */
+  movedToGeneralModel: boolean;
   position?: { x: number; y: number };
 }
 
@@ -85,7 +87,7 @@ const DEFAULTS: Settings = {
   company: "",
   resumeFile: "",
   provider: "ollama",
-  ollamaModel: "qwen2.5-coder:7b",
+  ollamaModel: "qwen2.5:7b",
   ollamaVisionModel: "gemma3:4b",
   claudeModel: "claude-opus-5-5",
   cloudPreset: "gemini",
@@ -110,6 +112,7 @@ const DEFAULTS: Settings = {
   bridgeKey: "",
   libraryUrl: "",
   useLibrary: true,
+  movedToGeneralModel: false,
 };
 
 const file = () => path.join(app.getPath("userData"), "settings.json");

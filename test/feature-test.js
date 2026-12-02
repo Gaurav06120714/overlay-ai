@@ -351,11 +351,12 @@ app.whenReady().then(async () => {
       // Taking the screenshot starts loading the vision model; give it the few seconds a person takes to ask.
       const loaded = await until(async () => (await (await fetch("http://127.0.0.1:11434/api/ps")).json()).models.some(m => /gemma|llava|vision|vl/i.test(m.name)), 15000);
       const n = await js(pop, `answers.length`);
+      const textModel = (await callMain("settings:get")).settings.ollamaModel; // the model that must come back after
       await js(pop, `addLine("them", "Can you solve the question on my screen?"); ask()`); // resolves when the answer is done
       const md = await js(pop, `answers[${n}]?.md || ""`);
       if (/No vision model installed/.test(md)) return { partial: true, detail: "no vision model installed, so the screenshot was skipped" };
       const read = /palindrome/i.test(md) && /lower\(\)|casefold|\[::-1\]/.test(md);
-      const back = await until(async () => (await (await fetch("http://127.0.0.1:11434/api/ps")).json()).models.some(m => m.name === "qwen2.5-coder:7b"), 30000);
+      const back = await until(async () => (await (await fetch("http://127.0.0.1:11434/api/ps")).json()).models.some(m => m.name === textModel), 30000);
       return { ok: read && !!back, partial: !read && !!md, detail: `${read ? "solved the on-screen question" : "answer didn't match the on-screen question"}; ${await js(pop, `answers[${n}]?.by || ""`)}; vision model preloaded: ${!!loaded}; text model back after: ${!!back}; image ${(shot.length * 0.75 / 1e6).toFixed(1)} MB` };
     } finally { q.destroy(); }
   });

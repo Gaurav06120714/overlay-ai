@@ -145,7 +145,8 @@ $("prepPractice").onclick = () => { go("practice"); $("practiceStart").click(); 
 
 // ================= AI models page =================
 const RECOMMENDED = [
-  { name: "qwen2.5-coder:7b", gb: 4.7, note: "best for coding questions · 16 GB Macs" },
+  { name: "qwen2.5:7b", gb: 4.7, note: "best all-round interview answers (recommended) · 16 GB Macs" },
+  { name: "qwen2.5-coder:7b", gb: 4.7, note: "coding only: invents details in other answers" },
   { name: "llama3.1:8b", gb: 4.9, note: "good all-rounder · 16 GB Macs" },
   { name: "qwen2.5:3b", gb: 1.9, note: "fast and small · 8 GB Macs" },
   { name: "gemma3:4b", gb: 3.3, note: "reads screenshots (vision)" },

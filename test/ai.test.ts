@@ -47,13 +47,38 @@ test("the latest question from Them is named explicitly", () => {
     { who: "them", text: "Tell me about a project." }, { who: "me", text: "Sure." },
     { who: "them", text: "What is the time complexity of binary search?" }, { who: "me", text: "Hmm." },
   ] });
-  assert.match(t, /Answer this latest question from Them: "What is the time complexity of binary search\?"$/);
+  assert.match(t, /The interviewer just asked: "What is the time complexity of binary search\?"\nWrite what the candidate should say now\.$/);
 });
 
-test("only the last 24 transcript lines are sent", () => {
-  const transcript = Array.from({ length: 30 }, (_, i) => ({ who: "them" as const, text: `line ${i}` }));
+test("only the last 12 transcript lines are sent", () => {
+  const transcript = Array.from({ length: 30 }, (_, i) => ({ who: "them" as const, text: `question number ${i}` }));
   const t = userText({ transcript });
-  assert.ok(!t.includes("line 5\n") && t.includes("line 6") && t.includes("line 29"));
+  assert.ok(!t.includes("question number 17\n") && t.includes("question number 18") && t.includes("question number 29"));
+});
+
+test("a typed question is the candidate's own request, not the interviewer's", () => {
+  const t = userText({ transcript: [{ who: "them", text: "Tell me about yourself." }], typed: "what should I reply to the interviewer" });
+  assert.match(t, /The candidate typed this to you \(not said out loud\): "what should I reply to the interviewer"/);
+  assert.doesNotMatch(t, /The interviewer just asked/);
+  assert.match(t, /Them: Tell me about yourself\./, "the conversation is still there for context");
+});
+
+test("microphone noise lines never reach the model; the interviewer's lines always do", () => {
+  const t = userText({ transcript: [
+    { who: "me", text: "I love you." }, { who: "me", text: "Bye!" }, { who: "me", text: "- Thank you." }, { who: "me", text: "Three." },
+    { who: "me", text: "I worked on an OCR project last summer." }, { who: "them", text: "Okay." }, { who: "them", text: "What did you build?" },
+  ] });
+  for (const n of ["I love you", "Bye!", "Thank you", "Three"]) assert.ok(!t.includes(n), n);
+  assert.match(t, /Me: I worked on an OCR project/);
+  assert.match(t, /Them: Okay\./);
+});
+
+test("the instructions: answer as the candidate, never invent without a resume", () => {
+  const without = systemPrompt({ ...base, resume: "" }), withCv = systemPrompt({ ...base, resume: "Built ExamShield" });
+  assert.match(without, /never make them up/);
+  assert.match(without, /Add your resume in Overlay/);
+  assert.match(withCv, /Use only real facts from the resume/);
+  assert.match(withCv, /never ask the interviewer anything/);
 });
 
 test("prep and practice prompts carry the resume, the job, the question and the answer", () => {

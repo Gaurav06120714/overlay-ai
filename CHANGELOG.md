@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.5.1 (2026-12-02)
+
+Better answers in the interview window, found by replaying a real session that went wrong:
+
+- **Answers are written as what you should say**, in the first person, from your resume. Technical questions get a
+  straight explanation. No more rewording the question as a list or asking the interviewer for your resume.
+- **Typed questions are yours, not the interviewer's.** "What should I reply?" in the ask bar now gets the reply
+  itself (before, it was treated as something the interviewer said and the answer echoed the transcript).
+- **Microphone noise is ignored.** Whisper turns background sound into stock phrases ("Thank you.", "Bye!",
+  "I love you."); those no longer reach the AI. The history sent is shorter (12 lines), so answers stay on topic.
+- **No resume, no made-up projects.** The window says when no resume is loaded, and answers about your projects
+  use [placeholders] instead of invented ones.
+- **The open browser problem is used only for coding questions**, not for "tell me about yourself".
+- **Better default model: qwen2.5:7b.** Tested against the old default (qwen2.5-coder:7b) and llama3.1:8b on the
+  same questions: the coder model invented projects and numbers when there was no resume; llama3.1 was slower and
+  missed the coding answer. Existing installs switch once if qwen2.5:7b is installed (pick another model any time).
+- **Website:** new [Features](https://overlayai.dev/features.html) and
+  [Extension](https://overlayai.dev/extension.html) pages.
+
 ## 1.5.0 (2026-12-02)
 
 - **Browser extension** (Chrome, Brave, Edge): sends the coding problem you have open on LeetCode, HackerRank,

@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Overlay browser extension: send coding problems to Overlay</title>
+<meta name="description" content="The Overlay extension for Chrome, Brave and Edge sends the coding problem you have open on LeetCode, HackerRank, CoderPad, Codeforces or CodeChef straight to the Overlay app on your Mac.">
+<link rel="canonical" href="https://overlayai.dev/extension.html">
+<meta name="theme-color" content="#F5F6F8">
+<meta property="og:title" content="Overlay browser extension">
+<meta property="og:description" content="Send the coding problem you have open straight to Overlay.">
+<meta property="og:image" content="https://overlayai.dev/og.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="pages.css">
+<script src="phone-gate.js"></script>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="mark" viewBox="0 0 64 64"><rect width="64" height="64" rx="15" fill="#12151C"/><circle cx="32" cy="32" r="16" fill="none" stroke="#F5F6F8" stroke-width="3.5"/><path d="M32 16a16 16 0 0 0 0 32z" fill="#F5F6F8"/></symbol>
+</svg>
+<header>
+  <div class="bar">
+    <a class="logo" href="/" aria-label="Overlay home"><svg aria-hidden="true"><use href="#mark"/></svg>Overlay</a>
+    <nav aria-label="Pages">
+      <a href="/features.html">Features</a>
+      <a href="/extension.html" aria-current="page">Extension</a>
+      <a href="/whats-new.html">What's new</a>
+    </nav>
+    <div class="end"><a class="btn btn-primary" href="https://github.com/Gaurav06120714/overlay-ai/releases/latest/download/Overlay-Extension.zip">Get the extension</a></div>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="intro">
+    <h1>The coding problem, straight to Overlay.</h1>
+    <p class="lede">The Overlay extension reads the problem you have open (title, full statement with examples, and the code in the editor) and hands it to the Overlay app on your Mac. Answers come from the exact question, with no screenshot and nothing to type.</p>
+    <div class="actions">
+      <a class="btn btn-primary" href="https://github.com/Gaurav06120714/overlay-ai/releases/latest/download/Overlay-Extension.zip">Download the extension (.zip)</a>
+      <a class="btn btn-ghost" href="https://github.com/Gaurav06120714/overlay-ai/releases/latest/download/Overlay.dmg">Download Overlay for Mac</a>
+    </div>
+  </div>
+
+  <section class="group" id="install">
+    <h2>Install in a minute</h2>
+    <p>For Chrome, Brave and Edge on your Mac. You need Overlay 1.5 or later.</p>
+    <ol class="steps">
+      <li><h3>Download and unzip</h3><p>Get <b>Overlay-Extension.zip</b> above and double-click it. Keep the folder somewhere it won't be deleted.</p></li>
+      <li><h3>Open the extensions page</h3><p>Type <code>chrome://extensions</code> in the address bar (<code>brave://extensions</code> in Brave, <code>edge://extensions</code> in Edge) and turn on <b>Developer mode</b>.</p></li>
+      <li><h3>Load it</h3><p>Click <b>Load unpacked</b> and choose the unzipped folder. Pin the Overlay icon so it's easy to reach.</p></li>
+      <li><h3>Pair it with the app</h3><p>In Overlay, open <b>General → Browser extension</b> and click <b>Copy key</b>. Click the extension's icon, paste the key and press <b>Save</b>. It shows <b>Connected to Overlay</b>.</p></li>
+    </ol>
+  </section>
+
+  <section class="group" id="sites">
+    <h2>What it reads</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th scope="col">Site</th><th scope="col">Sent to Overlay</th></tr></thead>
+        <tbody>
+          <tr><td>LeetCode</td><td>Title, full statement with examples and constraints, the code in the editor</td></tr>
+          <tr><td>HackerRank</td><td>Title, statement with its formulas kept, the code in the editor</td></tr>
+          <tr><td>CoderPad</td><td>The code pad, where interviewers usually write the question</td></tr>
+          <tr><td>Codeforces</td><td>Title, statement, input and output examples</td></tr>
+          <tr><td>CodeChef</td><td>Title, statement, the code in the editor</td></tr>
+          <tr><td>Any other site</td><td>Text you select, then right-click → <b>Send to Overlay</b></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="group" id="use">
+    <h2>Using it</h2>
+    <div class="cards">
+      <div class="card"><h3>Automatic</h3><p>Open a problem and it's sent when the page settles. The tab you're looking at wins. Overlay's window shows a pill like <b>📄 LeetCode: Two Sum</b>.</p></div>
+      <div class="card"><h3>Only when it's about code</h3><p>The problem is used for coding questions. "Tell me about yourself" is answered as usual, without the problem mixed in.</p></div>
+      <div class="card"><h3>Stop using it</h3><p>Click the pill in Overlay's window, turn off automatic sending in the extension, or switch it off in General.</p></div>
+    </div>
+  </section>
+
+  <section class="group" id="privacy">
+    <h2>Private by design</h2>
+    <div class="cards">
+      <div class="card"><h3>Stays on your Mac</h3><p>The extension talks only to the Overlay app on this computer (127.0.0.1). Nothing goes to a server.</p></div>
+      <div class="card"><h3>Locked with a key</h3><p>Overlay accepts only the extension with your pairing key. Web pages can't send it anything, even if they guess the port. Make a new key any time in General.</p></div>
+      <div class="card"><h3>Few permissions</h3><p>Storage for the key, the right-click menu, and read access to the five coding sites. Nothing else.</p></div>
+    </div>
+  </section>
+
+  <section class="group" id="help">
+    <h2>If it doesn't connect</h2>
+    <div class="cards">
+      <div class="card"><h3>"Overlay isn't running"</h3><p>Open the Overlay app. The extension connects to it, so it needs to be running.</p></div>
+      <div class="card"><h3>"Wrong key"</h3><p>Copy the key again from Overlay → General → Browser extension and paste it in the extension.</p></div>
+      <div class="card"><h3>"No problem found on this page"</h3><p>Open the problem's description tab, wait a second, then click <b>Send this page now</b>. On other sites, select the text and right-click.</p></div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="bar">
+    <span>© 2026 Gaurav. All rights reserved.</span>
+    <span class="end"><a href="/">Home</a><a href="/features.html">Features</a><a href="/whats-new.html">What's new</a></span>
+  </div>
+</footer>
+</body>
+</html>

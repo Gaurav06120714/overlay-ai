@@ -208,17 +208,18 @@ overlay.on("answer:chunk", t => {
 /** Small models sometimes start an answer with "Me:" despite the prompt; the label isn't something to say out loud. */
 const stripSpeaker = md => md.replace(/^\s*\**\s*(Me|You|Answer)\s*\**\s*:\s*\**\s*/i, ""); // "Me:", "**Me:**", "**Me**:"
 
-async function ask() {
+async function ask(opts = {}) {
   if (autoTimer) { clearTimeout(autoTimer); autoTimer = null; } // pressed the key: don't answer twice
   // Transcribe whatever was said since the last pause first, so the question just asked is included.
   if (S.stt === "local" && live.contexts.length) await overlay.flushStt();
   const lastThem = [...transcript].reverse().find(t => t.who === "them");
-  const a = { md: "", by: "", question: lastThem?.text ?? (pendingShot ? "(screenshot)" : pageProblem ? `(${pageProblem.source}: ${pageProblem.title})` : "(no question yet)") };
+  const typed = opts.typed || "";
+  const a = { md: "", by: "", question: typed ? `(you typed) ${typed}` : lastThem?.text ?? (pendingShot ? "(screenshot)" : pageProblem ? `(${pageProblem.source}: ${pageProblem.title})` : "(no question yet)") };
   answers.push(a); streaming = a; showAnswer(answers.length - 1);
   $("answer").innerHTML = `<p class="muted">Thinking${pendingShot ? " (with screenshot)" : ""}…</p>`;
   const shot = pendingShot; pendingShot = null;
   const t0 = performance.now(); firstAt = 0;
-  const r = await overlay.ask({ transcript: transcript.slice(-40), screenshot: shot });
+  const r = await overlay.ask({ transcript: transcript.slice(-40), screenshot: shot, ...(typed ? { typed } : {}) });
   if (r.cancelled) a.md ||= "_(cancelled)_";
   else if (!r.ok) a.md += `\n\n**Couldn't answer:** ${r.error}`;
   else { a.md = stripSpeaker(a.md); a.by = `${r.by} · first word ${(((firstAt || performance.now()) - t0) / 1000).toFixed(1)} s${r.used?.length ? ` · used ${r.used.join(" + ")}` : ""}`; }
@@ -295,7 +296,7 @@ function sendChat() {
   if (!q) return;
   $("chat").value = "";
   closeChat();
-  addLine("them", q); ask();
+  ask({ typed: q }); // your own question to the assistant, not a line from the interviewer
 }
 // A window that can't take focus ignores the click, so ask for focus on the press itself.
 $("chat").addEventListener("mousedown", e => { if (!chatOpen()) { e.preventDefault(); openChat(); } });
@@ -329,6 +330,7 @@ $("pageBtn").onclick = () => overlay.bridgeClear();
   S = info.settings;
   started = info.interview?.started ?? Date.now();
   showStatus(); showAuto();
+  $("noResume").hidden = !!S.resume?.trim();
   overlay.bridgeCurrent().then(showPage);
   $("answer").innerHTML = `<p class="muted">${S.autoAnswer ? "Answers appear here as soon as they ask a question." : `Press <b>answer</b> (${k("answer")}) after they ask a question.`} Or type your own question in the bar below.</p>`;
   startListening();

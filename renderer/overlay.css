@@ -35,6 +35,7 @@ button.lit { background: var(--go); border-color: var(--go); color: #fff; }
 .redo button { border-color: transparent; }
 #notice { font-size: 11.5px; color: var(--bad); }
 #notice:empty { display: none; }
+.warnline { font-size: 11.5px; color: var(--warn); }
 #transcript { color: var(--muted); font-size: 12px; white-space: pre-wrap; max-height: 56px; overflow: hidden; }
 #answer { flex: 1; overflow-y: auto; }
 #answer p { margin: 0 0 6px; } #answer ul { margin: 0 0 6px; padding-left: 18px; }

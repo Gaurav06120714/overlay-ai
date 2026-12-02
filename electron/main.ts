@@ -512,16 +512,31 @@ ipcMain.handle("library:status", () => libraryStatus());
 ipcMain.handle("library:test", () => refreshLibrary());
 
 /** What goes before the conversation: the problem from the browser and, if they've solved it before, their solution. */
+const CODING_ASK = /\b(solve|problem|question on (my|the) screen|code|coding|function|algorithm|approach|complexity|implement|optimi[sz]e|bug|test case|edge case|data structure|array|string|linked list|tree|graph|dp|dynamic programming|recursion|sort|search)\b/i;
 function answerContext(req: AskRequest): { context: string; used: string[] } {
   const parts: string[] = [], used: string[] = [];
-  const p = liveProblem();
+  const asked = req.typed || [...req.transcript].reverse().find(t => t.who === "them")?.text || "";
+  // The open coding problem only when this is about code; otherwise "tell me about yourself" got a LeetCode answer.
+  const p0 = liveProblem();
+  const p = p0 && (getSettings().mode === "coding" || !asked || CODING_ASK.test(asked)) ? p0 : null;
   if (p) { parts.push(problemContext(p)); used.push(`question from ${p.source}`); }
   if (getSettings().useLibrary && library?.solved.length) {
-    const lastThem = [...req.transcript].reverse().find(t => t.who === "them")?.text ?? "";
-    const m = matchSolved(`${lastThem} ${p ? `${p.title} ${p.statement.slice(0, 1500)}` : ""}`, library.solved);
+    const m = matchSolved(`${asked} ${p ? `${p.title} ${p.statement.slice(0, 1500)}` : ""}`, library.solved);
     if (m) { parts.push(solutionContext(m)); used.push("your solution"); }
   }
   return { context: parts.join("\n\n"), used };
+}
+
+/** Once: the old default (qwen2.5-coder) invented projects and numbers in non-coding answers. If the general model is
+ *  installed, switch to it; if the user picks the coder model again later, it stays. */
+async function moveToGeneralModel() {
+  const s = getSettings();
+  if (s.movedToGeneralModel || s.ollamaModel !== "qwen2.5-coder:7b") return;
+  try {
+    if (!(await ollamaModels()).some(m => m.name === "qwen2.5:7b")) return;
+    updateSettings({ ollamaModel: "qwen2.5:7b", movedToGeneralModel: true });
+    warmed = ""; warmUp();
+  } catch { /* Ollama not running: try next launch */ }
 }
 
 // ================= updates =================
@@ -606,6 +621,7 @@ app.whenReady().then(() => {
   setInterval(() => checkUpdates(), 6 * 60 * 60 * 1000).unref();
   startBrowserBridge();
   refreshLibrary();
+  moveToGeneralModel();
 });
 app.on("activate", showHome); // Dock icon click
 app.on("before-quit", () => { quitting = true; });

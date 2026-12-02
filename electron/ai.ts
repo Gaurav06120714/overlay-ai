@@ -19,6 +19,8 @@ export interface AskRequest {
   prompt?: { system: string; user: string };
   /** Set by the main process, never the page: the problem open in the browser and/or the user's own past solution. */
   context?: string;
+  /** A question the candidate typed in the popup's ask bar (to the assistant, not from the interviewer). */
+  typed?: string;
 }
 
 /** What the providers need. Passed in (instead of read from Electron) so tests can run this file in plain Node. */
@@ -40,7 +42,7 @@ export interface AiConfig { settings: AiSettings; key: (name: KeyName) => string
 const OLLAMA = "http://127.0.0.1:11434";
 // Warm-up and answers must use identical options: a different num_ctx makes Ollama reload the whole model.
 const OLLAMA_OPTIONS = { num_ctx: 8192 };
-const HISTORY_LINES = 24; // enough context for the latest question; fewer tokens = faster first word
+const HISTORY_LINES = 12; // the latest question plus a little context; older lines pull small models off topic
 
 export const CLOUD: Record<CloudPreset, { name: string; baseURL: string; keyUrl: string }> = {
   gemini: { name: "Google Gemini", baseURL: "https://generativelanguage.googleapis.com/v1beta/openai", keyUrl: "https://aistudio.google.com/apikey" },
@@ -57,7 +59,7 @@ export function chatModels(preset: CloudPreset, ids: string[]): string[] {
 }
 
 const MODES: Record<Mode, string> = {
-  general: "Answer the latest thing \"Them\" said or asked. Start with 2-4 short bullet points the user can say out loud, then add detail only if it helps.",
+  general: "Start with 2-4 short bullet points the candidate can say out loud, then one or two sentences of detail only if it helps.",
   coding: "This is a coding conversation. If there is a problem (in the transcript or on the screenshot), give: the approach in 1-2 lines, clean working code in the language shown (default Python), and time/space complexity. Keep prose short.",
   behavioral: "This is a behavioral interview. Answer the latest question as a short STAR story (Situation, Task, Action, Result) the user can say in about a minute, using the resume for real details. Never invent employers, numbers or projects that aren't in the resume. If the latest question is technical rather than about experience, just answer it directly.",
 };
@@ -85,17 +87,36 @@ export function systemPrompt(s: AiSettings): string {
   const ctx = contextOf(s);
   // Long, stable context (resume, job) first and the short per-mode instructions last: Ollama reuses work on an
   // unchanged prefix, so switching the interview type doesn't make it re-read the whole resume.
-  return `You help the user during a live conversation. The transcript labels the user "Me" and the other person "Them".${ctx ? `\n\n${ctx}` : ""}\n\n${MODES[s.mode]}${languageLine(s)}\nWrite only what the user should say or know; don't start with "Me:" or repeat the transcript. Use Markdown. Put code in fenced code blocks.`;
+  return `You are the private assistant of a job candidate during a live interview. Only the candidate sees what you write. In the transcript "Them" is the interviewer and "Me" is the candidate; speech recognition can add nonsense lines, so ignore lines that make no sense.${ctx ? `\n\n${ctx}` : ""}
+
+Write what the candidate should say next, as the candidate, answering exactly the question asked and nothing else.
+- Technical or knowledge questions: explain the answer itself, clearly and correctly. Don't bring up the candidate's projects unless the question asks for experience.
+- Questions about the candidate (introduction, projects, experience, motivation, stories): speak in the first person, using their background.
+- Never repeat, reword or list the question, never ask the interviewer anything, and never ask the user for their resume or details.
+- ${s.resume?.trim() ? "Use only real facts from the resume; never invent employers, numbers or projects. For a story the resume doesn't contain (a conflict, a failure), use a real project from the resume as the setting and keep the specifics general." : "No resume was given, so you know nothing about the candidate's real projects, employers or numbers: never make them up. If the question is about their own projects or experience, give a short first-person answer with [brackets] where their real details go (for example \"I built [project] using [tech]\"), and end with: _(Add your resume in Overlay for answers about your real projects.)_"}
+
+${MODES[s.mode]}${languageLine(s)}
+Don't start with "Me:" and don't repeat the transcript. Use Markdown. Put code in fenced code blocks.`;
 }
 
+/** Whisper on a quiet or noisy mic produces stock phrases ("Thank you.", "Bye!") and fragments; they mislead the AI. */
+const NOISE = /^(?:-\s*)?(?:thank you|thanks(?: for watching)?|bye|you|okay|ok|yeah|yes|no|hmm+|um+|uh+|so|right|three|this is me|i love you|i'm sorry|sorry)[.!?]*$/i;
+export const isNoise = (t: string) => NOISE.test(t.trim()) || t.trim().split(/\s+/).length < 2;
+
 export function userText(req: AskRequest): string {
-  const lines = req.transcript.slice(-HISTORY_LINES);
+  // Drop the candidate's noise lines (mic hallucinations) before they reach the model.
+  const lines = req.transcript.filter(t => t.who === "them" || !isNoise(String(t.text))).slice(-HISTORY_LINES);
   const convo = lines.map(t => `${t.who === "me" ? "Me" : "Them"}: ${String(t.text)}`).join("\n");
   const ctx = req.context ? `${req.context}\n\n` : "";
+  // Typed in the popup's ask bar: a request from the candidate to you, not something the interviewer said.
+  if (req.typed) {
+    return `${ctx}${convo ? `For reference only, the conversation so far (don't answer it unless the typed question refers to it):\n${convo}\n\n` : ""}The candidate typed this to you (not said out loud): "${req.typed}"\n` +
+      `Answer this typed question, not an earlier one. If it asks what to say or how to reply, write exactly what the candidate should say to the interviewer's latest question, in the first person. If it asks for a list (for example the projects on the resume), list every item with one line each. Otherwise answer it directly and briefly.`;
+  }
   if (!convo) return ctx ? `${ctx}No conversation yet. Help the user solve the problem above.` : "No conversation yet. Help with what's on the screenshot.";
   // Small local models drift back to earlier questions; name the one to answer explicitly.
   const latest = [...lines].reverse().find(t => t.who === "them");
-  return `${ctx}Conversation so far:\n${convo}${latest ? `\n\nAnswer this latest question from Them: "${latest.text}"` : ""}`;
+  return `${ctx}Conversation so far:\n${convo}${latest ? `\n\nThe interviewer just asked: "${latest.text}"\nWrite what the candidate should say now.` : ""}`;
 }
 
 // ---------------- prep and practice ----------------
