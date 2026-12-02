@@ -9,10 +9,10 @@
   const STEPS = [
     ["install", "Install Overlay on your Mac", DMG],
     ["ai", "Choose your AI (Ollama is free and offline)", "/#start"],
-    ["resume", "Add your resume in Overlay → Interview", "/features.html#prepare"],
-    ["extension", "Install the browser extension", "/extension.html#install"],
-    ["pair", "Pair it: paste the key from Overlay → General", "/extension.html#install"],
-    ["practice", "Do one practice interview", "/features.html#practice"],
+    ["resume", "Add your resume in Overlay → Interview", "/#features"],
+    ["extension", "Install the browser extension", "/#ext-install"],
+    ["pair", "Pair it: paste the key from Overlay → General", "/#ext-install"],
+    ["practice", "Do one practice interview", "/#practice"],
   ];
 
   const store = {
@@ -72,8 +72,9 @@
         <div class="acct-links">
           <a href="${DMG}" role="menuitem">Download Overlay for Mac</a>
           <a href="${ZIP}" role="menuitem">Download the browser extension</a>
-          <a href="/extension.html#install" role="menuitem">Pair the extension with the app</a>
-          <a href="/features.html" role="menuitem">All features</a>
+          <a href="/#ext-install" role="menuitem">Pair the extension with the app</a>
+          <a href="/#coding-hub" role="menuitem">Your coding hub</a>
+          <a href="/#features" role="menuitem">All features</a>
         </div>
         <div class="acct-steps">
           <h4><span>Your setup</span><span>${count} of ${STEPS.length}</span></h4>

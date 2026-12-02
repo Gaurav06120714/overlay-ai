@@ -343,6 +343,42 @@ code, kbd, pre { font-family: var(--mono); font-variant-ligatures: none; }
 .alsolist dt { font: 600 19px/1.3 var(--display); letter-spacing: -.01em; }
 .alsolist dd { margin: var(--s2) 0 0; color: var(--ink-2); font-size: 16px; }
 
+/* #features, #coding-hub, #extension, #whats-new: card groups on one page */
+.fgroup { margin-top: var(--s8); }
+.fgroup > h3 { font: 700 clamp(22px, 2.2vw, 28px)/1.15 var(--display); letter-spacing: -.015em; }
+.fgroup > p { color: var(--muted); margin-top: var(--s2); max-width: 46em; }
+.fcards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: var(--s4); margin-top: var(--s5); }
+.fcard { background: var(--sheet); border: 1px solid var(--line); border-radius: var(--r-lg); padding: var(--s5); }
+.fcard h4 { font: 650 17px/1.3 var(--body); }
+.fcard p { margin-top: 6px; color: var(--ink-2); font-size: 15.5px; }
+.fcard .mono { display: block; font: 500 12.5px var(--mono); color: var(--muted); margin-bottom: 8px; }
+.btn-ghost { background: var(--sheet); color: var(--ink); border: 1px solid var(--line-2); }
+.btn-ghost:hover { border-color: #AEB4C0; }
+.badge { font: 600 11px var(--body); letter-spacing: .05em; text-transform: uppercase; padding: 2px 8px; border-radius: 99px; margin-left: 6px; vertical-align: 2px; background: var(--accent-tint); color: var(--accent-deep); white-space: nowrap; }
+.badge.soon { background: #FBF0D9; color: #7A5410; }
+.hub-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--s7); align-items: start; margin-top: var(--s7); }
+.tree { margin: 0; background: var(--sheet); border: 1px solid var(--line-2); border-radius: var(--r-lg); padding: var(--s5); font: 13.5px/1.7 var(--mono); color: var(--ink-2); overflow-x: auto; white-space: pre; font-variant-ligatures: none; }
+.tree b { color: var(--ink); font-weight: 600; }
+.nsteps { list-style: none; padding: 0; margin: var(--s5) 0 0; counter-reset: n; display: grid; gap: var(--s3); }
+.nsteps li { counter-increment: n; position: relative; background: var(--sheet); border: 1px solid var(--line); border-radius: var(--r-lg); padding: var(--s4) var(--s5) var(--s4) 64px; }
+.nsteps li::before { content: counter(n); position: absolute; left: 18px; top: var(--s4); width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: #fff; font: 700 15px var(--display); }
+.nsteps h4 { font: 650 17px var(--body); } .nsteps p { color: var(--ink-2); font-size: 15.5px; margin-top: 4px; }
+.hub-cta { display: flex; flex-wrap: wrap; gap: var(--s3); align-items: center; margin-top: var(--s7); }
+.qa { margin-top: var(--s5); border-top: 1px solid var(--line-2); }
+.qa details { border-bottom: 1px solid var(--line-2); padding: var(--s4) 0; }
+.qa summary { font-weight: 600; cursor: pointer; }
+.qa p { color: var(--ink-2); margin-top: var(--s2); max-width: 52em; }
+.wn-list { display: grid; gap: var(--s4); margin-top: var(--s6); }
+.wn { background: var(--sheet); border: 1px solid var(--line); border-radius: var(--r-lg); padding: var(--s5) var(--s6); }
+.wn.this { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-tint); }
+.wn[hidden] { display: none; }
+.wn h3 { font: 700 22px/1.2 var(--display); display: flex; flex-wrap: wrap; gap: 10px; align-items: baseline; }
+.wn .date { font: 500 14px var(--body); color: var(--muted); }
+.wn ul { margin: var(--s3) 0 0; padding-left: 20px; } .wn li { margin: 5px 0; color: var(--ink-2); } .wn li::marker { color: var(--accent); }
+.wn p { color: var(--ink-2); margin-top: var(--s3); }
+.wn code { font: 500 .86em var(--mono); background: var(--accent-tint); padding: .1em .35em; border-radius: 5px; }
+@media (max-width: 820px) { .hub-grid { grid-template-columns: minmax(0, 1fr); } }
+
 /* tables */
 .table-wrap { margin-top: var(--s7); overflow-x: auto; border: 1px solid var(--line-2); border-radius: var(--r-lg); background: var(--sheet); }
 table { width: 100%; border-collapse: collapse; font-size: 16px; min-width: 620px; }
@@ -446,14 +482,12 @@ footer a:hover { color: var(--ink); text-decoration: underline; }
   <div class="wrap">
     <a class="logo" href="#top" aria-label="Overlay home"><svg aria-hidden="true"><use href="#mark"/></svg>Overlay</a>
     <nav aria-label="Sections">
+      <a href="#features">Features</a>
+      <a href="#coding-hub">Coding hub</a>
+      <a href="#extension">Extension</a>
       <a href="#start">Get started</a>
-      <a href="#use">How to use</a>
-      <a href="#practice">Practice</a>
-      <a href="#privacy">Privacy</a>
-      <a href="/features.html">Features</a>
-      <a href="/extension.html">Extension</a>
       <a href="#faq">FAQ</a>
-      <a href="/whats-new.html">What's new</a>
+      <a href="#whats-new">What's new</a>
     </nav>
     <div class="end">
       <div id="account"></div>
@@ -858,15 +892,41 @@ footer a:hover { color: var(--ink); text-decoration: underline; }
   </div>
 </section>
 
-<!-- ================= also ================= -->
-<section class="section" id="also">
+<!-- ================= features ================= -->
+<section class="section" id="features">
   <div class="wrap">
-    <h2>Also in the box.</h2>
-    <dl class="alsolist">
-      <div><dt>A browser extension for coding rounds</dt><dd>Sends the problem you have open on LeetCode, HackerRank, CoderPad, Codeforces or CodeChef straight to Overlay, so answers come from the exact question, no screenshot needed. Anywhere else: select text, right-click, Send to Overlay. <a href="https://github.com/Gaurav06120714/overlay-ai/releases/latest/download/Overlay-Extension.zip">Download for Chrome, Brave or Edge</a>.</dd></div>
-      <div><dt>Your own solutions, in your own words</dt><dd>Connect your coding-practice account and, when they ask a problem you've solved before, the answer follows your approach and language. Practice asks more about your weakest topics.</dd></div>
-      <div><dt>A live transcript of both sides</dt><dd>Your mic is labeled "You", the call audio "Them", transcribed on your Mac.</dd></div>
-      <div><dt>Answers that know you</dt><dd>Your name, the role, the company, your resume and the job description shape every answer.</dd></div>
+    <h2>Everything Overlay does.</h2>
+    <p class="lead">A Mac app for interviews and calls: it hears both sides, answers each question as it's asked, and stays out of every screen share.</p>
+
+    <div class="fgroup">
+      <h3>During the interview</h3>
+      <div class="fcards">
+        <div class="fcard"><h4>Hidden from screen share</h4><p>macOS leaves the window out of every share, recording and screenshot, in Zoom, Meet and Teams. ⌃⌘H switches it.</p></div>
+        <div class="fcard"><h4>Live transcript of both sides</h4><p>Your mic is "You", the call audio "Them", transcribed on your Mac. Mic noise is filtered out before the AI sees it.</p></div>
+        <div class="fcard"><h4>Answers as soon as they ask</h4><p>Auto-answer starts when the interviewer finishes a question and ignores small talk. Or press ⌃↵.</p></div>
+        <div class="fcard"><h4>Answers in your voice <span class="badge">New</span></h4><p>What you should say, in the first person, from your resume. Technical questions get a straight explanation, and it never invents projects.</p></div>
+        <div class="fcard"><h4>Ask bar</h4><p>Type any question ("what should I say to this?") and press Enter. It takes your keyboard only while you type.</p></div>
+        <div class="fcard"><h4>Rewrite any answer</h4><p>Shorter, more detail, simpler words or add an example, in one click.</p></div>
+        <div class="fcard"><h4>Screenshot answers</h4><p>Reads a coding question or diagram on your screen with a vision model and answers it.</p></div>
+        <div class="fcard"><h4>Black, see-through window</h4><p>Dark glass over your call. Set how see-through it is, shrink it to a bar, or end with two clicks.</p></div>
+      </div>
+    </div>
+
+    <div class="fgroup">
+      <h3>Before and after</h3>
+      <div class="fcards">
+        <div class="fcard"><h4>Your profile</h4><p>Name, role, company, resume (PDF, Word, RTF, text) and the job description shape every answer.</p></div>
+        <div class="fcard"><h4>Likely questions</h4><p>The 10 questions you're most likely to get, each with talking points from your resume.</p></div>
+        <div class="fcard"><h4>Mock interviews with scores</h4><p>An AI interviewer asks out loud; answer by speaking or typing and get a score, what to improve and a stronger answer.</p></div>
+        <div class="fcard"><h4>Progress over time</h4><p>A chart of your practice scores, your weakest interview type and one click to retry your lowest questions.</p></div>
+        <div class="fcard"><h4>Sessions, recaps, PDFs</h4><p>Every interview saved on your Mac, with an AI recap of what to work on and a PDF export.</p></div>
+        <div class="fcard"><h4>Your own solved problems <span class="badge">New</span></h4><p>Connect your coding hub account: a problem you've solved before is answered your way, in your language.</p></div>
+      </div>
+    </div>
+
+    <div class="fgroup">
+      <h3>Yours to control</h3>
+      <dl class="alsolist">
       <div><dt>Mic on only when it's needed</dt><dd>During an interview, or while you answer in practice. One click turns it fully off mid-call.</dd></div>
       <div><dt>A built-in Ollama manager</dt><dd>Install Ollama, download and choose models, and free up disk space without the Terminal.</dd></div>
       <div><dt>Separate from ChatGPT</dt><dd>Show and hide with ⌃Space. Overlay warns when a shortcut is already used by ChatGPT or macOS.</dd></div>
@@ -875,7 +935,129 @@ footer a:hover { color: var(--ink); text-decoration: underline; }
       <div><dt>Always up to date</dt><dd>Overlay tells you when a new version is out and installs it in one click.</dd></div>
       <div><dt>Shortcuts that don't fight your tools</dt><dd>⌘↵ stays free for running code on CoderPad and LeetCode, and ⇧⌘P for VS Code: Overlay uses ⌃↵ and ⌃⌘H.</dd></div>
       <div><dt>Built not to fail mid-call</dt><dd>Never loses a session, never opens off-screen, and keeps your transcript going if call audio is blocked.</dd></div>
-    </dl>
+      </dl>
+    </div>
+  </div>
+</section>
+
+<!-- ================= coding hub ================= -->
+<section class="section" id="coding-hub">
+  <div class="wrap">
+    <h2>Your coding hub.</h2>
+    <p class="lead">You've solved hundreds of problems on LeetCode, Codeforces, CodeChef and HackerRank. The coding hub puts all of it in one dashboard and one link you can send, then helps you practise what's next.</p>
+
+    <div class="fgroup">
+      <h3>Your practice is everywhere. Your proof of work is nowhere.</h3>
+      <div class="fcards">
+        <div class="fcard"><span class="mono">// four tabs, four numbers</span><h4>Progress lives in four tabs</h4><p>LeetCode has a count, Codeforces a rating, CodeChef stars, HackerRank badges. Nothing says how much you've actually done.</p></div>
+        <div class="fcard"><span class="mono">// git log → (empty)</span><h4>GitHub doesn't show any of it</h4><p>Weeks on DP and graphs, and your contribution graph is still grey.</p></div>
+        <div class="fcard"><span class="mono">// "trust me, I solved 800"</span><h4>Recruiters can't verify it</h4><p>"Solved 800 problems" is a claim until someone can open the solutions and see how you think.</p></div>
+        <div class="fcard"><span class="mono">// 3 years, 0 artifacts</span><h4>Nothing to point to</h4><p>When it's time to show your work, there's no single link that represents all of it.</p></div>
+      </div>
+    </div>
+
+    <div class="fgroup">
+      <h3>Connect once. The rest stays current.</h3>
+      <div class="fcards">
+        <div class="fcard"><h4>All your platforms, one dashboard</h4><p>Add your LeetCode, Codeforces, CodeChef and HackerRank usernames: total solved, difficulty mix, topic strengths, streaks and one activity heatmap.</p></div>
+        <div class="fcard"><h4>Stats update themselves</h4><p>Counts, ratings and solved lists stay in sync from public data. No spreadsheet.</p></div>
+        <div class="fcard"><h4>Verified profiles</h4><p>Prove a handle is yours with a one-time code in its profile, and it gets a ✓ on your public page.</p></div>
+        <div class="fcard"><h4>A profile you can send</h4><p>One public link with your whole coding journey, ready for a resume or a recruiter chat. Your full dashboard stays private.</p></div>
+        <div class="fcard"><h4>Solutions in your GitHub <span class="badge soon">Coming back soon</span></h4><p>Each accepted solution committed to your repo, one folder per problem with the question and your code, plus an index.</p></div>
+        <div class="fcard"><h4>You stay in control</h4><p>Disconnect any platform any time. Your code is only ever read for your own account, with your permission.</p></div>
+      </div>
+    </div>
+
+    <div class="fgroup">
+      <h3>Practise and compete</h3>
+      <div class="fcards">
+        <div class="fcard"><h4>DSA roadmaps</h4><p>A full beginner-to-pro guide, Striver's SDE sheet, NeetCode 150 and Blind 75, in your language, with progress tracking and a placement test to unlock the next level.</p></div>
+        <div class="fcard"><h4>Online compiler</h4><p>An editor with input, output and logs. Python and JavaScript run in your browser; Java, C, C++, Go, Rust and C# run on the server.</p></div>
+        <div class="fcard"><h4>Contests with friends</h4><p>Paste problem links from any of the four platforms and race in a live room with chat, a leaderboard, hints and anti-cheat.</p></div>
+        <div class="fcard"><h4>Flash arenas and tournaments</h4><p>Practice races on problems nobody in your group has solved yet, and tournaments with one join code and a combined leaderboard.</p></div>
+        <div class="fcard"><h4>Study rooms</h4><p>Rooms with chat, reactions, image uploads and optional voice, joined with a code that changes on its own.</p></div>
+        <div class="fcard"><h4>Friends, messages, rewards</h4><p>Follow people, message them, climb the leaderboard and earn coins and badges.</p></div>
+      </div>
+    </div>
+
+    <div class="hub-grid">
+      <div>
+        <h3 class="fgroup" style="margin-top:0;font:700 clamp(22px,2.2vw,28px)/1.15 var(--display);letter-spacing:-.015em">Three steps, then you forget it's there</h3>
+        <ol class="nsteps">
+          <li><h4>Add your usernames</h4><p>Public stats appear right away, with no permission needed just to see your numbers.</p></li>
+          <li><h4>Keep solving</h4><p>Your dashboard, streaks and profile update as you go.</p></li>
+          <li><h4>Share one link</h4><p>Send your public profile instead of four screenshots.</p></li>
+        </ol>
+      </div>
+      <div>
+        <h3 style="font:700 clamp(22px,2.2vw,28px)/1.15 var(--display);letter-spacing:-.015em">Solve it once, it's in your repo</h3>
+        <p style="color:var(--ink-2);margin-top:var(--s2)">When GitHub sync is back, each problem gets a folder named by its number:</p>
+<pre class="tree"><b>LeetCodeQuestions/</b>
+├── README.md        <span>index of every problem</span>
+├── <b>0001/</b>
+│   ├── question.md
+│   └── solution.py
+└── <b>0369/</b>
+    ├── question.md
+    └── solution.cpp</pre>
+      </div>
+    </div>
+
+    <div class="qa">
+      <details><summary>Which platforms are supported?</summary><p>LeetCode, Codeforces, CodeChef and HackerRank.</p></details>
+      <details><summary>Is my code private?</summary><p>Your solution code is only read for your own account, with your permission, and goes to a repo you own. You decide whether that repo is public.</p></details>
+      <details><summary>Is the dashboard public?</summary><p>No. Your full dashboard is private. You can turn on a public profile that shows totals only.</p></details>
+      <details><summary>Can I disconnect a platform?</summary><p>Yes, any time in settings. Syncing for it stops immediately.</p></details>
+      <details><summary>Does it work with the Overlay app?</summary><p>Yes. Connect it in Overlay → General → Your solved problems, and when an interviewer asks a problem you've solved, Overlay answers with your own approach.</p></details>
+    </div>
+
+    <div class="hub-cta">
+      <a class="btn btn-primary" href="https://codevault-ig6c.onrender.com/" target="_blank" rel="noopener">Open the coding hub</a>
+      <span class="note" style="margin:0">Free. It can take a few seconds to wake up the first time.</span>
+    </div>
+  </div>
+</section>
+
+<!-- ================= extension ================= -->
+<section class="section" id="extension">
+  <div class="wrap">
+    <h2>The browser extension.</h2>
+    <p class="lead">It reads the coding problem you have open (title, full statement, examples and the code in the editor) and hands it to Overlay on your Mac, so answers come from the exact question. No screenshot, nothing to type.</p>
+    <div class="hub-cta" style="margin-top:var(--s5)">
+      <a class="btn btn-primary" href="https://github.com/Gaurav06120714/overlay-ai/releases/latest/download/Overlay-Extension.zip">Download the extension</a>
+      <span class="note" style="margin:0">For Chrome, Brave and Edge. Needs Overlay 1.5 or later.</span>
+    </div>
+
+    <div class="hub-grid">
+      <div>
+        <h3 id="ext-install" style="font:700 clamp(22px,2.2vw,28px)/1.15 var(--display);letter-spacing:-.015em">Install in a minute</h3>
+        <ol class="nsteps">
+          <li><h4>Download and unzip</h4><p>Double-click <b>Overlay-Extension.zip</b> and keep the folder where it won't be deleted.</p></li>
+          <li><h4>Open the extensions page</h4><p><code>chrome://extensions</code> (<code>brave://extensions</code>, <code>edge://extensions</code>) and turn on <b>Developer mode</b>.</p></li>
+          <li><h4>Load it</h4><p>Click <b>Load unpacked</b>, choose the folder, and pin the Overlay icon.</p></li>
+          <li><h4>Pair it</h4><p>In Overlay, <b>General → Browser extension → Copy key</b>, then paste it in the extension and press <b>Save</b>.</p></li>
+        </ol>
+      </div>
+      <div>
+        <h3 style="font:700 clamp(22px,2.2vw,28px)/1.15 var(--display);letter-spacing:-.015em">What it reads</h3>
+        <div class="fcards" style="grid-template-columns:minmax(0,1fr)">
+          <div class="fcard"><h4>LeetCode, HackerRank, CodeChef</h4><p>Title, full statement with examples (HackerRank's formulas included) and the code in the editor.</p></div>
+          <div class="fcard"><h4>Codeforces</h4><p>Title, statement, and input and output examples.</p></div>
+          <div class="fcard"><h4>CoderPad</h4><p>The code pad, where interviewers usually write the question.</p></div>
+          <div class="fcard"><h4>Any other site</h4><p>Select text, right-click, <b>Send to Overlay</b>.</p></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="fgroup">
+      <h3>Private by design</h3>
+      <div class="fcards">
+        <div class="fcard"><h4>Stays on your Mac</h4><p>It talks only to the Overlay app on this computer (127.0.0.1). Nothing goes to a server.</p></div>
+        <div class="fcard"><h4>Locked with a key</h4><p>Overlay accepts only your paired extension. Web pages can't send it anything, even if they find the port.</p></div>
+        <div class="fcard"><h4>Used only for coding questions</h4><p>"Tell me about yourself" is answered as usual. Click the problem's pill in Overlay to stop using it.</p></div>
+        <div class="fcard"><h4>If it says "Overlay isn't running"</h4><p>Open the Overlay app. "Wrong key": copy it again from General. "No problem found": open the problem's description, then <b>Send this page now</b>.</p></div>
+      </div>
+    </div>
   </div>
 </section>
 
@@ -959,6 +1141,16 @@ footer a:hover { color: var(--ink); text-decoration: underline; }
 </section>
 </main>
 
+<!-- ================= what's new ================= -->
+<section class="section" id="whats-new">
+  <div class="wrap">
+    <h2>What's new.</h2>
+    <p class="lead">Every version and what it added, newest first. Overlay updates itself: <b>Update and restart</b> in the main window.</p>
+    <div class="wn-list" id="wnList"><p class="note">Loading the list of changes…</p></div>
+    <div class="hub-cta"><button class="btn btn-ghost" id="wnMore" type="button" hidden>Show all versions</button></div>
+  </div>
+</section>
+
 <section class="closing" aria-label="Download">
   <div class="wrap">
     <div>
@@ -978,9 +1170,10 @@ footer a:hover { color: var(--ink); text-decoration: underline; }
     <span>© 2026 Gaurav. All rights reserved. Free to use, made for the Mac.</span>
     <nav aria-label="Footer">
       <a href="https://github.com/Gaurav06120714/overlay-ai">GitHub</a>
-      <a href="/features.html">All features</a>
-      <a href="/extension.html">Browser extension</a>
-      <a href="/whats-new.html">What's new</a>
+      <a href="#features">All features</a>
+      <a href="#coding-hub">Coding hub</a>
+      <a href="#extension">Browser extension</a>
+      <a href="#whats-new">What's new</a>
       <a href="https://github.com/Gaurav06120714/overlay-ai/blob/main/docs/ARCHITECTURE.md">How it's built</a>
       <a href="https://github.com/Gaurav06120714/overlay-ai/issues">Report a bug</a>
       <a href="https://github.com/Gaurav06120714/overlay-ai/blob/main/LICENSE">License</a>
@@ -1095,6 +1288,58 @@ footer a:hover { color: var(--ink); text-decoration: underline; }
     if (visible && !swept) { swept = true; setTimeout(sweep, 500); }
   }, { threshold: 0.35 }).observe(stage);
   run();
+})();
+
+// What's new: rendered from CHANGELOG.md on GitHub, so every release shows up here by itself.
+// Links like /#v1.5.1 (the app's "What's new" button) open that version, highlighted.
+(async () => {
+  const list = document.getElementById("wnList"), more = document.getElementById("wnMore");
+  const esc = s => s.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const inline = s => esc(s)
+    .replace(/`([^`]+)`/g, "<code>$1</code>")
+    .replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>")
+    .replace(/(^|[\s(])[*_]([^*_]+)[*_](?=[\s).,:;]|$)/g, "$1<i>$2</i>")
+    .replace(/\[([^\]]+)\]\((https:\/\/[^)\s]+)\)/g, '<a href="$2">$1</a>');
+  let md;
+  try {
+    const r = await fetch("https://raw.githubusercontent.com/Gaurav06120714/overlay-ai/main/CHANGELOG.md", { cache: "no-cache" });
+    if (!r.ok) throw 0;
+    md = await r.text();
+  } catch {
+    list.innerHTML = '<p class="note">Couldn\'t load the list of changes. See <a href="https://github.com/Gaurav06120714/overlay-ai/releases">all releases on GitHub</a>.</p>';
+    return;
+  }
+  const sections = []; let cur, items, para;
+  for (const line of md.split("\n")) {
+    const h = line.match(/^## (.+?)(?: \(([^)]+)\))?\s*$/);
+    if (h) {
+      const v = /^\d+\.\d+\.\d+$/.test(h[1]) ? h[1] : null;
+      cur = { title: h[1], date: h[2] ?? "", id: v ? "v" + v : h[1].toLowerCase().replace(/[^a-z0-9]+/g, "-"), version: v, html: [] };
+      sections.push(cur); items = para = null; continue;
+    }
+    if (!cur) continue;
+    if (!line.trim()) { items = para = null; continue; }
+    const li = line.match(/^- (.*)/);
+    if (li) { if (!items) { items = []; cur.html.push(items); } items.push(li[1]); para = null; continue; }
+    if (/^\s+\S/.test(line) && items) { items[items.length - 1] += " " + line.trim(); continue; }
+    if (para) { para.text += " " + line.trim(); continue; }
+    para = { text: line.trim() }; cur.html.push(para); items = null;
+  }
+  const want = decodeURIComponent(location.hash.slice(1));
+  const latest = sections.find(s => s.version);
+  const SHOW = 4;
+  list.innerHTML = sections.map((s, i) => {
+    const body = s.html.map(b => Array.isArray(b) ? `<ul>${b.map(x => `<li>${inline(x)}</li>`).join("")}</ul>` : `<p>${inline(b.text)}</p>`).join("");
+    const tags = (s === latest ? '<span class="badge">Latest</span>' : "") + (s.id === want && s.version ? '<span class="badge">Your update</span>' : "");
+    return `<article class="wn${s.id === want ? " this" : ""}" id="${esc(s.id)}" ${i >= SHOW && s.id !== want ? "hidden" : ""}><h3>${s.version ? "Version " + esc(s.version) : esc(s.title)} <span class="date">${esc(s.date)}</span>${tags}</h3>${body}</article>`;
+  }).join("");
+  const hiddenCount = list.querySelectorAll(".wn[hidden]").length;
+  if (hiddenCount) {
+    more.hidden = false;
+    more.textContent = `Show all ${sections.length} versions`;
+    more.onclick = () => { list.querySelectorAll(".wn[hidden]").forEach(a => (a.hidden = false)); more.hidden = true; };
+  }
+  if (want && document.getElementById(want)) document.getElementById(want).scrollIntoView({ block: "start" });
 })();
 </script>
 </body>

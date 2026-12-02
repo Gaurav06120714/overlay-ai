@@ -2,119 +2,12 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Overlay features: everything the interview copilot does</title>
-<meta name="description" content="Every Overlay feature: live answers hidden from screen share, auto-answer, a browser extension for coding rounds, your own solved problems, practice interviews with scores, likely questions from your resume, recaps and more.">
-<link rel="canonical" href="https://overlayai.dev/features.html">
-<meta name="theme-color" content="#F5F6F8">
-<meta property="og:title" content="Overlay features">
-<meta property="og:description" content="Everything Overlay does in interviews, coding rounds and practice.">
-<meta property="og:image" content="https://overlayai.dev/og.png">
-<link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="pages.css">
-<script src="phone-gate.js"></script>
-<script src="account.js" defer></script>
+<title>Features · Overlay</title>
+<meta name="robots" content="noindex">
+<link rel="canonical" href="https://overlayai.dev/#features">
+<!-- Moved to the home page. -->
+<script>location.replace("/#features");</script>
+<meta http-equiv="refresh" content="0; url=/#features">
 </head>
-<body>
-<svg width="0" height="0" style="position:absolute" aria-hidden="true">
-  <symbol id="mark" viewBox="0 0 64 64"><rect width="64" height="64" rx="15" fill="#12151C"/><circle cx="32" cy="32" r="16" fill="none" stroke="#F5F6F8" stroke-width="3.5"/><path d="M32 16a16 16 0 0 0 0 32z" fill="#F5F6F8"/></symbol>
-</svg>
-<header>
-  <div class="bar">
-    <a class="logo" href="/" aria-label="Overlay home"><svg aria-hidden="true"><use href="#mark"/></svg>Overlay</a>
-    <nav aria-label="Pages">
-      <a href="/features.html" aria-current="page">Features</a>
-      <a href="/extension.html">Extension</a>
-      <a href="/whats-new.html">What's new</a>
-    </nav>
-    <div class="end"><div id="account"></div><a class="btn btn-primary" href="https://github.com/Gaurav06120714/overlay-ai/releases/latest/download/Overlay.dmg">Download</a></div>
-  </div>
-</header>
-
-<main class="wrap">
-  <div class="intro">
-    <h1>Everything Overlay does.</h1>
-    <p class="lede">A Mac app for interviews and calls: it hears both sides, answers each question as it's asked, and stays out of every screen share. Free, and it works offline with Ollama.</p>
-    <div class="actions">
-      <a class="btn btn-primary" href="https://github.com/Gaurav06120714/overlay-ai/releases/latest/download/Overlay.dmg">Download for Mac</a>
-      <a class="btn btn-ghost" href="/extension.html">Get the browser extension</a>
-    </div>
-  </div>
-
-  <section class="group" id="live">
-    <h2>During the interview</h2>
-    <p>A small see-through window next to your call. Only you can see it.</p>
-    <div class="cards">
-      <div class="card"><h3>Hidden from screen share</h3><p>macOS leaves the window out of every screen share, recording and screenshot, in Zoom, Meet, Teams and the rest. ⌃⌘H switches it.</p></div>
-      <div class="card"><h3>Live transcript of both sides</h3><p>Your microphone is "You", the call audio is "Them", transcribed on your Mac by whisper. Microphone noise is filtered out before it reaches the AI.</p></div>
-      <div class="card"><h3>Answers as soon as they ask</h3><p>Auto-answer starts when the interviewer finishes a question. Small talk is ignored, and a question spoken in two sentences gets one answer. Or press ⌃↵.</p></div>
-      <div class="card"><h3>Answers in your voice <span class="new">New</span></h3><p>Written as what you should say, in the first person, from your resume. Technical questions get a straight explanation. With no resume it says so instead of inventing projects.</p></div>
-      <div class="card"><h3>Ask bar</h3><p>Type any question in the window ("what should I say to this?") and press Enter. The window takes your keyboard only while you type, then gives it back to the call.</p></div>
-      <div class="card"><h3>Rewrite any answer</h3><p>Shorter, more detail, simpler words, or add an example, with one click under the answer.</p></div>
-      <div class="card"><h3>Screenshot answers</h3><p>Reads a coding question or diagram on your screen with a vision model and answers it.</p></div>
-      <div class="card"><h3>Black, see-through window</h3><p>Dark glass over your call with white text. Set how see-through it is, minimise it to a bar, or end with two clicks.</p></div>
-    </div>
-  </section>
-
-  <section class="group" id="coding">
-    <h2>Coding rounds</h2>
-    <p>For LeetCode, HackerRank, CoderPad, Codeforces and CodeChef.</p>
-    <div class="cards">
-      <div class="card"><h3>Browser extension <span class="new">New</span></h3><p>Sends the exact problem you have open, with its examples and the code in the editor, straight to Overlay. No screenshot, no typing. <a href="/extension.html">How it works</a></p></div>
-      <div class="card"><h3>Any text, any site</h3><p>Select text anywhere, right-click, <b>Send to Overlay</b>: a job post, a chat message, a shared doc.</p></div>
-      <div class="card"><h3>Your own solved problems <span class="new">New</span></h3><p>Connect your coding-practice account. When they ask a problem you've solved before, the answer follows your solution in your language.</p></div>
-      <div class="card"><h3>Approach, code, complexity</h3><p>Coding mode answers with the approach in a line or two, clean working code and time and space complexity.</p></div>
-    </div>
-  </section>
-
-  <section class="group" id="prepare">
-    <h2>Before the interview</h2>
-    <div class="cards">
-      <div class="card"><h3>Your profile</h3><p>Name, role, company, resume (PDF, Word, RTF, text) and the job description shape every answer.</p></div>
-      <div class="card"><h3>Likely questions</h3><p>The 10 questions you're most likely to get from your resume and the job post, each with talking points.</p></div>
-      <div class="card"><h3>Ready checklist</h3><p>Microphone, screen recording, AI model and listening, checked before you start.</p></div>
-    </div>
-  </section>
-
-  <section class="group" id="practice">
-    <h2>Practice</h2>
-    <div class="cards">
-      <div class="card"><h3>Mock interviews</h3><p>An AI interviewer asks your likely questions first, out loud. Answer by speaking or typing.</p></div>
-      <div class="card"><h3>Scores and a stronger answer</h3><p>Each answer gets a score out of 10, what worked, what to improve and a better version.</p></div>
-      <div class="card"><h3>Progress over time</h3><p>A chart of your scores, average answer time, scores by interview type and your weakest questions to retry.</p></div>
-      <div class="card"><h3>Practise your weak topics</h3><p>With your solved problems connected, the interviewer asks more about the topics you've practised least.</p></div>
-    </div>
-  </section>
-
-  <section class="group" id="after">
-    <h2>After the interview</h2>
-    <div class="cards">
-      <div class="card"><h3>Every session saved</h3><p>Transcript and answers as a file on your Mac, never overwritten.</p></div>
-      <div class="card"><h3>AI recap</h3><p>The questions you were asked, stronger answers and what to work on next.</p></div>
-      <div class="card"><h3>PDF export</h3><p>Any session or practice run as a clean PDF.</p></div>
-    </div>
-  </section>
-
-  <section class="group" id="control">
-    <h2>Yours to control</h2>
-    <div class="cards">
-      <div class="card"><h3>Free and offline</h3><p>Ollama and whisper run on your Mac: no account and nothing sent anywhere. Or use Gemini, ChatGPT or Claude with your own key.</p></div>
-      <div class="card"><h3>Microphone only when needed</h3><p>On during an interview or while you answer in practice, never otherwise. One click mutes it mid-call.</p></div>
-      <div class="card"><h3>Hindi, Telugu, Tamil and more</h3><p>Follow interviews in Indian and other languages; answers stay in English unless you choose theirs.</p></div>
-      <div class="card"><h3>Shortcuts that don't clash</h3><p>⌘↵ stays free for running code, ⇧⌘P for VS Code. Overlay warns when a key is taken by ChatGPT or macOS.</p></div>
-      <div class="card"><h3>Updates in one click</h3><p>A notification when a new version is out, then <b>Update and restart</b>. <a href="/whats-new.html">What's new</a></p></div>
-    </div>
-  </section>
-</main>
-
-<footer>
-  <div class="bar">
-    <span>© 2026 Gaurav. All rights reserved.</span>
-    <span class="end"><a href="/">Home</a><a href="/extension.html">Extension</a><a href="/whats-new.html">What's new</a></span>
-  </div>
-</footer>
-</body>
+<body><p><a href="/#features">Features</a></p></body>
 </html>
