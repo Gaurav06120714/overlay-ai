@@ -48,7 +48,7 @@ export function CookieConsent() {
         border: "1px solid #ecece4",
         boxShadow: "0 8px 30px rgba(26,22,15,.14)",
         font: "500 13px/1.5 system-ui, -apple-system, sans-serif",
-        color: "#1a160f",
+        color: "#12151C",
       }}
     >
       <div style={{ flex: "1 1 320px", minWidth: 240 }}>
@@ -64,7 +64,7 @@ export function CookieConsent() {
           style={{
             padding: "9px 16px",
             borderRadius: 10,
-            border: "1px solid #ecece4",
+            border: "1px solid #E0E3E9",
             background: "#fff",
             fontWeight: 600,
             fontSize: 13,
@@ -80,7 +80,7 @@ export function CookieConsent() {
             padding: "9px 18px",
             borderRadius: 10,
             border: "none",
-            background: "linear-gradient(135deg, #2B45D4, #ff6a50)",
+            background: "#2B45D4",
             color: "#fff",
             fontWeight: 700,
             fontSize: 13,
