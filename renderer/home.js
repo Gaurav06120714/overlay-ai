@@ -494,7 +494,41 @@ async function renderGeneral() {
   $("libraryToken").placeholder = info.keys.library ? "saved · paste a new one to replace it" : "paste your token";
   showBridge(await overlay.bridgeInfo());
   showLibrary(await overlay.libraryStatus());
+  showAccount(await overlay.accountInfo());
 }
+
+// ---- account (Sign in with Google through overlayai.dev) ----
+let site = "https://overlayai.dev";
+function showAccount(a) {
+  site = a.site;
+  const u = a.account;
+  $("acctOut").hidden = !!u; $("acctIn").hidden = !u;
+  if (!u) return;
+  const name = u.name || u.handle || u.email;
+  $("acctAv").textContent = (name[0] || "?").toUpperCase();
+  $("acctName").textContent = name;
+  $("acctEmail").textContent = u.email;
+  $("libraryUrl").value = S.libraryUrl;
+  $("libraryToken").placeholder = "saved · from your sign-in";
+}
+overlay.on("account", a => { S.account = a.account; S.libraryUrl = a.account ? a.site : S.libraryUrl; $("signInState").textContent = ""; if (page === "general") showAccount(a); });
+overlay.on("library", l => { if (page === "general") showLibrary(l); });
+$("signIn").onclick = async () => {
+  try {
+    await overlay.signIn();
+    $("signInState").textContent = "Finish signing in in your browser, then come back here.";
+  } catch (e) { $("signInState").innerHTML = `<span class="off">${esc(String(e.message || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, ""))}</span>`; }
+};
+$("signOut").onclick = async () => {
+  $("signOut").disabled = true;
+  const a = await overlay.signOut();
+  S.account = null; S.libraryUrl = (await overlay.getSettings()).libraryUrl;
+  $("libraryUrl").value = S.libraryUrl;
+  $("libraryToken").placeholder = "paste your token";
+  showAccount(a); showLibrary(await overlay.libraryStatus());
+  $("signOut").disabled = false;
+};
+$("openHub").onclick = () => overlay.openUrl(`${site}/dashboard`);
 
 // ---- browser extension ----
 const ago = t => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? "just now" : m < 60 ? `${m} min ago` : `${Math.round(m / 60)} h ago`; };

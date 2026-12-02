@@ -46,9 +46,15 @@ function keyMatches(given: unknown, key: string): boolean {
   return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
 
+const page = (title: string, text: string) => `<!doctype html><meta charset="utf-8"><title>${title}</title>
+<body style="font:16px/1.5 -apple-system,system-ui,sans-serif;background:#F5F6F8;color:#12151C;display:grid;place-items:center;min-height:90vh;margin:0">
+<div style="background:#fff;border:1px solid #E0E3E9;border-radius:14px;padding:28px 32px;max-width:420px;text-align:center"><h1 style="font-size:21px;margin:0 0 8px">${title}</h1><p style="color:#5B6170;margin:0">${text}</p></div>`;
+
 export function startBridge(opts: {
   key: () => string;
   onProblem: (p: Problem) => void;
+  /** Sign-in handoff from overlayai.dev/app-login: resolves with an error message, or "" when signed in. */
+  onAuth?: (state: string, code: string) => Promise<string>;
   info: () => Record<string, unknown>;
   port?: number;
   onError?: (e: Error) => void;
@@ -63,6 +69,22 @@ export function startBridge(opts: {
     if (host !== `127.0.0.1:${port}` && host !== `localhost:${port}`) return send(res, 403, { error: "bad host" });
     const origin = req.headers.origin;
     if (origin && !/^(chrome|moz|safari-web)-extension:\/\//.test(origin)) return send(res, 403, { error: "web pages can't use this" });
+
+    // The browser lands here after the user confirms the sign-in on overlayai.dev. No pairing key: the random state
+    // the app made for this sign-in is the check, and the code is single-use and only works with the server.
+    if (req.method === "GET" && req.url?.startsWith("/auth?") && opts.onAuth) {
+      const q = new URL(req.url, "http://127.0.0.1").searchParams;
+      const html = (code: number, title: string, text: string) => {
+        res.writeHead(code, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "referrer-policy": "no-referrer" });
+        res.end(page(title, text));
+      };
+      opts.onAuth(q.get("state") ?? "", q.get("code") ?? "").then(
+        err => err ? html(400, "Sign-in didn't finish", err) : html(200, "You're signed in", "Overlay is connected to your account. You can close this tab."),
+        () => html(500, "Sign-in didn't finish", "Something went wrong. Try again from Overlay → General."),
+      );
+      return;
+    }
+
     if (!keyMatches(req.headers["x-overlay-key"], opts.key())) return send(res, 401, { error: "wrong key" });
 
     if (req.method === "GET" && req.url === "/ping") return send(res, 200, { app: "Overlay", ...opts.info() });

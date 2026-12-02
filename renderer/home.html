@@ -247,6 +247,17 @@
     <section id="page-general" hidden>
       <h1>General</h1>
       <div class="card">
+        <h2>Account</h2>
+        <div id="acctOut">
+          <p class="muted">Sign in with your overlayai.dev account. Your solved problems and practice record then connect by themselves, and the same account works on the website.</p>
+          <div class="actions"><button id="signIn" class="primary">Sign in with Google</button><span id="signInState" class="muted"></span></div>
+        </div>
+        <div id="acctIn" hidden>
+          <div class="acct"><span id="acctAv" class="acct-av" aria-hidden="true"></span><div><b id="acctName"></b><span id="acctEmail" class="muted"></span></div></div>
+          <div class="actions"><button id="openHub">Open your coding hub</button><button id="signOut">Sign out</button></div>
+        </div>
+      </div>
+      <div class="card">
         <label class="row"><input type="checkbox" id="hiddenFromCapture"> Hide Overlay's windows from screen share and recordings</label>
         <label class="row"><input type="checkbox" id="showTray"> Show the menu bar icon</label>
         <label>Popup opacity <input type="range" id="opacity" min="0.3" max="1" step="0.05"></label>

@@ -79,6 +79,9 @@ code { font: 12px ui-monospace, Menlo, monospace; background: var(--sunk); borde
 .keyrow { display: flex; gap: 8px; align-items: center; margin: 8px 0; }
 .keyrow input { margin: 0 !important; flex: 1; }
 .actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 6px 0; }
+.acct { display: flex; gap: 12px; align-items: center; margin: 4px 0 10px; }
+.acct b, .acct span.muted { display: block; }
+.acct-av { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: var(--accent-tint, #E8EBFB); color: var(--accent-deep, #1D2F9C); font-weight: 700; flex: none; }
 .progress { height: 6px; background: #E6E9EF; border-radius: 3px; margin: 8px 0; overflow: hidden; }
 .progress > div { height: 100%; width: 0; background: var(--accent); transition: width .2s; }
 .mono { font-family: ui-monospace, Menlo, monospace; font-size: 11px; white-space: pre-wrap; max-height: 48px; overflow: hidden; color: var(--text-2); }

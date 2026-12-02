@@ -72,6 +72,8 @@ export interface Settings {
   useLibrary: boolean;
   /** Moved once from the old default coding model to the general one (answers about the candidate were invented). */
   movedToGeneralModel: boolean;
+  /** The overlayai.dev account the app is signed in with (its token is the "library" key). */
+  account: { name: string; email: string; handle: string; picture: string } | null;
   position?: { x: number; y: number };
 }
 
@@ -113,6 +115,7 @@ const DEFAULTS: Settings = {
   libraryUrl: "",
   useLibrary: true,
   movedToGeneralModel: false,
+  account: null,
 };
 
 const file = () => path.join(app.getPath("userData"), "settings.json");

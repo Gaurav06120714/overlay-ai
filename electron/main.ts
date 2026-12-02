@@ -11,6 +11,7 @@ import { keepOnScreen } from "./geometry";
 import { latestRelease, isNewer, downloadDmg, installFromDmg, currentBundle, removeOldBundle, whatsNewUrl, type Release } from "./update";
 import { startBridge, problemContext, BRIDGE_PORT, type Problem } from "./bridge";
 import { loadLibrary, matchSolved, solutionContext, type Library } from "./library";
+import { SITE, signInUrl, takeState, exchange, whoAmI, revoke } from "./account";
 import crypto from "node:crypto";
 
 app.setName("Overlay"); // keeps settings in ~/Library/Application Support/Overlay for dev and packaged builds
@@ -480,6 +481,7 @@ function startBrowserBridge() {
     key: bridgeKey,
     info: () => ({ version: appVersion(), interview: !!interview }),
     onError: e => { bridgeError = (e as NodeJS.ErrnoException).code === "EADDRINUSE" ? `Port ${BRIDGE_PORT} is in use by another app.` : e.message; },
+    onAuth: finishSignIn,
     onProblem: p => {
       if (!getSettings().useBrowser) return;
       browserProblem = p;
@@ -510,6 +512,38 @@ const libraryStatus = () => ({
 });
 ipcMain.handle("library:status", () => libraryStatus());
 ipcMain.handle("library:test", () => refreshLibrary());
+
+// Sign in with Google (through overlayai.dev): the browser hands a single-use code back over the bridge, and the
+// account's token becomes the "Your solved problems" connection, so it fills itself in.
+const accountInfo = () => ({ account: getSettings().account, site: SITE });
+ipcMain.handle("account:info", () => accountInfo());
+ipcMain.handle("account:sign-in", () => {
+  if (bridgeError) throw new Error(`Can't sign in: ${bridgeError}`);
+  shell.openExternal(signInUrl(BRIDGE_PORT));
+});
+async function finishSignIn(state: string, code: string): Promise<string> {
+  if (!takeState(state)) return "This sign-in wasn't started from this Mac, or it's more than 10 minutes old. Click Sign in with Google in Overlay again.";
+  try {
+    const token = await exchange(code);
+    const account = await whoAmI(token);
+    const old = getKey("library");
+    setKey("library", token);
+    if (old && old !== token && getSettings().account) revoke(old); // replaced an earlier sign-in
+    updateSettings({ account, libraryUrl: SITE, useLibrary: true });
+    toHome("account", accountInfo());
+    showHome();
+    toHome("library", await refreshLibrary());
+    return "";
+  } catch (e) { return (e as Error).message; }
+}
+ipcMain.handle("account:sign-out", async () => {
+  const token = getKey("library");
+  if (token && getSettings().account) await revoke(token);
+  setKey("library", "");
+  updateSettings({ account: null, ...(getSettings().libraryUrl === SITE ? { libraryUrl: "" } : {}) });
+  await refreshLibrary();
+  return accountInfo();
+});
 
 /** What goes before the conversation: the problem from the browser and, if they've solved it before, their solution. */
 const CODING_ASK = /\b(solve|problem|question on (my|the) screen|code|coding|function|algorithm|approach|complexity|implement|optimi[sz]e|bug|test case|edge case|data structure|array|string|linked list|tree|graph|dp|dynamic programming|recursion|sort|search)\b/i;
