@@ -42,4 +42,5 @@ EXPOSE 4000
 # Apply committed migrations on boot (prod-safe — no data loss, no fabricated drift),
 # then serve. `migrate deploy` is idempotent: a no-op when the DB is already up to date.
 # ENCRYPTION_KEY must be 64 hex chars; when only ENCRYPTION_SEED is set (Render generates it), derive a stable key from it.
-CMD ["sh", "-c", "[ -z \"$ENCRYPTION_KEY\" ] && [ -n \"$ENCRYPTION_SEED\" ] && export ENCRYPTION_KEY=$(printf %s \"$ENCRYPTION_SEED\" | sha256sum | cut -c1-64); npx prisma migrate deploy || echo 'prisma migrate deploy failed (continuing)'; node dist/index.js"]
+# REDIS_DB picks a separate Redis database on a shared instance (keys and job queues stay apart).
+CMD ["sh", "-c", "[ -z \"$ENCRYPTION_KEY\" ] && [ -n \"$ENCRYPTION_SEED\" ] && export ENCRYPTION_KEY=$(printf %s \"$ENCRYPTION_SEED\" | sha256sum | cut -c1-64); [ -n \"$REDIS_DB\" ] && export REDIS_URL=\"${REDIS_URL%/}/$REDIS_DB\"; npx prisma migrate deploy || echo 'prisma migrate deploy failed (continuing)'; node dist/index.js"]
