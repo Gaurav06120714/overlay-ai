@@ -13,6 +13,13 @@ contextBridge.exposeInMainWorld("overlay", {
   checkUpdate: call("update:check"),
   installUpdate: call("update:install"),
   updateSeen: call("update:seen"),
+  // browser extension + your solved problems
+  bridgeInfo: call("bridge:info"),
+  bridgeNewKey: call("bridge:new-key"),
+  bridgeClear: call("bridge:clear"),
+  bridgeCurrent: call("bridge:current"),
+  libraryStatus: call("library:status"),
+  libraryTest: call("library:test"),
   restart: call("restart"),
   copy: call("copy"),
   openUrl: call("open-url"),

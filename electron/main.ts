@@ -9,6 +9,9 @@ import { knownShortcuts, canonical } from "./conflicts";
 import { readResume, RESUME_TYPES } from "./resume";
 import { keepOnScreen } from "./geometry";
 import { latestRelease, isNewer, downloadDmg, installFromDmg, currentBundle, removeOldBundle, whatsNewUrl, type Release } from "./update";
+import { startBridge, problemContext, BRIDGE_PORT, type Problem } from "./bridge";
+import { loadLibrary, matchSolved, solutionContext, type Library } from "./library";
+import crypto from "node:crypto";
 
 app.setName("Overlay"); // keeps settings in ~/Library/Application Support/Overlay for dev and packaged builds
 
@@ -102,6 +105,8 @@ function startInterview() {
   applyShortcuts();
   warmUp(true);
   refreshTray();
+  // Fresh copy of their solved problems for this interview; re-warm afterwards so the practice record is in the cache.
+  refreshLibrary().then(() => { if (interview && library?.record) warmUp(true); });
 }
 
 /** Ends the interview: the popup (and with it the microphone and system audio) goes away, the main app comes back. */
@@ -215,7 +220,7 @@ function applyShortcuts(): Record<Action, ShortcutInfo> {
 let warmed = "";
 /** Loads the Ollama model; at interview start also pre-reads the full prompt (resume etc.) so the first answer is fast. */
 function warmUp(withPrompt = false) {
-  const s = getSettings();
+  const s = aiSettings();
   if (s.provider !== "ollama") return;
   const system = withPrompt ? systemPrompt(s) : "";
   const key = `${s.ollamaModel}\n${system}`;
@@ -332,9 +337,10 @@ ipcMain.handle("ask", async (_e, req: AskRequest) => {
   answering?.abort(); // a new question cancels the one still streaming
   const ac = (answering = new AbortController());
   try {
-    const by = await streamAnswer(req, { settings: getSettings(), key: getKey }, t => { if (!ac.signal.aborted) toOverlay("answer:chunk", t); }, ac.signal);
+    const { context, used } = answerContext(req);
+    const by = await streamAnswer({ ...req, context }, { settings: aiSettings(), key: getKey }, t => { if (!ac.signal.aborted) toOverlay("answer:chunk", t); }, ac.signal);
     if (req.screenshot) warmUp(true); // bring the text model (and resume) back so the next spoken answer is fast
-    return { ok: true, by };
+    return { ok: true, by, used };
   } catch (e) {
     if (ac.signal.aborted) return { ok: false, cancelled: true };
     return { ok: false, error: (e as Error).message };
@@ -348,7 +354,7 @@ ipcMain.handle("ai:task", async (e, task: Task) => {
   const ac = (tasking = new AbortController());
   let text = "";
   try {
-    const by = await streamAnswer({ transcript: [], prompt: taskPrompt(task, getSettings()) }, { settings: getSettings(), key: getKey },
+    const by = await streamAnswer({ transcript: [], prompt: taskPrompt(task, aiSettings()) }, { settings: aiSettings(), key: getKey },
       t => { text += t; if (!ac.signal.aborted && !e.sender.isDestroyed()) e.sender.send("task:chunk", t); }, ac.signal);
     if (task.kind === "prep") updateSettings({ prep: text.trim() });
     return { ok: true, by, text: text.trim() };
@@ -451,6 +457,73 @@ ipcMain.handle("sessions:recap", async (_e, name: string) => {
   });
 });
 
+// ================= browser extension + your solved problems =================
+
+/** Settings for the AI, plus the practice record from "Your solved problems" when it's on. */
+const aiSettings = () => {
+  const s = getSettings();
+  return { ...s, practiceRecord: s.useLibrary && library?.record ? library.record : "" };
+};
+
+// The problem the browser extension last sent (open coding tab or selected text). Used for an hour.
+let browserProblem: Problem | null = null;
+const PROBLEM_TTL = 60 * 60 * 1000;
+const liveProblem = () => (getSettings().useBrowser && browserProblem && Date.now() - browserProblem.at < PROBLEM_TTL ? browserProblem : null);
+const bridgeKey = () => getSettings().bridgeKey || updateSettings({ bridgeKey: crypto.randomBytes(18).toString("base64url") }).bridgeKey;
+let bridgeError = "";
+const bridgeInfo = () => ({
+  port: BRIDGE_PORT, key: bridgeKey(), error: bridgeError,
+  last: browserProblem ? { source: browserProblem.source, title: browserProblem.title || browserProblem.statement.slice(0, 60), at: browserProblem.at } : null,
+});
+function startBrowserBridge() {
+  startBridge({
+    key: bridgeKey,
+    info: () => ({ version: appVersion(), interview: !!interview }),
+    onError: e => { bridgeError = (e as NodeJS.ErrnoException).code === "EADDRINUSE" ? `Port ${BRIDGE_PORT} is in use by another app.` : e.message; },
+    onProblem: p => {
+      if (!getSettings().useBrowser) return;
+      browserProblem = p;
+      toOverlay("browser-problem", { source: p.source, title: p.title || p.statement.slice(0, 60) });
+      toHome("bridge", bridgeInfo());
+    },
+  });
+}
+ipcMain.handle("bridge:info", () => bridgeInfo());
+ipcMain.handle("bridge:new-key", () => { updateSettings({ bridgeKey: crypto.randomBytes(18).toString("base64url") }); return bridgeInfo(); });
+ipcMain.handle("bridge:clear", () => { browserProblem = null; toOverlay("browser-problem", null); });
+// The popup opens after the problem may already have arrived: it asks for the current one at start.
+ipcMain.handle("bridge:current", () => { const p = liveProblem(); return p ? { source: p.source, title: p.title || p.statement.slice(0, 60) } : null; });
+
+// Your solved problems: loaded at launch and at each interview start, cached in memory.
+let library: Library | null = null;
+let libraryError = "";
+async function refreshLibrary() {
+  const s = getSettings(), token = getKey("library");
+  if (!s.libraryUrl || !token) { library = null; libraryError = ""; return libraryStatus(); }
+  try { library = await loadLibrary(s.libraryUrl, token); libraryError = ""; }
+  catch (e) { libraryError = (e as Error).message; } // keep the last good copy
+  return libraryStatus();
+}
+const libraryStatus = () => ({
+  connected: !!library, error: libraryError, solved: library?.solved.length ?? 0,
+  solutionsAvailable: library?.solutionsAvailable ?? true, record: library?.record ?? "",
+});
+ipcMain.handle("library:status", () => libraryStatus());
+ipcMain.handle("library:test", () => refreshLibrary());
+
+/** What goes before the conversation: the problem from the browser and, if they've solved it before, their solution. */
+function answerContext(req: AskRequest): { context: string; used: string[] } {
+  const parts: string[] = [], used: string[] = [];
+  const p = liveProblem();
+  if (p) { parts.push(problemContext(p)); used.push(`question from ${p.source}`); }
+  if (getSettings().useLibrary && library?.solved.length) {
+    const lastThem = [...req.transcript].reverse().find(t => t.who === "them")?.text ?? "";
+    const m = matchSolved(`${lastThem} ${p ? `${p.title} ${p.statement.slice(0, 1500)}` : ""}`, library.solved);
+    if (m) { parts.push(solutionContext(m)); used.push("your solution"); }
+  }
+  return { context: parts.join("\n\n"), used };
+}
+
 // ================= updates =================
 
 const appVersion = () => (JSON.parse(fs.readFileSync(path.join(__dirname, "../../package.json"), "utf8")) as { version: string }).version;
@@ -531,6 +604,8 @@ app.whenReady().then(() => {
   try { removeOldBundle(currentBundle(app.getPath("exe"))); } catch { /* not writable: harmless */ }
   setTimeout(() => checkUpdates(), 8000);                       // after startup, so it never slows the first window
   setInterval(() => checkUpdates(), 6 * 60 * 60 * 1000).unref();
+  startBrowserBridge();
+  refreshLibrary();
 });
 app.on("activate", showHome); // Dock icon click
 app.on("before-quit", () => { quitting = true; });

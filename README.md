@@ -147,6 +147,8 @@ copy next to it.
 | **Other languages** | Hindi, Telugu, Tamil, Kannada, Malayalam, Marathi, Bengali and more, or "detect automatically", with the multilingual speech model. Answers stay in English unless you choose the interviewer's language. |
 | **Practice progress** | A chart of your practice scores over time, your average answer time, scores by interview type, your three lowest-scoring questions and a button to practise them again. A timer shows how long you take on each answer. |
 | **Updates** | Overlay checks for a new version, sends one macOS notification for it (held until an interview ends) and installs it with **Update and restart**. *What's new* opens [overlayai.dev/whats-new.html](https://overlayai.dev/whats-new.html) at that version. It can be turned off in General. |
+| **Browser extension** | For Chrome, Brave and Edge ([download](https://github.com/Gaurav06120714/overlay-ai/releases/latest/download/Overlay-Extension.zip)). Sends the coding problem you have open on LeetCode, HackerRank, CoderPad, Codeforces or CodeChef (title, statement and the code in the editor) to Overlay, so answers come from the exact question with no screenshot. Anywhere else: select text, right-click, **Send to Overlay**. It talks only to the app on your Mac, with a pairing key from General. A pill in the popup shows the question in use; click it to stop using it. |
+| **Your solved problems** | Optional: connect your coding-practice account (server address + token in General). When the interviewer asks a problem you've solved before, the answer follows your own solution and language. Your practice record (problems solved, strongest and least practised topics) shapes answers, and practice asks more about your weakest topics. Loaded once at interview start; if the server is down, Overlay just answers normally. |
 | **Two windows** | A normal app to prepare and review; a tiny popup only while an interview runs. |
 | **Mic only during interviews** | Listening starts with *Start interview* and stops at ✕; the mic button switches the mic itself off mid-call. |
 | **Hidden from screen share** | Both windows are excluded from capture (on by default, one switch to turn off). |
@@ -265,6 +267,8 @@ More in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 | Ollama + local whisper | **Nothing.** Audio, transcript, screenshots, resume and answers stay on your Mac. The only request Overlay makes is the update check: it asks GitHub for the latest version number (turn it off in General). |
 | Cloud API (Gemini, Groq, OpenRouter, ChatGPT) or Claude | For each answer: the recent transcript (24 lines), your name/role/company, resume, job description and any screenshot you add. For a recap: that session's text. For likely questions and practice: your profile, resume, job description, the question and your answer. |
 | Speechmatics | Live audio from your mic and system audio while an interview runs. |
+| Browser extension | Nothing leaves your Mac: it sends the problem to the Overlay app over `127.0.0.1:17321` only, with the pairing key. Web pages can't use that port (Overlay refuses any web-page origin, unknown hosts and wrong keys). |
+| Your solved problems | Overlay *downloads* your solutions and practice record from the server you entered, with your token. It sends nothing about the interview there. |
 
 The microphone and system audio are only captured while an interview runs, and the microphone (not system
 audio) while you answer out loud on the Practice page. Practice voice answers always use local whisper.
@@ -316,9 +320,9 @@ wraps it in a drag-to-Applications DMG with `hdiutil`.
 ## Tests
 
 ```bash
-npm test               # 51 unit + live tests
+npm test               # 57 unit + live tests
 npm run e2e            # 18 end-to-end checks on the real app (needs Ollama running)
-RESUME=~/resume.pdf npm run test:features   # 65 checks of every feature with your resume and real speech
+RESUME=~/resume.pdf npm run test:features   # 67 checks of every feature with your resume and real speech
 ```
 
 `test:features` uses a throwaway profile, uploads your resume, feeds spoken sentences through the app's real
@@ -363,6 +367,9 @@ electron/
   geometry.ts   keeps the popup on a connected screen
   resume.ts     PDF (unpdf) / Word / RTF (macOS textutil) / text → plain text
   settings.ts   settings.json, default shortcuts, migration, Keychain-encrypted keys
+  bridge.ts     127.0.0.1 receiver for the browser extension (pairing key, origin and host checks)
+  library.ts    "Your solved problems": loads solutions + practice record, matches a question to a solution
+  update.ts     update check, DMG download and install
 renderer/
   home.html/js/css      the main window (incl. likely questions, PDF export)
   practice.js           the Practice page: AI interviewer, voice answers, scoring
@@ -371,6 +378,7 @@ renderer/
   shortcuts.js  key press → accelerator, accelerator → ⌘⇧ label
   markdown.js   safe Markdown renderer
   pcm-worklet.js  audio → 16 kHz 16-bit PCM frames
+extension/      the browser extension (Manifest V3, plain JS: content.js reads the page, background.js sends to the app)
 assets/         app icon and menu bar icon
 scripts/build-mac.sh   build, sign, DMG
 install.sh      one-line installer

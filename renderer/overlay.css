@@ -22,6 +22,8 @@ body.collapsed .body { display: none; }
 #priv, #timer { flex-shrink: 0; }
 .rec { color: var(--bad); background: var(--bad-tint); font-variant-numeric: tabular-nums; font-weight: 500; }
 .on { color: var(--ok); } .off { color: var(--bad); } .warn { color: var(--warn); }
+button.page { max-width: 190px; border: 1px solid rgba(255,255,255,0.22); color: var(--text); cursor: pointer; }
+button.page:hover { background: var(--chip-hover); text-decoration: line-through; }
 .pill.on { background: var(--ok-tint); } .pill.off { background: var(--bad-tint); } .pill.warn { background: var(--warn-tint); }
 button { background: var(--chip); color: var(--text); border: 1px solid var(--edge); border-radius: 6px; padding: 2px 8px; font-size: 11px; cursor: pointer; flex-shrink: 0; transition: background .15s; text-shadow: none; }
 button:hover { background: var(--chip-hover); }

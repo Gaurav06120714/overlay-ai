@@ -487,7 +487,43 @@ async function renderGeneral() {
   $("hiddenFromCapture").checked = S.hiddenFromCapture;
   $("showTray").checked = S.showTray;
   $("opacity").value = S.opacity;
+  $("useBrowser").checked = S.useBrowser;
+  $("useLibrary").checked = S.useLibrary;
+  $("libraryUrl").value = S.libraryUrl;
+  $("libraryToken").placeholder = info.keys.library ? "saved · paste a new one to replace it" : "paste your token";
+  showBridge(await overlay.bridgeInfo());
+  showLibrary(await overlay.libraryStatus());
 }
+
+// ---- browser extension ----
+const ago = t => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? "just now" : m < 60 ? `${m} min ago` : `${Math.round(m / 60)} h ago`; };
+function showBridge(b) {
+  $("bridgeKey").value = b.key;
+  $("bridgeState").innerHTML = b.error ? `<span class="off">${esc(b.error)}</span>`
+    : b.last ? `<span class="on">✓</span> last question: ${esc(b.last.source)} · ${esc(b.last.title)} · ${ago(b.last.at)}`
+    : "Ready. Waiting for the extension (nothing received yet).";
+}
+overlay.on("bridge", b => { if (page === "general") showBridge(b); });
+$("useBrowser").onchange = () => set({ useBrowser: $("useBrowser").checked });
+$("copyBridgeKey").onclick = async () => { await overlay.copy($("bridgeKey").value); $("copyBridgeKey").textContent = "Copied"; setTimeout(() => ($("copyBridgeKey").textContent = "Copy key"), 1500); };
+$("newBridgeKey").onclick = async () => showBridge(await overlay.bridgeNewKey());
+$("getExtension").onclick = e => { e.preventDefault(); overlay.openUrl("https://github.com/Gaurav06120714/overlay-ai/releases/latest/download/Overlay-Extension.zip"); };
+
+// ---- your solved problems ----
+function showLibrary(l) {
+  $("libraryState").innerHTML = l.error ? `<span class="off">${esc(l.error)}</span>`
+    : !l.connected ? "Not connected."
+    : `<span class="on">✓ Connected</span> · ${l.solutionsAvailable ? `${l.solved} solved problem${l.solved === 1 ? "" : "s"} with your code` : "this server doesn't share solutions yet, so only your stats are used"}${l.record ? ` · ${esc(l.record.split(".")[0].replace(/^Their coding practice record: /, ""))}` : ""}`;
+}
+$("useLibrary").onchange = () => set({ useLibrary: $("useLibrary").checked });
+$("libraryTest").onclick = async () => {
+  $("libraryTest").disabled = true; $("libraryState").textContent = "Connecting…";
+  await set({ libraryUrl: $("libraryUrl").value.trim() });
+  if ($("libraryToken").value.trim()) { info.keys = await overlay.setKey("library", $("libraryToken").value.trim()); $("libraryToken").value = ""; }
+  showLibrary(await overlay.libraryTest());
+  $("libraryToken").placeholder = info.keys.library ? "saved · paste a new one to replace it" : "paste your token";
+  $("libraryTest").disabled = false;
+};
 $("hiddenFromCapture").onchange = () => set({ hiddenFromCapture: $("hiddenFromCapture").checked });
 $("showTray").onchange = () => set({ showTray: $("showTray").checked });
 $("opacity").oninput = () => set({ opacity: Number($("opacity").value) });

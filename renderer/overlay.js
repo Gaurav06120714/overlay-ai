@@ -213,7 +213,7 @@ async function ask() {
   // Transcribe whatever was said since the last pause first, so the question just asked is included.
   if (S.stt === "local" && live.contexts.length) await overlay.flushStt();
   const lastThem = [...transcript].reverse().find(t => t.who === "them");
-  const a = { md: "", by: "", question: lastThem?.text ?? (pendingShot ? "(screenshot)" : "(no question yet)") };
+  const a = { md: "", by: "", question: lastThem?.text ?? (pendingShot ? "(screenshot)" : pageProblem ? `(${pageProblem.source}: ${pageProblem.title})` : "(no question yet)") };
   answers.push(a); streaming = a; showAnswer(answers.length - 1);
   $("answer").innerHTML = `<p class="muted">Thinking${pendingShot ? " (with screenshot)" : ""}…</p>`;
   const shot = pendingShot; pendingShot = null;
@@ -221,7 +221,7 @@ async function ask() {
   const r = await overlay.ask({ transcript: transcript.slice(-40), screenshot: shot });
   if (r.cancelled) a.md ||= "_(cancelled)_";
   else if (!r.ok) a.md += `\n\n**Couldn't answer:** ${r.error}`;
-  else { a.md = stripSpeaker(a.md); a.by = `${r.by} · first word ${(((firstAt || performance.now()) - t0) / 1000).toFixed(1)} s`; }
+  else { a.md = stripSpeaker(a.md); a.by = `${r.by} · first word ${(((firstAt || performance.now()) - t0) / 1000).toFixed(1)} s${r.used?.length ? ` · used ${r.used.join(" + ")}` : ""}`; }
   if (streaming === a) streaming = null;
   if (answers[idx] === a) showAnswer(idx);
   saveSession();
@@ -313,12 +313,23 @@ overlay.on("hotkey", name => {
 });
 overlay.on("settings-changed", s => { S = s; showStatus(); showAuto(); });
 
+// ================= question from the browser extension =================
+let pageProblem = null;
+function showPage(p) {
+  pageProblem = p;
+  $("pageBtn").hidden = !p;
+  if (p) $("pageBtn").textContent = `📄 ${p.source}: ${p.title}`;
+}
+overlay.on("browser-problem", showPage);
+$("pageBtn").onclick = () => overlay.bridgeClear();
+
 // ================= start =================
 (async () => {
   const info = await overlay.getSettings();
   S = info.settings;
   started = info.interview?.started ?? Date.now();
   showStatus(); showAuto();
+  overlay.bridgeCurrent().then(showPage);
   $("answer").innerHTML = `<p class="muted">${S.autoAnswer ? "Answers appear here as soon as they ask a question." : `Press <b>answer</b> (${k("answer")}) after they ask a question.`} Or type your own question in the bar below.</p>`;
   startListening();
 })();

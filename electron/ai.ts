@@ -17,11 +17,14 @@ export interface AskRequest {
   screenshot?: string | null;
   /** Replaces the interview prompt (used for the after-interview recap). */
   prompt?: { system: string; user: string };
+  /** Set by the main process, never the page: the problem open in the browser and/or the user's own past solution. */
+  context?: string;
 }
 
 /** What the providers need. Passed in (instead of read from Electron) so tests can run this file in plain Node. */
 export type AiSettings = Pick<Settings, "provider" | "ollamaModel" | "ollamaVisionModel" | "claudeModel" | "cloudPreset" | "cloudModel" | "mode" | "resume" | "jobDescription" | "name" | "role" | "company">
-  & Partial<Pick<Settings, "language" | "answerInTheirLanguage">>;
+  & Partial<Pick<Settings, "language" | "answerInTheirLanguage">>
+  & { /** From "Your solved problems" (loaded by the main process): totals and strongest / least practised topics. */ practiceRecord?: string };
 
 export const RECAP_SYSTEM = `You are an interview coach. You get the transcript of a finished interview ("Them" is the interviewer, "Me" is the candidate) and the answers that were suggested during it.
 Write, in Markdown:
@@ -66,7 +69,7 @@ const cap = (t: string, n: number) => (t.length > n ? `${t.slice(0, n)}\n[…tri
 /** Who the user is, their resume and the job: the stable context every prompt starts with. */
 function contextOf(s: AiSettings): string {
   const who = [s.name && `The user is ${s.name}.`, (s.role || s.company) && `They are interviewing for ${[s.role, s.company && `at ${s.company}`].filter(Boolean).join(" ")}.`].filter(Boolean).join(" ");
-  return [who, s.resume && `User's resume:\n${cap(s.resume, MAX_RESUME)}`, s.jobDescription && `Job description:\n${cap(s.jobDescription, MAX_JOB)}`].filter(Boolean).join("\n\n");
+  return [who, s.resume && `User's resume:\n${cap(s.resume, MAX_RESUME)}`, s.practiceRecord, s.jobDescription && `Job description:\n${cap(s.jobDescription, MAX_JOB)}`].filter(Boolean).join("\n\n");
 }
 
 /** For a non-English conversation: which language to expect, and which to answer in. Empty for English. */
@@ -88,10 +91,11 @@ export function systemPrompt(s: AiSettings): string {
 export function userText(req: AskRequest): string {
   const lines = req.transcript.slice(-HISTORY_LINES);
   const convo = lines.map(t => `${t.who === "me" ? "Me" : "Them"}: ${String(t.text)}`).join("\n");
-  if (!convo) return "No conversation yet. Help with what's on the screenshot.";
+  const ctx = req.context ? `${req.context}\n\n` : "";
+  if (!convo) return ctx ? `${ctx}No conversation yet. Help the user solve the problem above.` : "No conversation yet. Help with what's on the screenshot.";
   // Small local models drift back to earlier questions; name the one to answer explicitly.
   const latest = [...lines].reverse().find(t => t.who === "them");
-  return `Conversation so far:\n${convo}${latest ? `\n\nAnswer this latest question from Them: "${latest.text}"` : ""}`;
+  return `${ctx}Conversation so far:\n${convo}${latest ? `\n\nAnswer this latest question from Them: "${latest.text}"` : ""}`;
 }
 
 // ---------------- prep and practice ----------------
@@ -143,7 +147,7 @@ export function taskPrompt(t: Task, s: AiSettings): { system: string; user: stri
   if (t.kind === "feedback") return { system: FEEDBACK_SYSTEM, user: `${ctx}\n\nQuestion: ${t.question}\n\nCandidate's answer: ${t.answer.trim() || "(no answer)"}` };
   const job = [s.role, s.company && `at ${s.company}`].filter(Boolean).join(" ");
   return {
-    system: `You are a friendly but rigorous interviewer${job ? ` hiring for ${job}` : ""}. ${FOCUS[s.mode]} Ask exactly one question, in one or two sentences. Reply with the question only: no greeting, no numbering, no answer.`,
+    system: `You are a friendly but rigorous interviewer${job ? ` hiring for ${job}` : ""}. ${FOCUS[s.mode]}${s.practiceRecord ? " When you ask a technical question, prefer the candidate's least practised topics." : ""} Ask exactly one question, in one or two sentences. Reply with the question only: no greeting, no numbering, no answer.`,
     user: `${ctx}\n\nQuestions already asked (don't repeat them):\n${t.asked.map(q => `- ${q}`).join("\n") || "(none yet)"}\n\nAsk the next question.`,
   };
 }

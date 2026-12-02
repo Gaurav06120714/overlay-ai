@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.5.0 (2026-12-02)
+
+- **Browser extension** (Chrome, Brave, Edge): sends the coding problem you have open on LeetCode, HackerRank,
+  CoderPad, Codeforces or CodeChef (title, full statement, the code in the editor) straight to Overlay, so
+  answers come from the exact question with no screenshot. On any other site, select text and right-click
+  **Send to Overlay**. It only talks to the app on your Mac, locked with a pairing key from General. A pill in
+  the popup shows the question in use (click it to stop). HackerRank formulas are kept (the page shows them as
+  pictures, so the extension reads HackerRank's own copy of the text).
+- **Your solved problems**: connect your coding-practice account in General (server address + token). When
+  they ask a problem you've solved before, the answer follows your own solution, in your language, without
+  ever mentioning where it came from. Your practice record shapes answers, and practice asks more about your
+  weakest topics. Loaded at interview start; if the server is down, Overlay answers as usual.
+- **overlayai.dev on phones and tablets** shows one page: Overlay is a Mac app, open the link on your computer
+  (copy or share it). Computers see the full site.
+
+Tests: 57/57 unit (incl. the extension receiver refusing wrong keys, web pages, unknown hosts and oversized
+requests), 18/18 end-to-end, 67/67 feature checks (incl. a problem sent like the extension does reaching the
+popup and being answered, and your own C++ solution being used without naming its source).
+
 ## 1.4.4 (2026-12-02)
 
 - **Ask bar in the popup**: a box above the buttons, always there. Type any question, press Enter (or *ask*)

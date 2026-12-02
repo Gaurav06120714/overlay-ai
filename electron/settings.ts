@@ -62,11 +62,19 @@ export interface Settings {
   lastRunVersion: string;
   /** The newest version we've already sent a "new version" notification for, so each one is announced once. */
   notifiedVersion: string;
+  /** Use the problem the browser extension sends (from the open coding tab or selected text). */
+  useBrowser: boolean;
+  /** Pairing key the browser extension must send; made once, can be renewed in General. */
+  bridgeKey: string;
+  /** "Your solved problems": address of the user's coding-practice server (token is in the Keychain as "library"). */
+  libraryUrl: string;
+  /** Use their own past solutions and practice record in answers. */
+  useLibrary: boolean;
   position?: { x: number; y: number };
 }
 
-export type KeyName = "anthropic" | "gemini" | "groq" | "openrouter" | "openai" | "speechmatics";
-export const KEY_NAMES: KeyName[] = ["anthropic", "gemini", "groq", "openrouter", "openai", "speechmatics"];
+export type KeyName = "anthropic" | "gemini" | "groq" | "openrouter" | "openai" | "speechmatics" | "library";
+export const KEY_NAMES: KeyName[] = ["anthropic", "gemini", "groq", "openrouter", "openai", "speechmatics", "library"];
 
 const VERSION = 3;
 const DEFAULTS: Settings = {
@@ -98,6 +106,10 @@ const DEFAULTS: Settings = {
   speechQuality: "better",
   lastRunVersion: "",
   notifiedVersion: "",
+  useBrowser: true,
+  bridgeKey: "",
+  libraryUrl: "",
+  useLibrary: true,
 };
 
 const file = () => path.join(app.getPath("userData"), "settings.json");

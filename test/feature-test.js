@@ -360,6 +360,56 @@ app.whenReady().then(async () => {
     } finally { q.destroy(); }
   });
 
+  // ---------------- browser extension + your solved problems ----------------
+  await feature("Browser extension", "Question from the browser reaches the popup and is answered", async () => {
+    const { key, port } = await callMain("bridge:info");
+    const ext = "chrome-extension://overlaytest";
+    const problem = { source: "LeetCode", url: "https://leetcode.com/problems/valid-palindrome-ii/", title: "680. Valid Palindrome II",
+      statement: "Given a string s, return true if the s can be palindrome after deleting at most one character from it.\nExample: s = \"abca\" → true (delete 'c').", code: "" };
+    const post = (k, origin) => fetch(`http://127.0.0.1:${port}/problem`, { method: "POST", headers: { "x-overlay-key": k, origin, "content-type": "application/json" }, body: JSON.stringify(problem) }).then(r => r.status);
+    const refused = [await post("wrong-key", ext), await post(key, "https://evil.example")];
+    const sent = await post(key, ext);
+    const pill = await until(() => js(pop, `!$("pageBtn").hidden && $("pageBtn").textContent`), 5000);
+    const n = await js(pop, `answers.length`);
+    await js(pop, `addLine("them", "Can you solve the problem I just opened?"); ask()`);
+    const md = await js(pop, `answers[${n}]?.md || ""`), by = await js(pop, `answers[${n}]?.by || ""`);
+    await js(pop, `$("pageBtn").click()`);
+    const cleared = await until(() => js(pop, `$("pageBtn").hidden`), 3000);
+    const solved = /palindrom/i.test(md) && /(delet|skip|remov)/i.test(md);
+    return { ok: sent === 200 && refused.join() === "401,403" && !!pill && solved && /question from LeetCode/.test(by) && cleared,
+      detail: `wrong key → ${refused[0]}, web page → ${refused[1]}, extension → ${sent}; pill "${pill}"; answer solves it: ${solved}; ${by}; cleared by click: ${!!cleared}` };
+  });
+  await feature("Your solved problems", "Your own solution is used when they ask it", async () => {
+    // A stand-in practice server with one solved problem in C++.
+    const srv = require("node:http").createServer((req, res) => {
+      const j = (c, b) => { res.writeHead(c, { "content-type": "application/json" }); res.end(JSON.stringify(b)); };
+      if (req.headers.authorization !== "Bearer ft-token" && !req.url.startsWith("/api/public/")) return j(401, {});
+      if (req.url === "/api/auth/me") return j(200, { user: { handle: "ft" } });
+      if (req.url.startsWith("/api/public/")) return j(200, { stats: { totalSolved: 250, platforms: { leetcode: {} } }, topicStrengths: [["Array", 50], ["Linked List", 30]] });
+      if (req.url.startsWith("/gitapi/api/problems?")) return j(200, { items: [{ platform: "leetcode", number: "206" }], nextCursor: null });
+      if (req.url === "/gitapi/api/problems/leetcode/206") return j(200, { item: { platform: "leetcode", number: "206", title: "Reverse Linked List", difficulty: "easy", language: "cpp",
+        code: "ListNode* reverseList(ListNode* head) {\n    ListNode* prev = nullptr;\n    while (head) { ListNode* next = head->next; head->next = prev; prev = head; head = next; }\n    return prev;\n}", questionMarkdown: "Given the head of a singly linked list, reverse the list, and return the reversed list." } });
+      j(404, {});
+    }).listen(17396, "127.0.0.1");
+    try {
+      await callMain("settings:set", { libraryUrl: "http://127.0.0.1:17396", useLibrary: true });
+      await callMain("key:set", "library", "ft-token");
+      const st = await callMain("library:test");
+      await callMain("bridge:clear");
+      const n = await js(pop, `answers.length`);
+      await js(pop, `addLine("them", "Okay, next one. Reverse a singly linked list and return the new head."); ask()`);
+      const md = await js(pop, `answers[${n}]?.md || ""`), by = await js(pop, `answers[${n}]?.by || ""`);
+      const own = /```(cpp|c\+\+)/i.test(md) && /prev/.test(md);
+      const leak = /saved solution|previous(ly)? solved|from my (notes|repo|library)|solved problems/i.test(md);
+      return { ok: st.connected && st.solved === 1 && own && !leak && /your solution/.test(by),
+        detail: `connected: ${st.connected}, ${st.solved} solved, record: "${st.record.slice(0, 40)}…"; answer in C++ with your prev approach: ${own}; mentions the source: ${leak}; ${by}` };
+    } finally {
+      srv.close();
+      await callMain("settings:set", { libraryUrl: "" });
+      await callMain("library:test");
+    }
+  });
+
   // ---------------- popup controls ----------------
   await feature("Popup", "Mic mute turns the mic off and back on", async () => {
     const was = await js(pop, `!!live.mic`);
