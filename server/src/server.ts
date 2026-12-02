@@ -1,0 +1,113 @@
+import { Application } from 'express';
+import cron from 'node-cron';
+import { env } from './config/env';
+import logger from './lib/logger';
+import prisma from './lib/prisma';
+import { redis } from './lib/redis';
+import { runRetentionJob } from './jobs/retention.job';
+import { runStatsRefreshJob } from './jobs/stats-refresh.job';
+import { initRealtime } from './realtime/io';
+import { startContestWorkers, stopContestWorkers } from './jobs/contest.worker';
+import { ContestOpsService } from './services/contest/contest-ops.service';
+import { MatchmakingService } from './services/arena/matchmaking.service';
+import { startSyncWorker } from './gitservice/jobs/sync.job';
+import { startScheduler } from './gitservice/jobs/scheduler';
+
+export const startServer = async (app: Application) => {
+  const port = parseInt(env.PORT, 10) || 4000;
+  let matchmakingTimer: NodeJS.Timeout | undefined;
+
+  const server = app.listen(port, () => {
+    logger.info(`🚀 Server running on port ${port} in ${env.NODE_ENV} mode`);
+  });
+
+  // Attach Socket.IO (live CodeContest rooms: presence, chat, leaderboard).
+  initRealtime(server);
+
+  // ── Data-retention cron: daily at 02:00 UTC ──────────────────────────────
+  // Purges notifications >90d, stale sessions, audit logs >180d,
+  // inactive-user stats snapshots, and GDPR hard-deletes (see jobs/retention.job.ts).
+  cron.schedule('0 2 * * *', () => {
+    runRetentionJob().catch((err) =>
+      logger.error({ err }, '[RetentionJob] Unhandled error in retention job'),
+    );
+  }, { timezone: 'UTC' });
+  logger.info('[RetentionJob] Scheduled daily at 02:00 UTC');
+
+  // ── Stats-refresh cron: proactively warm active users' aggregated stats ──
+  // Off by default. Enable with STATS_REFRESH_ENABLED=true; tune via
+  // STATS_REFRESH_CRON / _ACTIVE_DAYS / _BATCH / _STAGGER_MS (see jobs/stats-refresh.job.ts).
+  if (env.STATS_REFRESH_ENABLED === 'true') {
+    if (cron.validate(env.STATS_REFRESH_CRON)) {
+      cron.schedule(env.STATS_REFRESH_CRON, () => {
+        runStatsRefreshJob().catch((err) =>
+          logger.error({ err }, '[StatsRefreshJob] Unhandled error in stats-refresh job'),
+        );
+      }, { timezone: 'UTC' });
+      logger.info(`[StatsRefreshJob] Scheduled with cron "${env.STATS_REFRESH_CRON}" (UTC)`);
+    } else {
+      logger.error(`[StatsRefreshJob] Invalid STATS_REFRESH_CRON "${env.STATS_REFRESH_CRON}" — not scheduled`);
+    }
+  } else {
+    logger.info('[StatsRefreshJob] Disabled (set STATS_REFRESH_ENABLED=true to enable)');
+  }
+
+  // ── Contest workers + lifecycle scanner (Phase 4) ────────────────────────
+  // In-process BullMQ workers (async judging + finalization) and a per-minute
+  // scan that auto-starts/ends official contests. Disable with
+  // CONTEST_WORKER_ENABLED=false to run a dedicated worker process instead.
+  if (env.CONTEST_WORKER_ENABLED === 'true') {
+    startContestWorkers();
+    if (cron.validate(env.CONTEST_LIFECYCLE_CRON)) {
+      cron.schedule(env.CONTEST_LIFECYCLE_CRON, () => {
+        ContestOpsService.tick().catch((err) => logger.error({ err }, '[ContestOps] lifecycle tick failed'));
+      }, { timezone: 'UTC' });
+      logger.info(`[ContestOps] Lifecycle scanner scheduled ("${env.CONTEST_LIFECYCLE_CRON}" UTC)`);
+    } else {
+      logger.error(`[ContestOps] Invalid CONTEST_LIFECYCLE_CRON "${env.CONTEST_LIFECYCLE_CRON}" — scanner not scheduled`);
+    }
+
+    // ── Arena matchmaking (Phase 6): pair queued players + finish expired 1v1s ──
+    matchmakingTimer = setInterval(() => {
+      MatchmakingService.tick().catch((err) => logger.error({ err }, '[Matchmaking] tick failed'));
+      MatchmakingService.finalizeExpired().catch((err) => logger.error({ err }, '[Matchmaking] expiry sweep failed'));
+    }, 3000);
+    logger.info('[Matchmaking] Pairing loop started (3s)');
+  } else {
+    logger.info('[ContestWorkers] Disabled (set CONTEST_WORKER_ENABLED=true to enable)');
+  }
+
+  // ── Folded-in git-service: GitHub-sync worker + scheduler ────────────────
+  // Off by default (needs Redis/BullMQ). Enable with GIT_WORKER_ENABLED=true once
+  // a Redis instance is wired; sync requests still enqueue regardless.
+  if (env.GIT_WORKER_ENABLED === 'true') {
+    startSyncWorker();
+    startScheduler();
+    logger.info('[GitSync] sync worker + scheduler started');
+  } else {
+    logger.info('[GitSync] worker disabled (set GIT_WORKER_ENABLED=true to enable)');
+  }
+
+  // Graceful shutdown
+  const shutdown = async () => {
+    logger.info('Shutting down server gracefully...');
+    server.close(async () => {
+      logger.info('HTTP server closed.');
+      if (matchmakingTimer) clearInterval(matchmakingTimer);
+      await stopContestWorkers().catch(() => {});
+      await prisma.$disconnect();
+      redis.disconnect();
+      process.exit(0);
+    });
+
+    setTimeout(() => {
+      logger.error('Could not close connections in time, forcefully shutting down');
+      process.exit(1);
+    }, 10000);
+  };
+
+  process.on('SIGTERM', shutdown);
+  process.on('SIGINT', shutdown);
+
+  return server;
+};

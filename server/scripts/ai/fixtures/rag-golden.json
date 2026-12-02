@@ -1,0 +1,29 @@
+{
+  "comment": "Golden retrieval set for eval:rag — hit-rate@k gate (docs/OWN_LLM_PLAN.md Phase 4). corpus is ingested under sourceType=hint_pair namespace 'eval:' so the gate is self-contained and deterministic with mock embeddings; queries share distinctive vocabulary with their target chunk.",
+  "corpus": [
+    { "sourceId": "eval:two-pointers", "texts": ["Two pointers technique: keep a left and right pointer into a sorted array and move them inward to find a pair that sums to the target, checking each pair sum against the target in linear time."] },
+    { "sourceId": "eval:sliding-window", "texts": ["Sliding window: expand a window over the string and shrink it from the left when a duplicate appears; the longest substring without repeating characters is tracked as the window grows."] },
+    { "sourceId": "eval:bfs-shortest-path", "texts": ["Breadth first search explores an unweighted graph level by level using a queue of neighbors, so the first time BFS reaches a node it has found the shortest path in edges."] },
+    { "sourceId": "eval:dijkstra", "texts": ["Dijkstra computes shortest paths in a weighted graph by repeatedly extracting the closest node from a priority queue min heap and relaxing its edge distances to neighbors."] },
+    { "sourceId": "eval:dp-knapsack", "texts": ["Dynamic programming knapsack: fill a memoization table over items and remaining capacity, where each subproblem decides to take or skip the item for the best total value."] },
+    { "sourceId": "eval:binary-search", "texts": ["Binary search on a sorted array halves the search space each step: compare the midpoint to the target and recurse into one half for logarithmic lookup time."] },
+    { "sourceId": "eval:hash-map-freq", "texts": ["Hash map frequency counting: tally occurrences in a dictionary, then look up the complement value needed for two sum to get indices in one pass."] },
+    { "sourceId": "eval:monotonic-stack", "texts": ["Monotonic stack keeps indices of decreasing values; pop smaller elements when a larger temperature arrives to answer next greater element in one pass."] },
+    { "sourceId": "eval:merge-intervals", "texts": ["Merge intervals: sort ranges by start, then fold overlapping intervals together by extending the current end whenever the next range begins before it closes."] },
+    { "sourceId": "eval:trees-dfs", "texts": ["Depth first search on a binary tree recurses into each subtree before combining results; subtree height is computed bottom-up during preorder traversal."] },
+    { "sourceId": "eval:trie-prefix", "texts": ["A trie stores words character by character along children links, enabling prefix search and autocomplete by walking nodes for the queried prefix."] },
+    { "sourceId": "eval:greedy-jump-game", "texts": ["Greedy jump game: scan left to right tracking the farthest reachable index; you can reach the end if the farthest coverage never stalls before the last index."] }
+  ],
+  "cases": [
+    { "query": "find a pair with a given sum in a sorted array using two pointers moving inward", "expectSourceId": "eval:two-pointers" },
+    { "query": "longest substring without repeating characters window trick", "expectSourceId": "eval:sliding-window" },
+    { "query": "shortest path in an unweighted graph explored level by level with a queue", "expectSourceId": "eval:bfs-shortest-path" },
+    { "query": "weighted graph shortest path using a priority queue and relaxing edges", "expectSourceId": "eval:dijkstra" },
+    { "query": "knapsack dynamic programming table over item weights and capacity", "expectSourceId": "eval:dp-knapsack" },
+    { "query": "search a sorted array in logarithmic time by halving at the midpoint", "expectSourceId": "eval:binary-search" },
+    { "query": "count frequencies with a hash map and use the complement for two sum", "expectSourceId": "eval:hash-map-freq" },
+    { "query": "next greater element answers with a monotonic stack of indices", "expectSourceId": "eval:monotonic-stack" },
+    { "query": "merge overlapping intervals after sorting ranges by their start", "expectSourceId": "eval:merge-intervals" },
+    { "query": "recursive depth first traversal computing the height of each subtree", "expectSourceId": "eval:trees-dfs" }
+  ]
+}

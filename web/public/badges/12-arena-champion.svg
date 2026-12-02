@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 150 168" width="150" height="168">
+  <defs>
+    <radialGradient id="face" cx="42%" cy="32%" r="80%"><stop offset="0%" stop-color="#f5dc8f"/><stop offset="48%" stop-color="#eab308"/><stop offset="100%" stop-color="#876704"/></radialGradient>
+    <linearGradient id="bez" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#f9e9b9"/><stop offset="100%" stop-color="#a88005"/></linearGradient>
+    <linearGradient id="gloss" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#fff" stop-opacity="0.55"/><stop offset="55%" stop-color="#fff" stop-opacity="0.05"/><stop offset="100%" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    <radialGradient id="spec" cx="38%" cy="26%" r="30%"><stop offset="0%" stop-color="#fff" stop-opacity="0.9"/><stop offset="100%" stop-color="#fff" stop-opacity="0"/></radialGradient>
+    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="2" stdDeviation="3.5" flood-color="#eab308" flood-opacity="0.55"/></filter>
+  </defs>
+  <path d="M34 64 q-24 -8 -32 8 q20 0 26 11 q0 -13 6 -19z" fill="url(#bez)"/><path d="M116 64 q24 -8 32 8 q-20 0 -26 11 q0 -13 -6 -19z" fill="url(#bez)"/>
+  <path d="M75 22 L116 40 L116 84 Q116 118 75 138 Q34 118 34 84 L34 40 Z" fill="url(#bez)" transform="scale(1.05)" transform-origin="75 78"/>
+  <path d="M75 22 L116 40 L116 84 Q116 118 75 138 Q34 118 34 84 L34 40 Z" fill="url(#face)" filter="url(#glow)"/>
+  <path d="M75 22 L116 40 L116 84 Q116 118 75 138 Q34 118 34 84 L34 40 Z" fill="none" stroke="#f5dc8f" stroke-width="1.4" opacity="0.7"/>
+  <path d="M75 26 L112 42 Q94 50 75 50 Q56 50 40 42 Z" fill="url(#gloss)"/>
+  <ellipse cx="60" cy="46" rx="20" ry="12" fill="url(#spec)"/>
+  <path d="M61 52 h28 v11 a14 14 0 0 1 -28 0z" fill="#fff"/><path d="M59 54 h-7 a7 7 0 0 0 9 9 M91 54 h7 a7 7 0 0 1 -9 9" fill="none" stroke="#fff" stroke-width="4.5"/><rect x="70.5" y="76" width="9" height="11" fill="#fff"/><rect x="61" y="87" width="28" height="7" rx="2.5" fill="#fff"/>
+  
+</svg>

@@ -1,0 +1,1083 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider          = "postgresql"
+  url               = env("DATABASE_URL")
+  shadowDatabaseUrl = env("SHADOW_DATABASE_URL")
+}
+
+// enums
+enum UserRole {
+  user
+  moderator
+  contest_creator
+  admin
+  super_admin
+}
+
+enum PlanType {
+  free
+  pro
+}
+
+enum OAuthProvider {
+  github
+  google
+}
+
+enum PlatformType {
+  leetcode
+  codeforces
+  codechef
+  hackerrank
+}
+
+enum TokenStatus {
+  none
+  active
+  expired
+}
+
+enum RepoVisibility {
+  public
+  private
+}
+
+enum FolderConvention {
+  number
+  difficulty
+  topic
+}
+
+enum Difficulty {
+  easy
+  medium
+  hard
+}
+
+enum SyncStatus {
+  queued
+  running
+  success
+  partial
+  failed
+  expired
+  skipped
+}
+
+enum SyncTrigger {
+  schedule
+  manual
+}
+
+enum NotificationType {
+  sync
+  expiry
+  badge
+  repo
+  system
+  follow
+  message
+}
+
+enum AuditAction {
+  login
+  logout
+  connect
+  disconnect
+  authorize
+  token_refresh
+  delete
+  admin
+}
+
+model User {
+  id                    String                @id @default(cuid())
+  githubLogin           String?               @unique
+  handle                String                @unique
+  displayName           String?
+  email                 String?
+  avatarUrl             String?
+  role                  UserRole              @default(user)
+  plan                  PlanType              @default(free)
+  publicProfileEnabled  Boolean               @default(true)
+  settings              Json                  @default("{}")
+  createdAt             DateTime              @default(now())
+  updatedAt             DateTime              @updatedAt
+  deletedAt             DateTime?
+  lastSeenAt            DateTime? // heartbeat from the realtime socket → admin "live users"
+  coins                 Int                   @default(0) // earned from mini-games; spent on badges
+  rating                Int                   @default(1500) // Codeforces-style contest rating (official contests only)
+  maxRating             Int                   @default(1500)
+  contestsPlayed        Int                   @default(0)
+  selectedBadge         String? // badge id shown on the profile
+  badges                UserBadge[]
+  oauthIdentities       OAuthIdentity[]
+  connections           Connection[]
+  githubRepos           GithubRepo[]
+  problems              Problem[]
+  syncRuns              SyncRun[]
+  statsSnapshots        StatsSnapshot[]
+  notifications         Notification[]
+  authSessions          AuthSession[]
+  auditLogs             AuditLog[]
+  payments              Payment[]
+  subscription          Subscription?
+  following             Follow[]              @relation("UserFollowing")
+  followers             Follow[]              @relation("UserFollowers")
+  sentMessages          Message[]             @relation("SentMessages")
+  receivedMessages      Message[]             @relation("ReceivedMessages")
+  messageAttachments    MessageAttachment[]
+  contests              Contest[]
+  contestParticipations ContestParticipant[]
+  ownedArenas           Arena[]               @relation("OwnedArenas")
+  arenaMemberships      ArenaMember[]
+  ownedRooms            StudyRoom[]           @relation("OwnedRooms")
+  roomMemberships       StudyRoomMember[]
+  roomMessages          RoomMessage[]         @relation("RoomMessages")
+  ownedTournaments      Tournament[]          @relation("OwnedTournaments")
+  tournamentMemberships TournamentMember[]
+  gameScores            GameScore[]
+  submissions           Submission[]
+  contestRegistrations  ContestRegistration[]
+  contestStandings      ContestStanding[]
+  contestResults        ContestResult[]
+  ratingHistory         RatingHistory[]
+
+  @@map("users")
+}
+
+model OAuthIdentity {
+  id                String        @id @default(cuid())
+  userId            String
+  provider          OAuthProvider @default(github)
+  providerUserId    String
+  accessTokenCipher Bytes
+  tokenIv           Bytes
+  keyVersion        Int           @default(1)
+  scopes            String[]
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+  user              User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerUserId])
+  @@index([userId])
+  @@map("oauth_identities")
+}
+
+model Connection {
+  id                 String            @id @default(cuid())
+  userId             String
+  platform           PlatformType
+  username           String
+  syncEnabled        Boolean           @default(false)
+  tokenStatus        TokenStatus       @default(none)
+  tokenExpiresAt     DateTime?
+  solvedCount        Int               @default(0)
+  lastSyncedAt       DateTime?
+  metadata           Json              @default("{}")
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+  deletedAt          DateTime?
+  // Ownership verification (docs/PLATFORM_OWNERSHIP_VERIFICATION.md) — a typed
+  // username proves nothing; `verified` means the account's control was proven.
+  verified           Boolean           @default(false)
+  verifiedAt         DateTime?
+  verificationMethod String? // 'profile_token' (extension method: future work)
+  verifyToken        String? // pending token shown to the user; cleared once verified
+  user               User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  secret             ConnectionSecret?
+  problems           Problem[]
+  syncRuns           SyncRun[]
+
+  @@unique([userId, platform])
+  @@index([userId])
+  @@map("connections")
+}
+
+model ConnectionSecret {
+  connectionId String     @id
+  tokenCipher  Bytes
+  tokenIv      Bytes
+  keyVersion   Int        @default(1)
+  rotatedAt    DateTime?
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  connection   Connection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+
+  @@map("connection_secrets")
+}
+
+model GithubRepo {
+  id               String           @id @default(cuid())
+  userId           String
+  platform         PlatformType
+  repoFullName     String
+  visibility       RepoVisibility   @default(public)
+  folderConvention FolderConvention @default(number)
+  defaultBranch    String           @default("main")
+  fileCount        Int              @default(0)
+  lastSyncAt       DateTime?
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+  user             User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, platform])
+  @@index([userId])
+  @@map("github_repos")
+}
+
+model Problem {
+  id           String       @id @default(cuid())
+  userId       String
+  connectionId String
+  platform     PlatformType
+  number       String
+  slug         String
+  title        String
+  difficulty   Difficulty?
+  topics       String[]
+  language     String?
+  solutionPath String?
+  solvedAt     DateTime?
+  syncedToGit  Boolean      @default(false)
+  syncedAt     DateTime?
+  metadata     Json         @default("{}")
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  connection   Connection   @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, platform, slug])
+  @@index([userId])
+  @@index([connectionId])
+  @@map("problems")
+}
+
+model SyncRun {
+  id           String      @id @default(cuid())
+  userId       String
+  connectionId String
+  status       SyncStatus  @default(queued)
+  trigger      SyncTrigger @default(schedule)
+  itemsFetched Int         @default(0)
+  itemsPushed  Int         @default(0)
+  errorCode    String?
+  startedAt    DateTime?
+  finishedAt   DateTime?
+  createdAt    DateTime    @default(now())
+  user         User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  connection   Connection  @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+
+  @@index([connectionId, startedAt])
+  @@index([userId])
+  @@map("sync_runs")
+}
+
+model StatsSnapshot {
+  id        String       @id @default(cuid())
+  userId    String
+  platform  PlatformType
+  payload   Json
+  fetchedAt DateTime     @default(now())
+  user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, platform])
+  @@index([userId])
+  @@map("stats_snapshots")
+}
+
+model Notification {
+  id        String           @id @default(cuid())
+  userId    String
+  type      NotificationType
+  title     String
+  body      String?
+  readAt    DateTime?
+  createdAt DateTime         @default(now())
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([userId, readAt])
+  @@map("notifications")
+}
+
+model AuthSession {
+  id               String    @id @default(cuid())
+  userId           String
+  refreshTokenHash String    @unique
+  familyId         String
+  userAgent        String?
+  ip               String?
+  expiresAt        DateTime
+  revokedAt        DateTime?
+  createdAt        DateTime  @default(now())
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("auth_sessions")
+}
+
+model AuditLog {
+  id         String      @id @default(cuid())
+  userId     String?
+  action     AuditAction
+  targetType String?
+  targetId   String?
+  ip         String?
+  metadata   Json        @default("{}")
+  createdAt  DateTime    @default(now())
+  user       User?       @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+  @@map("audit_logs")
+}
+
+model VerificationToken {
+  id        String   @id @default(cuid())
+  email     String
+  token     String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@map("verification_tokens")
+}
+
+model Follow {
+  followerId  String
+  followingId String
+  createdAt   DateTime @default(now())
+  follower    User     @relation("UserFollowing", fields: [followerId], references: [id], onDelete: Cascade)
+  following   User     @relation("UserFollowers", fields: [followingId], references: [id], onDelete: Cascade)
+
+  @@id([followerId, followingId])
+  @@index([followingId])
+  @@map("follows")
+}
+
+model Message {
+  id         String    @id @default(cuid())
+  senderId   String
+  receiverId String
+  content    String
+  readAt     DateTime?
+  createdAt  DateTime  @default(now())
+  sender     User      @relation("SentMessages", fields: [senderId], references: [id], onDelete: Cascade)
+  receiver   User      @relation("ReceivedMessages", fields: [receiverId], references: [id], onDelete: Cascade)
+
+  @@index([receiverId, readAt])
+  @@index([senderId, receiverId, createdAt])
+  @@index([receiverId, senderId, createdAt])
+  @@map("messages")
+}
+
+// Image attachments for DMs. Stored in Postgres (no object storage on the free
+// tier); client compresses before upload. A message references one via its
+// content marker `cvimg:<id>`.
+model MessageAttachment {
+  id        String   @id @default(cuid())
+  ownerId   String
+  mime      String
+  data      Bytes
+  createdAt DateTime @default(now())
+  owner     User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  @@index([ownerId])
+  @@map("message_attachments")
+}
+
+// ── Admin / billing (see /admin/plan.md §4 + §6) ───────────────────────────────
+// UserRole { user, admin }, AuditLog and AuditAction already exist above and cover the
+// admin role + audit trail. These add payments, subscriptions, and feature flags.
+
+enum PaymentStatus {
+  succeeded
+  partially_refunded
+  refunded
+  failed
+}
+
+enum SubscriptionStatus {
+  trialing
+  active
+  past_due
+  canceled
+}
+
+model Payment {
+  id          String        @id @default(cuid())
+  userId      String
+  provider    String // "razorpay" | "stripe"
+  providerRef String // provider charge / payment id
+  amount      Int // minor units (paise / cents)
+  currency    String
+  status      PaymentStatus @default(succeeded)
+  plan        String? // "pro_monthly" | "pro_annual" | "team_seat" ...
+  refundedAmt Int           @default(0)
+  metadata    Json          @default("{}")
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([status])
+  @@index([provider, providerRef])
+  @@map("payments")
+}
+
+model Subscription {
+  id               String             @id @default(cuid())
+  userId           String             @unique
+  provider         String
+  providerRef      String
+  plan             String
+  status           SubscriptionStatus @default(active)
+  currentPeriodEnd DateTime?
+  canceledAt       DateTime?
+  metadata         Json               @default("{}")
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
+  user             User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([status])
+  @@map("subscriptions")
+}
+
+model FeatureFlag {
+  key       String   @id // "sync_enabled" | "maintenance" | "ai_enabled" | per-platform toggles
+  enabled   Boolean  @default(true)
+  updatedBy String?
+  updatedAt DateTime @updatedAt
+
+  @@map("feature_flags")
+}
+
+// ─── CodeContest (friendly coding contests) ─────────────────────────────────
+// Phase: DB + CRUD. Realtime rooms, judging and AI come later — see
+// docs/CONTEST_LIVE_AI_ROADMAP.md. Ownership is enforced in the service layer.
+
+// Informal (join-code) contests only ever use draft/live/ended. Official
+// (scheduled/judged) contests use the full lifecycle. Kept as one enum so the
+// existing Arena/Contest rows are untouched (additive values only).
+enum ContestStatus {
+  draft
+  upcoming
+  registration_open
+  live
+  paused
+  ended
+  judging
+  finalized
+  cancelled
+}
+
+enum ContestKind {
+  informal // owner + friends via join code (today's behavior)
+  official // scheduled, registered, judged, rated
+}
+
+enum ContestScoring {
+  acm // solved count, ties by penalty (time + wrong-submission penalty)
+  points // sum of per-problem points
+  partial // points * passedTests / totalTests
+}
+
+enum SubmissionStatus {
+  submitted
+  queued
+  running
+  accepted
+  wrong_answer
+  time_limit_exceeded
+  memory_limit_exceeded
+  runtime_error
+  compilation_error
+  system_error
+  cancelled
+}
+
+enum RegistrationStatus {
+  registered
+  cancelled
+  disqualified
+}
+
+model Contest {
+  id          String        @id @default(cuid())
+  ownerId     String
+  name        String
+  joinCode    String        @unique // 6-digit code friends enter to join
+  platform    String        @default("cv") // cv (mixed) | lc | cf | cc | hr
+  durationMin Int           @default(60)
+  difficulty  String        @default("all") // all | easy | med | hard
+  status      ContestStatus @default(draft)
+  invites     String[]      @default([]) // invited friend identifiers (handles / platform ids)
+  startedAt   DateTime?
+  endedAt     DateTime?
+  metadata    Json          @default("{}")
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  // ── Official-contest fields (Model A). All nullable/defaulted: informal
+  //    join-code contests and existing rows ignore every field below. ──
+  kind                 ContestKind    @default(informal)
+  slug                 String?        @unique
+  description          String?
+  bannerUrl            String?
+  visibility           String         @default("private") // private | unlisted | public
+  scoring              ContestScoring @default(acm)
+  penaltyMinutes       Int            @default(20) // wrong-submission penalty (ACM)
+  registrationStartsAt DateTime?
+  registrationEndsAt   DateTime?
+  scheduledStartAt     DateTime?
+  scheduledEndAt       DateTime?
+  maxParticipants      Int?
+  ratingEligible       Boolean        @default(false)
+  coinReward           Int            @default(0)
+  rulesMd              String?
+  aiConfig             Json           @default("{}") // { enabled, maxHints, allowedLevels }
+  antiCheatConfig      Json           @default("{}")
+  finalizedAt          DateTime?
+
+  owner         User                  @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  problems      ContestProblem[]
+  participants  ContestParticipant[]
+  violations    ContestViolation[]
+  submissions   Submission[]
+  registrations ContestRegistration[]
+  standings     ContestStanding[]
+  results       ContestResult[]
+  ratingHistory RatingHistory[]
+
+  @@index([ownerId, createdAt])
+  @@index([status])
+  @@index([kind, scheduledStartAt])
+  @@map("contests")
+}
+
+model ContestParticipant {
+  id         String             @id @default(cuid())
+  contestId  String
+  userId     String
+  score      Int                @default(0)
+  solved     Int                @default(0)
+  joinedAt   DateTime           @default(now())
+  contest    Contest            @relation(fields: [contestId], references: [id], onDelete: Cascade)
+  user       User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  violations ContestViolation[]
+
+  @@unique([contestId, userId])
+  @@index([contestId, score])
+  @@map("contest_participants")
+}
+
+model ContestProblem {
+  id            String   @id @default(cuid())
+  contestId     String
+  title         String
+  platform      String   @default("cv") // cv | lc | cf | cc | hr
+  url           String?
+  difficulty    String   @default("med") // easy | med | hard
+  statementHtml String? // sanitized statement, populated by the fetcher phase
+  order         Int      @default(0)
+  createdAt     DateTime @default(now())
+
+  // ── Official-contest / self-judged fields. Defaulted so informal contests
+  //    (link + statement only) are unaffected. Test cases embedded as JSON for
+  //    Phase 1; a normalized reusable problem bank is deferred to Phase 2. ──
+  slug          String    @default("")
+  inputFormat   String?
+  outputFormat  String?
+  constraints   String?
+  timeLimitMs   Int       @default(2000)
+  memoryLimitMb Int       @default(256)
+  languages     String[]  @default([]) // allowed language ids; empty = inherit contest default
+  points        Int       @default(100)
+  penalty       Int? // per-problem penalty override (minutes); null = use contest.penaltyMinutes
+  unlockAt      DateTime?
+  scoringType   String    @default("binary") // binary | partial
+  sampleTests   Json      @default("[]") // [{ input, output }] — safe to expose to the client
+  hiddenTests   Json      @default("[]") // [{ input, output }] — NEVER sent to the client; judge-only
+  editorial     String?
+
+  contest     Contest      @relation(fields: [contestId], references: [id], onDelete: Cascade)
+  submissions Submission[]
+
+  @@index([contestId, order])
+  @@map("contest_problems")
+}
+
+model ContestViolation {
+  id            String             @id @default(cuid())
+  contestId     String
+  participantId String
+  type          String // "focus_lost" | "paste"
+  metadata      Json               @default("{}") // e.g., { duration: 5000, textLength: 200 }
+  createdAt     DateTime           @default(now())
+  contest       Contest            @relation(fields: [contestId], references: [id], onDelete: Cascade)
+  participant   ContestParticipant @relation(fields: [participantId], references: [id], onDelete: Cascade)
+
+  @@index([contestId])
+  @@index([participantId])
+  @@map("contest_violations")
+}
+
+// ─── Official-contest spine (Phase 1) ───────────────────────────────────────
+// Persisted, judged submissions + materialized standings/results + rating
+// history. Used only by official contests; informal contests never write here.
+
+model Submission {
+  id               String           @id @default(cuid())
+  contestId        String
+  contestProblemId String
+  userId           String
+  language         String
+  sourceCode       String // raw source; never exposed to other participants
+  status           SubmissionStatus @default(submitted)
+  verdict          String? // human-readable verdict/first-failing detail
+  execTimeMs       Int?
+  memoryKb         Int?
+  score            Int              @default(0)
+  testsPassed      Int?
+  testsTotal       Int?
+  compilerOutput   String?
+  submissionNumber Int // per (contest,user) monotonic counter
+  jobId            String? // BullMQ job id (Phase 4)
+  duringContest    Boolean          @default(true)
+  isPractice       Boolean          @default(false)
+  createdAt        DateTime         @default(now())
+  judgedAt         DateTime?
+
+  contest     Contest                @relation(fields: [contestId], references: [id], onDelete: Cascade)
+  problem     ContestProblem         @relation(fields: [contestProblemId], references: [id], onDelete: Cascade)
+  user        User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  testResults SubmissionTestResult[]
+
+  @@unique([contestId, userId, submissionNumber])
+  @@index([contestId, userId])
+  @@index([contestProblemId])
+  @@index([userId, createdAt])
+  @@index([status])
+  @@map("submissions")
+}
+
+model SubmissionTestResult {
+  id           String     @id @default(cuid())
+  submissionId String
+  index        Int
+  passed       Boolean
+  status       String // accepted | wrong_answer | tle | mle | runtime_error | ...
+  timeMs       Int?
+  memoryKb     Int?
+  submission   Submission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+
+  @@unique([submissionId, index])
+  @@index([submissionId])
+  @@map("submission_test_results")
+}
+
+model ContestRegistration {
+  id           String             @id @default(cuid())
+  contestId    String
+  userId       String
+  status       RegistrationStatus @default(registered)
+  registeredAt DateTime           @default(now())
+  contest      Contest            @relation(fields: [contestId], references: [id], onDelete: Cascade)
+  user         User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([contestId, userId])
+  @@index([contestId])
+  @@map("contest_registrations")
+}
+
+// Materialized standings row (persisted snapshot). Redis is the live high-freq
+// cache (Phase 3); this is the durable source that survives a cache flush.
+model ContestStanding {
+  id             String    @id @default(cuid())
+  contestId      String
+  userId         String
+  rank           Int?
+  score          Int       @default(0)
+  penalty        Int       @default(0)
+  solvedCount    Int       @default(0)
+  lastAcceptedAt DateTime?
+  perProblem     Json      @default("{}") // { [contestProblemId]: { solved, attempts, penalty, pendingCount } }
+  updatedAt      DateTime  @updatedAt
+  contest        Contest   @relation(fields: [contestId], references: [id], onDelete: Cascade)
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([contestId, userId])
+  @@index([contestId, rank])
+  @@index([contestId, score])
+  @@map("contest_standings")
+}
+
+// Immutable per-contest result written at finalization (Phase 5). Contest
+// history + rating graph read from here.
+model ContestResult {
+  id                String   @id @default(cuid())
+  contestId         String
+  userId            String
+  rank              Int
+  score             Int
+  penalty           Int
+  solvedCount       Int
+  oldRating         Int?
+  newRating         Int?
+  ratingChange      Int?
+  performanceRating Int?
+  coinsEarned       Int      @default(0)
+  createdAt         DateTime @default(now())
+  contest           Contest  @relation(fields: [contestId], references: [id], onDelete: Cascade)
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([contestId, userId])
+  @@index([userId, createdAt])
+  @@map("contest_results")
+}
+
+model RatingHistory {
+  id        String   @id @default(cuid())
+  userId    String
+  contestId String?
+  oldRating Int
+  newRating Int
+  change    Int
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  contest   Contest? @relation(fields: [contestId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+  @@map("rating_history")
+}
+
+// ─── Flash Arenas (extension multiplayer) ───────────────────────────────────
+// Phase 1: an owner creates an arena, friends join by 6-digit code, and it is
+// seeded with problems NONE of the members have solved before (the "unseen"
+// generator). The live scoreboard overlay + realtime scoring land in Phase 2/3
+// (see docs/EXTENSION_MULTIPLAYER_PLAN.md). Mirrors the CodeContest models.
+
+model Arena {
+  id           String         @id @default(cuid())
+  ownerId      String
+  name         String
+  joinCode     String         @unique // 6-digit code friends enter to join
+  platform     String         @default("cv") // cv (mixed) | lc | cf | cc | hr
+  durationMin  Int            @default(15) // flash format — short by design
+  status       ContestStatus  @default(draft) // draft (lobby) | live | ended
+  startedAt    DateTime?
+  endedAt      DateTime?
+  tournamentId String? // set when this arena belongs to a tournament (Phase 4)
+  metadata     Json           @default("{}")
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+  owner        User           @relation("OwnedArenas", fields: [ownerId], references: [id], onDelete: Cascade)
+  tournament   Tournament?    @relation(fields: [tournamentId], references: [id], onDelete: SetNull)
+  members      ArenaMember[]
+  problems     ArenaProblem[]
+  solves       ArenaSolve[]
+
+  @@index([ownerId, createdAt])
+  @@index([joinCode])
+  @@index([tournamentId])
+  @@map("arenas")
+}
+
+model ArenaMember {
+  id       String   @id @default(cuid())
+  arenaId  String
+  userId   String
+  score    Int      @default(0)
+  solved   Int      @default(0)
+  joinedAt DateTime @default(now())
+  arena    Arena    @relation(fields: [arenaId], references: [id], onDelete: Cascade)
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([arenaId, userId])
+  @@index([arenaId, score])
+  @@map("arena_members")
+}
+
+model ArenaProblem {
+  id         String   @id @default(cuid())
+  arenaId    String
+  title      String
+  platform   String   @default("cv") // cv | lc | cf | cc | hr
+  slug       String   @default("") // platform problem slug — matches an extension-reported solve
+  url        String?
+  difficulty String   @default("med") // easy | med | hard
+  order      Int      @default(0)
+  createdAt  DateTime @default(now())
+  arena      Arena    @relation(fields: [arenaId], references: [id], onDelete: Cascade)
+
+  @@index([arenaId, order])
+  @@map("arena_problems")
+}
+
+// Phase 3: one row per (member, problem) solve — makes scoring server-authoritative
+// and idempotent (the @@unique stops a problem being scored twice), and records the
+// first-blood bonus + an anti-cheat flag (problem was already in the user's history).
+model ArenaSolve {
+  id                 String   @id @default(cuid())
+  arenaId            String
+  userId             String
+  slug               String
+  points             Int      @default(0)
+  firstBlood         Boolean  @default(false)
+  flagged            Boolean  @default(false) // arena problems are meant to be unseen — true if pre-solved
+  // Code-similarity anti-cheat snapshot (Phase 7). `code` is the raw submission,
+  // `codeHash` hashes its normalized token stream for fast exact-duplicate lookup.
+  code               String?
+  codeHash           String?
+  codeLen            Int?
+  matchedWithSolveId String? // prior solve this was flagged against; non-null = penalty already applied for this pair
+  matchedSimilarity  Float?
+  createdAt          DateTime @default(now())
+  arena              Arena    @relation(fields: [arenaId], references: [id], onDelete: Cascade)
+
+  @@unique([arenaId, userId, slug])
+  @@index([arenaId, slug])
+  @@index([arenaId, slug, codeHash])
+  @@map("arena_solves")
+}
+
+// ─── Tournaments / Club mode (Phase 4) ──────────────────────────────────────
+// A tournament groups several arenas under one join code; its leaderboard
+// aggregates each participant's total score across all of the tournament's
+// arenas. The "sell to colleges/clubs" flagship feature.
+
+model Tournament {
+  id         String             @id @default(cuid())
+  ownerId    String
+  name       String
+  joinCode   String             @unique // 6-digit code participants enter to join
+  createdAt  DateTime           @default(now())
+  updatedAt  DateTime           @updatedAt
+  // ── Bracket fields (Phase 7). Informal (arena-grouping) tournaments leave
+  //    these at defaults; a bracketed tournament sets format + matches. ──
+  status     String             @default("draft") // draft | registration | seeding | in_progress | finished | cancelled
+  format     String             @default("single_elimination")
+  size       Int? // bracket size (next power of two ≥ participants); null until seeded
+  startedAt  DateTime?
+  finishedAt DateTime?
+  championId String? // winner userId once finished
+  owner      User               @relation("OwnedTournaments", fields: [ownerId], references: [id], onDelete: Cascade)
+  members    TournamentMember[]
+  arenas     Arena[]
+  matches    TournamentMatch[]
+
+  @@index([ownerId])
+  @@index([joinCode])
+  @@index([status])
+  @@map("tournaments")
+}
+
+model TournamentMember {
+  id           String     @id @default(cuid())
+  tournamentId String
+  userId       String
+  seed         Int? // seeding position, assigned at bracket generation
+  joinedAt     DateTime   @default(now())
+  tournament   Tournament @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([tournamentId, userId])
+  @@index([userId])
+  @@map("tournament_members")
+}
+
+// Durable AI-hint audit trail (Phase 9.1). One row per hint served, so hint
+// usage is auditable beyond the ephemeral Redis cap counter.
+model AiHintLog {
+  id               String   @id @default(cuid())
+  userId           String
+  contestId        String
+  contestProblemId String
+  level            Int
+  createdAt        DateTime @default(now())
+
+  @@index([contestId])
+  @@index([userId, createdAt])
+  @@map("ai_hint_logs")
+}
+
+// One bracket slot. Advancement is structural: the winner of (roundIndex, pos)
+// moves to (roundIndex+1, floor(pos/2)), into player1 if pos is even else player2.
+// A guarded updateMany on winnerId/slot makes advancement transactional and
+// non-duplicating (spec #24). Rounds are derived from roundIndex (no separate
+// table). arenaId optionally links a match to a live 1v1 arena.
+model TournamentMatch {
+  id           String     @id @default(cuid())
+  tournamentId String
+  roundIndex   Int // 0 = first round
+  position     Int // slot within the round, 0-based
+  player1Id    String?
+  player2Id    String?
+  winnerId     String?
+  status       String     @default("pending") // pending | ready | live | finished | bye
+  arenaId      String? // optional live arena backing this match
+  startedAt    DateTime?
+  endedAt      DateTime?
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  tournament   Tournament @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+
+  @@unique([tournamentId, roundIndex, position])
+  @@index([tournamentId, roundIndex])
+  @@map("tournament_matches")
+}
+
+// ─── Study Rooms (Aishwarya's feature) ──────────────────────────────────────
+// The service/controller/frontend shipped, but these Prisma models were never
+// added to the schema, so the backend didn't compile. Restored here from
+// docs/STUDY_ROOMS_PLAN.md (matches every field studyroom.service.ts references).
+
+model StudyRoom {
+  id            String            @id @default(cuid())
+  name          String
+  description   String?
+  ownerId       String
+  joinCode      String            @unique
+  codeExpiresAt DateTime? // join code auto-rotates after this (6h TTL) so leaked codes die
+  maxMembers    Int               @default(20)
+  pinnedUrl     String?
+  pinnedTitle   String?
+  isArchived    Boolean           @default(false)
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+  owner         User              @relation("OwnedRooms", fields: [ownerId], references: [id], onDelete: Cascade)
+  members       StudyRoomMember[]
+  messages      RoomMessage[]
+
+  @@index([ownerId])
+  @@index([joinCode])
+  @@map("study_rooms")
+}
+
+model StudyRoomMember {
+  id         String    @id @default(cuid())
+  roomId     String
+  userId     String
+  role       String    @default("member") // "owner" | "member"
+  joinedAt   DateTime  @default(now())
+  lastReadAt DateTime  @default(now()) // last time this member read the room — powers unread counts
+  room       StudyRoom @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([roomId, userId])
+  @@index([userId])
+  @@map("study_room_members")
+}
+
+model RoomMessage {
+  id        String         @id @default(cuid())
+  roomId    String
+  senderId  String
+  content   String
+  type      String         @default("text") // "text" | "code" | "system"
+  createdAt DateTime       @default(now())
+  room      StudyRoom      @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  sender    User           @relation("RoomMessages", fields: [senderId], references: [id], onDelete: Cascade)
+  reactions RoomReaction[]
+
+  @@index([roomId, createdAt])
+  @@index([senderId])
+  @@map("room_messages")
+}
+
+// Emoji reactions on a room message. One row per (message, user, emoji) — the
+// @@unique makes reacting idempotent and toggling a delete.
+model RoomReaction {
+  id        String      @id @default(cuid())
+  messageId String
+  userId    String
+  emoji     String
+  createdAt DateTime    @default(now())
+  message   RoomMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
+
+  @@unique([messageId, userId, emoji])
+  @@index([messageId])
+  @@map("room_reactions")
+}
+
+// ─── Games / Mini-games ─────────────────────────────────────────────────────
+model GameScore {
+  id        String   @id @default(cuid())
+  userId    String
+  game      String // "2048" (future-proof for more games)
+  bestScore Int      @default(0)
+  bestTile  Int      @default(0) // highest tile reached (2048, 4096…)
+  plays     Int      @default(0)
+  updatedAt DateTime @updatedAt
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, game])
+  @@index([game, bestScore])
+  @@map("game_scores")
+}
+
+// Badges a user has redeemed with coins (badge ids validated against a fixed set).
+model UserBadge {
+  id        String   @id @default(cuid())
+  userId    String
+  badgeId   String
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, badgeId])
+  @@index([userId])
+  @@map("user_badges")
+}
+
+// ─── AI RAG knowledge base (docs/OWN_LLM_PLAN.md Phase 4) ────────────────────
+// Chunked + embedded corpus (problem statements, accepted solutions, hint pairs)
+// for retrieval-augmented hints. `embedding` is pgvector — not exposed by the
+// Prisma client; read/write it via raw SQL in services/ai-rag/ai-rag.service.ts.
+
+enum AiChunkSource {
+  problem_statement
+  solution
+  hint_pair
+}
+
+model AiKnowledgeChunk {
+  id         String                      @id // deterministic: "<sourceType>:<sourceId>:<chunkIndex>"
+  sourceType AiChunkSource
+  sourceId   String
+  platform   String?
+  content    String
+  embedding  Unsupported("vector(768)")?
+  createdAt  DateTime                    @default(now())
+
+  @@index([sourceType, sourceId])
+  @@map("ai_knowledge_chunks")
+}
+
+// ── Roadmap (Striver-A2Z-style DSA sheets) ──────────────────────────────────
+// Sheet + gate-test content is a static seed in src/data/roadmap/*; only the
+// user's chosen level, unlocks, and per-item progress live in the DB.
+model RoadmapProfile {
+  userId         String   @id
+  activeSheet    String   @default("gfg_core") // e.g. gfg_core, striver_sde, neetcode_150
+  prefLang       String   @default("python")
+  level          String   @default("beginner") // beginner | intermediate | pro
+  unlockedLevels String[] @default([])          // levels cleared via gate test, e.g. ["pro"]
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@map("roadmap_profiles")
+}
+
+model RoadmapProgress {
+  id      String   @id @default(cuid())
+  userId  String
+  itemKey String // stable problem key from the seed sheet
+  doneAt  DateTime @default(now())
+
+  @@unique([userId, itemKey])
+  @@index([userId])
+  @@map("roadmap_progress")
+}

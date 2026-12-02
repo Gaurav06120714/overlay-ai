@@ -1,0 +1,6 @@
+# Overlay security.txt (RFC 9116)
+Contact: https://github.com/Gaurav06120714/overlay-ai/security/advisories/new
+Expires: 2027-12-01T00:00:00.000Z
+Preferred-Languages: en
+Canonical: https://overlayai.dev/.well-known/security.txt
+Policy: https://overlayai.dev/security
