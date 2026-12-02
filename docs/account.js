@@ -73,7 +73,8 @@
           <a href="${DMG}" role="menuitem">Download Overlay for Mac</a>
           <a href="${ZIP}" role="menuitem">Download the browser extension</a>
           <a href="/#ext-install" role="menuitem">Pair the extension with the app</a>
-          <a href="/#coding-hub" role="menuitem">Your coding hub</a>
+          <a href="https://codevault-ig6c.onrender.com/login" role="menuitem">Open your coding hub</a>
+          <a href="/app.html" role="menuitem">Practise interviews with AI</a>
           <a href="/#features" role="menuitem">All features</a>
         </div>
         <div class="acct-steps">
