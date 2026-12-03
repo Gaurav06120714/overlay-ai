@@ -1,8 +1,8 @@
 // Lifecycle mails from hello@overlayai.dev: welcome on sign-up, thanks when someone downloads the Mac app or
 // connects it, and a review request a few days after sign-up. Each is sent at most once per person (Redis
 // keys), never blocks the request that triggered it, and does nothing when mail isn't configured.
-import nodemailer from 'nodemailer';
 import { env } from '../config/env';
+import { createMailTransport } from '../lib/mailTransport';
 import logger from '../lib/logger';
 import { redis } from '../lib/redis';
 import { adminPrisma } from '../lib/prisma';
@@ -10,14 +10,7 @@ import { adminPrisma } from '../lib/prisma';
 const SITE = 'https://overlayai.dev';
 const DMG = 'https://github.com/Gaurav06120714/overlay-ai/releases/latest/download/Overlay.dmg';
 
-const transport = env.SMTP_HOST
-  ? nodemailer.createTransport({
-      host: env.SMTP_HOST,
-      port: env.SMTP_PORT ? Number(env.SMTP_PORT) : 587,
-      secure: env.SMTP_SECURE ? env.SMTP_SECURE === 'true' : env.SMTP_PORT === '465',
-      ...(env.SMTP_USER && env.SMTP_PASS ? { auth: { user: env.SMTP_USER, pass: env.SMTP_PASS } } : {}),
-    })
-  : null;
+const transport = createMailTransport();
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
@@ -87,8 +80,8 @@ export const MAILS = {
 
 /** Sends one lifecycle mail at most once per person. Never throws. */
 export async function sendOnce(kind: keyof typeof MAILS, userId: string): Promise<boolean> {
-  // "mail2:" — every "mail:" mark was left by a send that failed before SMTP_PASS existed, so start fresh.
-  const key = `mail2:${kind}:${userId}`;
+  // "mail3:" — older "mail:"/"mail2:" marks were left by sends that never went out (no key, then blocked SMTP).
+  const key = `mail3:${kind}:${userId}`;
   let claimed = false;
   try {
     if (!transport || !env.SMTP_PASS) return false;

@@ -1,4 +1,4 @@
-import nodemailer from 'nodemailer';
+import { createMailTransport } from '../lib/mailTransport';
 import { env } from '../config/env';
 import logger from '../lib/logger';
 
@@ -11,14 +11,7 @@ import logger from '../lib/logger';
  * reads outside it.
  */
 export class MailerService {
-  private static transporter = env.SMTP_HOST
-    ? nodemailer.createTransport({
-        host: env.SMTP_HOST,
-        port: env.SMTP_PORT ? Number(env.SMTP_PORT) : 587,
-        secure: env.SMTP_SECURE ? env.SMTP_SECURE === 'true' : env.SMTP_PORT === '465',
-        ...(env.SMTP_USER && env.SMTP_PASS ? { auth: { user: env.SMTP_USER, pass: env.SMTP_PASS } } : {}),
-      })
-    : null;
+  private static transporter = createMailTransport();
 
   static async sendMagicLinkEmail(toEmail: string, loginUrl: string): Promise<void> {
     if (!this.transporter) {
