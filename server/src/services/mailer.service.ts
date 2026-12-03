@@ -30,13 +30,15 @@ export class MailerService {
 
     const from = env.MAIL_FROM || env.SMTP_FROM || '"Overlay" <noreply@overlayai.dev>';
     const subject = 'Your Overlay sign-in link';
-    // Same written-letter layout as the other mails (lifecycleMail.service): no banner or button image.
+    // Same card layout as the other mails (lib/mailLayout).
     const { html, text } = render({
       subject,
+      title: 'Sign in to Overlay',
       preview: 'Your sign-in link. It works once, for 15 minutes.',
-      paragraphs: [
-        'Here’s the link to sign in to your Overlay account. It works once and expires in 15 minutes.',
-        `<a href="${loginUrl}" style="color:#2B45D4;word-break:break-all">${loginUrl.replace(/&/g, '&amp;')}</a>`,
+      paragraphs: ['Press the button to sign in to your Overlay account. The link works once and expires in 15 minutes.'],
+      button: { label: 'Sign in to Overlay', href: loginUrl },
+      closing: [
+        `<span style="font-size:13px;color:#6B7180">Button not working? Paste this link into your browser:<br><a href="${loginUrl.replace(/&/g, '&amp;')}" style="color:#2B45D4;word-break:break-all">${loginUrl.replace(/&/g, '&amp;')}</a></span>`,
         'If you didn’t ask for this, you can ignore this mail. Nobody can sign in without the link, and your account is safe.',
       ],
     }, '');

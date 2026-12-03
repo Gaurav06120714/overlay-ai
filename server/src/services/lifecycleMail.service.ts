@@ -134,10 +134,15 @@ export async function sendSignInAlert(userId: string, userAgent?: string | null)
     const progress = await progressLine(userId);
     const m: Mail = {
       subject: 'You signed in to Overlay',
+      title: 'New sign-in to your account',
       preview: `New sign-in on ${device(userAgent)} at ${when}.`,
       paragraphs: [
-        `Your Overlay account was just signed in on <b>${esc(device(userAgent))}</b> at <b>${when}</b>.`,
-        `If this was you, there’s nothing to do. If it wasn’t, open <a href="${SITE}/settings#extsessions" style="${A}">Settings → Signed-in apps and devices</a>, sign out every device, and sign in again with Google.`,
+        'We noticed a new sign-in to your Overlay account.',
+      ],
+      details: [['Device', device(userAgent)], ['Time', when]],
+      closing: [
+        'If this was you, there’s nothing to do.',
+        `If it wasn’t, open <a href="${SITE}/settings#extsessions" style="${A}">Settings → Signed-in apps and devices</a>, sign out every device, and sign in again with Google.`,
         ...(progress ? [progress] : []),
       ],
       list: WHATS_NEW,
