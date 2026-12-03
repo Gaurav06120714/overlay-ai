@@ -35,6 +35,14 @@ describe('free AI chain', () => {
     expect(seen).not.toContain('openai/gpt-oss-120b');
   });
 
+  it('sends provider-specific fields (NVIDIA: thinking off, which is 2–5× faster)', async () => {
+    let body: Record<string, unknown> = {};
+    const fetchFn = (async (_u: string, init: RequestInit) => { body = JSON.parse(String(init.body)); return ok('fast'); }) as typeof fetch;
+    const r = await chainComplete(msgs, { env: { NVIDIA_API_KEY: 'n' }, fetchFn });
+    expect(r.by).toBe('NVIDIA/nvidia/nemotron-3.5-lightning-30b-a3b');
+    expect(body.chat_template_kwargs).toEqual({ enable_thinking: false });
+  });
+
   it('skips a provider whose key is rejected or unpaid, and reports everything when all fail', async () => {
     const fetchFn = (async () => new Response('{}', { status: 402 })) as unknown as typeof fetch;
     await expect(chainComplete(msgs, { env: { MISTRAL_API_KEY: 'x' }, fetchFn })).rejects.toBeInstanceOf(ChainError);

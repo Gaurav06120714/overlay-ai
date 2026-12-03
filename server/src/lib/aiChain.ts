@@ -7,13 +7,17 @@
 // <NAME>_MODELS="a,b" without a code change, since free model lists change often.
 
 export interface ChatMessage { role: 'system' | 'user' | 'assistant'; content: string }
-export interface Provider { name: string; baseURL: string; keyEnv: string; models: string[] }
+/** `extra`: provider-specific request fields (e.g. NVIDIA's thinking switch). */
+export interface Provider { name: string; baseURL: string; keyEnv: string; models: string[]; extra?: Record<string, unknown> }
 
 export const PROVIDERS: Provider[] = [
   { name: 'Groq', baseURL: 'https://api.groq.com/openai/v1', keyEnv: 'GROQ_API_KEY', models: ['openai/gpt-oss-120b', 'openai/gpt-oss-20b'] },
   { name: 'Cerebras', baseURL: 'https://api.cerebras.ai/v1', keyEnv: 'CEREBRAS_API_KEY', models: ['gpt-oss-120b', 'llama-3.3-70b'] },
   { name: 'Gemini', baseURL: 'https://generativelanguage.googleapis.com/v1beta/openai', keyEnv: 'GEMINI_API_KEY', models: ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'] },
-  { name: 'NVIDIA', baseURL: 'https://integrate.api.nvidia.com/v1', keyEnv: 'NVIDIA_API_KEY', models: ['nvidia/nemotron-3.5-lightning-30b-a3b', 'nvidia/nemotron-3.5-bolt-e4b', 'minimaxai/minimax-m3.1-flash'] },
+  // Thinking off: measured 0.9 s instead of 4.5 s (Lightning), 0.7 s instead of 2.3 s (Bolt). Mistral Large 4 on
+  // NVIDIA's free endpoint didn't answer within 40 s, so it isn't in the chain.
+  { name: 'NVIDIA', baseURL: 'https://integrate.api.nvidia.com/v1', keyEnv: 'NVIDIA_API_KEY', models: ['nvidia/nemotron-3.5-lightning-30b-a3b', 'minimaxai/minimax-m3.1-flash', 'nvidia/nemotron-3.5-bolt-e4b'],
+    extra: { chat_template_kwargs: { enable_thinking: false } } },
   { name: 'OpenRouter', baseURL: 'https://openrouter.ai/api/v1', keyEnv: 'OPENROUTER_API_KEY', models: ['baidu/ernie-5.5-flash-preview:free', 'nvidia/nemotron-3.5-lightning:free'] },
   { name: 'Mistral', baseURL: 'https://api.mistral.ai/v1', keyEnv: 'MISTRAL_API_KEY', models: ['mistral-small-latest'] },
   { name: 'GitHub', baseURL: 'https://models.github.ai/inference', keyEnv: 'GITHUB_MODELS_TOKEN', models: ['openai/gpt-4.1-mini'] },
@@ -56,7 +60,7 @@ export async function chainComplete(
         method: 'POST',
         headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
         // At least 1,024: several free models "think" first, and a small budget is used up before any answer.
-        body: JSON.stringify({ model, messages, max_tokens: Math.max(opts.maxTokens ?? 800, 1024) }),
+        body: JSON.stringify({ ...provider.extra, model, messages, max_tokens: Math.max(opts.maxTokens ?? 800, 1024) }),
         signal: AbortSignal.timeout(opts.timeoutMs ?? 15000),
       });
       if (!res.ok) {
