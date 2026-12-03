@@ -99,7 +99,7 @@ const envSchema = z.object({
   // Proactively warms each active user's aggregated stats so login is instant and
   // DB snapshots stay fresh. Off by default; set STATS_REFRESH_ENABLED=true to run.
   STATS_REFRESH_ENABLED: z.enum(['true', 'false']).default('false'),
-  STATS_REFRESH_CRON: z.string().default('*/30 * * * *'), // every 30 min
+  STATS_REFRESH_CRON: z.string().default('*/10 * * * *'), // every 10 min: connected platforms' data is never more than 10 min old
   STATS_REFRESH_ACTIVE_DAYS: z.coerce.number().int().positive().default(7), // only users seen in last N days
   STATS_REFRESH_BATCH: z.coerce.number().int().positive().default(25),       // max users per run (bound upstream load)
   STATS_REFRESH_STAGGER_MS: z.coerce.number().int().nonnegative().default(1500), // delay between users (avoid IP bans)

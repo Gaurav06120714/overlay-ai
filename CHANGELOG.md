@@ -12,6 +12,19 @@ Free AI with no setup:
 - Signed out, it says plainly to sign in instead of failing.
 - Ollama and your own keys still work as before, and stay the private, on-your-Mac choice.
 
+## overlayai.dev (2026-12-03)
+
+- **A welcome when you sign in:** the two halves of the Overlay mark slide together, then your first name is
+  written in with a cobalt layer passing over it. While Google answers, the halves line up and drift.
+- **New badges that show what they mean:** code for Bronze Byte, braces for Silver Syntax, crossed swords, a
+  pointer, a bug, a gear, a crown and the Overlay mark for the ranks (more laurels and a crest as the rank rises,
+  dots for the rank number); the GitHub mark, layers, a target, a trophy, a flame, 100 and people for the
+  achievements. Regenerate with `python3 scripts/make-badges.py`.
+- **Connected platforms stay fresh:** a newly connected platform is fetched straight away, and every connected
+  account is refreshed every 10 minutes (was 30).
+- **admin.overlayai.dev → Activity** now also lists sign-ins and sign-outs from Overlay for Mac, and every sign-in
+  and sign-out is written to the audit trail with its device and IP.
+
 ## 1.6.4 (2026-12-03)
 
 The ask bar in the interview popup ("Type a question and press Enter"):

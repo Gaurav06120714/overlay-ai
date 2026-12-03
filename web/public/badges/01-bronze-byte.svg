@@ -1,14 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 150 168" width="150" height="168">
-  <defs>
-    <linearGradient id="rim01bronzebyte" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F2C7A0"/><stop offset=".5" stop-color="#C1732F"/><stop offset="1" stop-color="#6F421B"/></linearGradient>
-    <radialGradient id="face01bronzebyte" cx="40%" cy="28%" r="85%"><stop offset="0" stop-color="#F2C7A0"/><stop offset=".45" stop-color="#C1732F"/><stop offset="1" stop-color="#6F421B"/></radialGradient>
-    <linearGradient id="gloss01bronzebyte" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset=".6" stop-color="#fff" stop-opacity="0"/></linearGradient>
-    <filter id="sh01bronzebyte" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="3" stdDeviation="3" flood-color="#6F421B" flood-opacity=".45"/></filter>
-  </defs>
+  <defs><linearGradient id="rim01bronzebyte" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F2C7A0"/><stop offset=".5" stop-color="#C1732F"/><stop offset="1" stop-color="#6F421B"/></linearGradient><radialGradient id="face01bronzebyte" cx="40%" cy="28%" r="85%"><stop offset="0" stop-color="#F2C7A0"/><stop offset=".45" stop-color="#C1732F"/><stop offset="1" stop-color="#6F421B"/></radialGradient><linearGradient id="gloss01bronzebyte" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset=".6" stop-color="#fff" stop-opacity="0"/></linearGradient><filter id="sh01bronzebyte" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="2.5" stdDeviation="2.5" flood-color="#6F421B" flood-opacity=".55"/></filter></defs>
   <path d="M75 6 136 28v56c0 40-27 64-61 78C41 148 14 124 14 84V28z" fill="url(#rim01bronzebyte)" stroke="#6F421B" stroke-width="2"/>
   <path d="M75 17 125 35v49c0 34-22 55-50 67-28-12-50-33-50-67V35z" fill="url(#face01bronzebyte)"/>
+  <path d="M75 24 118 40v44c0 30-19 48-43 59-24-11-43-29-43-59V40z" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="1.2"/>
   <path d="M75 17 125 35v28c-18 8-34 11-50 11s-32-3-50-11V35z" fill="url(#gloss01bronzebyte)"/>
-  <g filter="url(#sh01bronzebyte)"><text x="75" y="98.6" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-weight="800" font-size="36" fill="#fff" letter-spacing="-1">01</text></g>
-  <path d="M38 136h74l-6 10 6 10H38l6-10z" fill="#6F421B" opacity=".9"/>
-  <path transform="translate(70 146) scale(.42)" d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01z" fill="#fff"/>
+  <g filter="url(#sh01bronzebyte)"><g transform="translate(45 50) scale(2.5)" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/><line x1="14" y1="4" x2="10" y2="20"/></g></g>
+  <path d="M34 134h82l-7 11 7 11H34l7-11z" fill="#6F421B"/>
+  <path d="M34 134h82l-7 11 7 11H34l7-11z" fill="url(#gloss01bronzebyte)" opacity=".35"/>
+  <circle cx="75.0" cy="145" r="2.6" fill="#F2C7A0"/>
 </svg>

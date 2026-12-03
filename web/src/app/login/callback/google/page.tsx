@@ -3,6 +3,7 @@
 import { useEffect, useState, Suspense } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import { apiFetch } from "@/utils/api";
+import { WelcomeOverlay, welcomeDuration } from "@/components/WelcomeOverlay";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api";
 
@@ -12,6 +13,7 @@ function GoogleCallbackHandler() {
   const [status, setStatus] = useState<"loading" | "error">("loading");
   const [errorMsg, setErrorMsg] = useState("");
   const [waking, setWaking] = useState(false);
+  const [welcomeName, setWelcomeName] = useState<string | null>(null);
 
   useEffect(() => {
     const code = searchParams.get("code");
@@ -55,8 +57,10 @@ function GoogleCallbackHandler() {
           const data = await res.json().catch(() => ({}));
           throw new Error(data.message || `Authentication failed (${res.status})`);
         }
-        await res.json();
-        router.push("/dashboard");
+        const data = await res.json().catch(() => ({}));
+        const name: string = data?.user?.displayName || data?.user?.handle || "";
+        setWelcomeName(name);
+        setTimeout(() => router.push("/dashboard"), welcomeDuration(name));
       } catch (err: any) {
         // Network error (also typically a cold boot) — code still valid; retry.
         if (attempt < MAX_ATTEMPTS) {
@@ -84,6 +88,9 @@ function GoogleCallbackHandler() {
       </div>
     );
   }
+
+  if (welcomeName !== null) return <WelcomeOverlay phase="welcome" name={welcomeName} />;
+  if (!waking) return <WelcomeOverlay phase="signing" />;
 
   return (
     <div style={{ display: "flex", alignItems: "center", justifyContent: "center", minHeight: "100vh", flexDirection: "column", gap: 16 }}>

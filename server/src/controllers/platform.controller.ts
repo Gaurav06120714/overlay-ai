@@ -81,6 +81,9 @@ export class PlatformController {
       // Invalidate stats cache so the dashboard immediately updates
       StatsService.clearCache(userId);
       try { await redis.del(`stats:${userId}`); } catch { /* non-fatal */ }
+      // Fetch the new platform's data now, in the background, so the dashboard shows it within seconds
+      // instead of waiting for the next scheduled refresh (every 10 min).
+      void StatsService.getAggregatedStats(userId, true).catch((e) => logger.warn({ e, userId }, 'first stats fetch failed'));
 
       res.status(201).json(connection);
     } catch (error: any) {
