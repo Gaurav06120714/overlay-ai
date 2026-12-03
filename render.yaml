@@ -21,11 +21,11 @@ services:
         value: production
       - key: DATABASE_URL           # Neon connection string (postgresql://…neon.tech/…?sslmode=require)
         sync: false
-      # The free plan allows one Key Value per workspace, so this shares the existing one, in its own database (1).
+      # The free plan allows one Key Value per workspace (Overlay's, database 1).
       - key: REDIS_URL
         fromService:
           type: keyvalue
-          name: codevault-redis-ig6c
+          name: overlay-redis
           property: connectionString
       - key: REDIS_DB
         value: "1"
