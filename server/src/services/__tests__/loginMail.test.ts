@@ -10,7 +10,7 @@ vi.mock('../../lib/redis', () => ({
   redis: { set: vi.fn(async (k: string) => (keys.has(k) ? null : (keys.add(k), 'OK'))), del: vi.fn() },
 }));
 
-const { sendLoginMail } = await import('../lifecycleMail.service');
+import { sendLoginMail } from '../lifecycleMail.service';
 
 describe('sendLoginMail', () => {
   beforeEach(() => { sendMail.mockClear(); keys.clear(); });
