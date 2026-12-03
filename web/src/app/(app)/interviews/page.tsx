@@ -1,0 +1,132 @@
+"use client";
+
+// Practice runs and interviews synced from Overlay for Mac (scores and AI recaps, never transcripts).
+import { useEffect, useState } from "react";
+import ReactMarkdown from "react-markdown";
+import { apiFetch } from "@/utils/api";
+
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api";
+
+type Round = { question: string; score: number | null; seconds: number };
+type Item = {
+  id: string; kind: "practice" | "interview"; title: string; mode: string | null; startedAt: string;
+  durationSec: number | null; questions: number; avgScore: number | null; rounds: Round[] | null; recap: string | null;
+};
+
+const when = (iso: string) => new Date(iso).toLocaleString(undefined, { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" });
+const mins = (s: number) => (s < 60 ? `${s}s` : `${Math.round(s / 60)} min`);
+
+/** Average practice score per run, oldest → newest, as thin bars (hover for the run). */
+function Trend({ runs }: { runs: Item[] }) {
+  const pts = runs.filter((r) => r.avgScore != null).slice(0, 20).reverse();
+  if (pts.length < 2) return null;
+  const W = 600, H = 120, gap = 4, bw = Math.min(28, (W - 24 - gap * (pts.length - 1)) / pts.length);
+  return (
+    <section className="panel">
+      <h2 className="h">Practice score over time</h2>
+      <svg viewBox={`0 -14 ${W} ${H + 18}`} width="100%" role="img" aria-label="Average practice score per run, out of 10">
+        {[0, 5, 10].map((v) => (
+          <g key={v}>
+            <line x1={0} x2={W} y1={H - (v / 10) * H} y2={H - (v / 10) * H} stroke="var(--border)" strokeWidth={1} />
+            <text x={W} y={H - (v / 10) * H - 3} textAnchor="end" fontSize={10} fill="var(--faint)">{v}</text>
+          </g>
+        ))}
+        {pts.map((r, i) => {
+          const h = Math.max(2, ((r.avgScore as number) / 10) * H);
+          return (
+            <rect key={r.id} x={i * (bw + gap)} y={H - h} width={bw} height={h} rx={4} fill="var(--brand)">
+              <title>{`${r.title}, ${when(r.startedAt)}: ${r.avgScore}/10`}</title>
+            </rect>
+          );
+        })}
+      </svg>
+    </section>
+  );
+}
+
+export default function InterviewsPage() {
+  const [items, setItems] = useState<Item[] | null>(null);
+  const [error, setError] = useState("");
+  const [open, setOpen] = useState<string | null>(null);
+
+  useEffect(() => {
+    apiFetch(`${API_URL}/interviews`, { credentials: "include" })
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
+      .then((d) => setItems(d.items || []))
+      .catch(() => { setError("Couldn't load your sessions. Refresh to try again."); setItems([]); });
+  }, []);
+
+  const remove = async (id: string) => {
+    if (!window.confirm("Remove this from the website? The copy on your Mac stays.")) return;
+    const r = await apiFetch(`${API_URL}/interviews/${id}`, { method: "DELETE", credentials: "include" });
+    if (r.ok) setItems((prev) => (prev || []).filter((i) => i.id !== id));
+  };
+
+  const practice = (items || []).filter((i) => i.kind === "practice");
+  const scored = practice.filter((p) => p.avgScore != null).slice(0, 10);
+  const recent = scored.length ? Math.round((scored.reduce((t, p) => t + (p.avgScore as number), 0) / scored.length) * 10) / 10 : null;
+  const answered = practice.reduce((t, p) => t + p.questions, 0);
+
+  return (
+    <div style={{ maxWidth: 860, width: "100%", margin: "0 auto", display: "flex", flexDirection: "column", gap: 14 }}>
+      {items === null ? (
+        <section className="panel"><div style={{ padding: "28px 14px", textAlign: "center", color: "var(--muted)", fontSize: 14 }}>Loading…</div></section>
+      ) : items.length === 0 ? (
+        <section className="panel">
+          <div style={{ padding: "40px 18px", textAlign: "center", color: "var(--muted)", fontSize: 14, lineHeight: 1.6 }}>
+            {error || (
+              <>
+                <div style={{ fontWeight: 700, color: "var(--ink)", fontSize: 16, marginBottom: 6 }}>No interviews or practice yet</div>
+                Do a practice interview in Overlay for Mac while signed in, and your scores show up here.<br />
+                Only scores, the questions and AI recaps are sent, never transcripts or audio.
+                <div style={{ marginTop: 14 }}><a className="btn" href="/download">Get Overlay for Mac</a></div>
+              </>
+            )}
+          </div>
+        </section>
+      ) : (
+        <>
+          <div className="stats">
+            <div className="stat"><div className="l">Average score, last {scored.length || 10} practice runs</div><div className="n">{recent ?? "—"}{recent != null && <span style={{ fontSize: 15, color: "var(--muted)" }}> / 10</span>}</div></div>
+            <div className="stat"><div className="l">Practice questions answered</div><div className="n">{answered}</div><div className="d">in {practice.length} run{practice.length === 1 ? "" : "s"}</div></div>
+            <div className="stat"><div className="l">Real interviews</div><div className="n">{items.length - practice.length}</div></div>
+          </div>
+          <Trend runs={practice} />
+          <section className="panel" style={{ padding: 0, overflow: "hidden" }}>
+            <h2 className="h" style={{ padding: "14px 16px 0" }}>History</h2>
+            {items.map((i) => (
+              <div key={i.id} style={{ borderBottom: "1px solid var(--border)" }}>
+                <button type="button" onClick={() => setOpen(open === i.id ? null : i.id)} aria-expanded={open === i.id}
+                  style={{ display: "flex", width: "100%", alignItems: "center", gap: 12, padding: "14px 16px", background: "none", border: 0, cursor: "pointer", textAlign: "left", font: "inherit", color: "inherit" }}>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ fontWeight: 600, fontSize: 14 }}>{i.title}</div>
+                    <div style={{ fontSize: 12.5, color: "var(--muted)", marginTop: 2 }}>
+                      {when(i.startedAt)} · {i.questions} question{i.questions === 1 ? "" : "s"}{i.durationSec ? ` · ${mins(i.durationSec)}` : ""}
+                    </div>
+                  </div>
+                  {i.avgScore != null && <span className="tag">{i.avgScore}/10</span>}
+                  {i.kind === "interview" && i.recap && <span className="tag">Recap</span>}
+                  <span aria-hidden="true" style={{ color: "var(--faint)" }}>{open === i.id ? "▴" : "▾"}</span>
+                </button>
+                {open === i.id && (
+                  <div style={{ padding: "0 16px 16px", fontSize: 13.5 }}>
+                    {i.rounds?.length ? (
+                      <ol style={{ margin: 0, paddingLeft: 20, display: "flex", flexDirection: "column", gap: 6 }}>
+                        {i.rounds.map((r, n) => (
+                          <li key={n}>{r.question} <span style={{ color: "var(--muted)" }}>· {r.score != null ? `${r.score}/10` : "not scored"} · {mins(r.seconds)}</span></li>
+                        ))}
+                      </ol>
+                    ) : null}
+                    {i.recap ? <div style={{ lineHeight: 1.55 }}><ReactMarkdown>{i.recap}</ReactMarkdown></div> : null}
+                    {!i.rounds?.length && !i.recap && <div style={{ color: "var(--muted)" }}>No recap yet. Open the session in Overlay for Mac and press AI recap.</div>}
+                    <button className="btn" type="button" style={{ marginTop: 12 }} onClick={() => remove(i.id)}>Remove from website</button>
+                  </div>
+                )}
+              </div>
+            ))}
+          </section>
+        </>
+      )}
+    </div>
+  );
+}

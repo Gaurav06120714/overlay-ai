@@ -12,6 +12,7 @@ import { latestRelease, isNewer, downloadDmg, installFromDmg, currentBundle, rem
 import { startBridge, problemContext, BRIDGE_PORT, type Problem } from "./bridge";
 import { loadLibrary, matchSolved, solutionContext, type Library } from "./library";
 import { SITE, signInUrl, takeState, exchange, whoAmI, revoke } from "./account";
+import { collect, push, type SyncState } from "./sync";
 import crypto from "node:crypto";
 
 app.setName("Overlay"); // keeps settings in ~/Library/Application Support/Overlay for dev and packaged builds
@@ -184,6 +185,7 @@ function endInterview() {
   refreshTray();
   showHome();
   notifyUpdate(); // one that arrived during the interview
+  scheduleSync();
   // Nothing said and nothing asked means no session file: don't point the main window at a missing one.
   toHome("interview-ended", fs.existsSync(path.join(sessionsDir(), file)) ? file : null);
 }
@@ -346,6 +348,7 @@ ipcMain.handle("settings:set", (_e, patch: Partial<Settings>) => {
   const s = updateSettings(patch);
   if (patch.opacity !== undefined && alive(overlay)) overlay.setOpacity(s.opacity);
   if (patch.showTray !== undefined) refreshTray();
+  if (patch.syncSessions) scheduleSync(0);
   if (patch.provider !== undefined || patch.ollamaModel !== undefined) warmUp();
   toHome("settings-changed", s); toOverlay("settings-changed", s);
   return s;
@@ -493,6 +496,7 @@ ipcMain.handle("practice:record", (_e, run: PracticeRun) => {
   all.push(clean);
   fs.mkdirSync(path.dirname(historyFile()), { recursive: true });
   fs.writeFileSync(historyFile(), JSON.stringify(all.slice(-500)));
+  scheduleSync();
   return true;
 });
 ipcMain.handle("practice:history", () => readHistory());
@@ -529,6 +533,7 @@ ipcMain.handle("sessions:recap", async (_e, name: string) => {
     const by = await streamAnswer({ transcript: [], prompt: { system: RECAP_SYSTEM, user: md } }, { settings: getSettings(), key: getKey },
       t => { recap += t; toHome("recap:chunk", t); }, new AbortController().signal);
     fs.writeFileSync(file, `${md.trimEnd()}\n\n## Recap\n_${by}_\n\n${recap}\n`);
+    scheduleSync();
     return { by };
   });
 });
@@ -608,9 +613,32 @@ async function finishSignIn(state: string, code: string): Promise<string> {
     toHome("account", accountInfo());
     showHome();
     toHome("library", await refreshLibrary());
+    scheduleSync();
     return "";
   } catch (e) { return (e as Error).message; }
 }
+
+// Practice scores and interview recaps → the account, so overlayai.dev/interviews shows them (see sync.ts).
+const syncFile = () => path.join(app.getPath("userData"), "sync-state.json");
+let syncTimer: NodeJS.Timeout | undefined;
+let syncStatus: { at: number; sent: number; error: string } | null = null;
+function scheduleSync(delay = 5000) {
+  clearTimeout(syncTimer);
+  syncTimer = setTimeout(runSync, delay);
+  syncTimer.unref();
+}
+async function runSync() {
+  const s = getSettings(), token = getKey("library");
+  if (!s.account || !s.syncSessions || !token) return;
+  let state: SyncState = { account: "", sent: {} };
+  try { state = JSON.parse(fs.readFileSync(syncFile(), "utf8")); } catch { /* first sync */ }
+  const r = await push(SITE, token, s.account.email || s.account.handle, collect(sessionsDir(), readHistory()), state);
+  try { fs.writeFileSync(syncFile(), JSON.stringify(r.state)); } catch { /* resent next time: harmless */ }
+  syncStatus = { at: Date.now(), sent: r.sent, error: r.error ?? "" };
+  if (r.error) console.warn("[sync]", r.error);
+  toHome("sync", syncStatus);
+}
+ipcMain.handle("sync:status", () => syncStatus);
 ipcMain.handle("account:sign-out", async () => {
   const token = getKey("library");
   if (token && getSettings().account) await revoke(token);
@@ -729,6 +757,7 @@ app.whenReady().then(() => {
   setInterval(() => checkUpdates(), 6 * 60 * 60 * 1000).unref();
   startBrowserBridge();
   refreshLibrary();
+  scheduleSync(15000); // anything recorded while offline or before this version
   moveToGeneralModel();
 });
 app.on("activate", showHome); // Dock icon click

@@ -23,11 +23,10 @@ export const RELEASE = {
   id: '1.6.6',
   subject: 'New in Overlay: free AI with no setup, faster answers, Study Buddy',
   items: [
+    '<b>Your interview progress on overlayai.dev.</b> Signed in to the Mac app, your practice scores and interview recaps show on the new <b>Interviews</b> page, with a chart of how your score is moving. Transcripts never leave your Mac.',
     '<b>Free AI with nothing to set up.</b> In the Mac app, sign in with Google and choose <b>Overlay cloud</b> under AI models. No key, no download.',
     '<b>Faster answers.</b> Answers now appear word by word as they’re written, and each one shows the question it answers.',
-    '<b>Study Buddy</b> on overlayai.dev: a study-only chat that knows your solved problems and helps with DSA, CS subjects and interview prep.',
-    '<b>AI Coach</b> on the Analytics page picks the three topics to practise next from your own history.',
-  ],
+    '<b>Study Buddy</b> on overlayai.dev: a study-only chat that knows your solved problems and helps with DSA, CS subjects and interview prep.',  ],
 };
 export const WHATS_NEW = { title: 'What’s new in Overlay', items: RELEASE.items };
 

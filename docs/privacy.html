@@ -28,7 +28,7 @@
   </div>
 </header>
 <main class="wrap doc">
-  <div class="intro"><h1>Privacy policy</h1><p class="lede">Last updated 2 December 2026. Short version: Overlay keeps your data on your own Mac, and the website keeps your sign-in in your own browser.</p></div>
+  <div class="intro"><h1>Privacy policy</h1><p class="lede">Last updated 3 December 2026. Short version: Overlay keeps your recordings and transcripts on your own Mac, and the website keeps your sign-in in your own browser.</p></div>
 
   <h2>Sign in with Google on overlayai.dev</h2>
   <p>When you sign in, Google shares your <b>name, email address and profile photo</b> with the website. They create your Overlay account, which keeps you signed in across every page of overlayai.dev (the home page, the coding hub, practice). We don't ask Google for any other access to your account, and we never sell or share this information.</p>
@@ -42,11 +42,13 @@
 
   <h2>The Overlay app</h2>
   <ul>
-    <li>Audio, transcripts, screenshots, your resume, answers and saved sessions stay on your Mac.</li>
-    <li>With Ollama and local whisper (the default), nothing about an interview leaves your Mac.</li>
+    <li>Audio, transcripts, screenshots, your resume and the answers stay on your Mac.</li>
+    <li>With Ollama and local whisper, and signed out, nothing about an interview leaves your Mac.</li>
+    <li>Signed in to your Overlay account, the app sends your practice results (each question, its score and the time you took) and, for each interview, its date, the company, how many questions were answered and the AI recap, so <a href="/interviews">overlayai.dev/interviews</a> can show your progress. Never the transcript, the answers or audio. Turn it off in the app under General; remove any of them on the website.</li>
+    <li>If you choose Overlay cloud, the text needed for each answer goes to the Overlay server, which passes it to a free AI service (Groq, Gemini, NVIDIA, OpenRouter or Mistral) to write the answer. The server doesn't store it.</li>
     <li>If you choose a cloud AI (Gemini, Groq, OpenRouter, ChatGPT or Claude) or Speechmatics, the text, audio or screenshot needed for each answer goes to that provider with your own key, under their privacy policy.</li>
     <li>The update check asks GitHub for the latest version number. You can turn it off in General.</li>
-    <li>"Your solved problems", if you connect it, downloads your own solutions from the server you enter. Nothing about your interview is sent there.</li>
+    <li>"Your solved problems", if you connect it, downloads your own solutions from the server you enter. Apart from the scores and recaps above, nothing about your interview is sent there.</li>
   </ul>
 
   <h2>The browser extension</h2>

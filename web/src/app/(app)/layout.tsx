@@ -109,6 +109,10 @@ export default function AppLayout({
             <svg className="ico"><use href="#ic-analytics"/></svg>
             Analytics
           </Link>
+          <Link href="/interviews" className={pathname === "/interviews" ? "active" : ""}>
+            <svg className="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><line x1="12" y1="18" x2="12" y2="21"/></svg>
+            Interviews
+          </Link>
           <Link href="/codecontest" className={pathname === "/codecontest" ? "active" : ""}>
             <svg className="ico"><use href="#ic-trophy"/></svg>
             CodeContest
@@ -190,6 +194,7 @@ export default function AppLayout({
             if (pathname === "/overview") title = "Overview";
             else if (pathname === "/analytics") title = "Analytics";
             else if (pathname === "/codecontest") title = "CodeContest";
+            else if (pathname === "/interviews") title = "Interviews";
             else if (pathname === "/compiler") title = "Compiler";
             else if (pathname === "/roadmap") title = "Roadmap";
             else if (pathname === "/studyrooms") title = "Study Rooms";

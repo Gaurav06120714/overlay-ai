@@ -113,6 +113,10 @@ export class SettingsService {
         connections: {
           select: { platform: true, username: true, syncEnabled: true, tokenStatus: true, createdAt: true },
         },
+        interviewSessions: {
+          select: { kind: true, title: true, mode: true, startedAt: true, durationSec: true, questions: true, avgScore: true, rounds: true, recap: true },
+          orderBy: { startedAt: 'desc' },
+        },
       },
     });
     if (!user) throw new Error('User not found');

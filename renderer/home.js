@@ -521,6 +521,8 @@ $("checkNow").onclick = async () => {
 async function renderGeneral() {
   await refreshInfo();
   $("checkUpdates").checked = S.checkUpdates;
+  $("syncSessions").checked = S.syncSessions;
+  showSync(await overlay.syncStatus());
   $("hiddenFromCapture").checked = S.hiddenFromCapture;
   $("showTray").checked = S.showTray;
   $("opacity").value = S.opacity;
@@ -583,6 +585,12 @@ $("signOut").onclick = async () => {
   $("signOut").disabled = false;
 };
 $("openHub").onclick = () => overlay.openUrl(`${site}/dashboard`);
+$("openInterviews").onclick = e => { e.preventDefault(); overlay.openUrl(`${site}/interviews`); };
+$("syncSessions").onchange = () => set({ syncSessions: $("syncSessions").checked });
+function showSync(st) {
+  $("syncState").textContent = !st ? "" : st.error ? `· Couldn't sync just now (${st.error}); it tries again later.` : `· Synced ${new Date(st.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`;
+}
+overlay.on("sync", st => { if (page === "general") showSync(st); });
 
 // ---- browser extension ----
 const ago = t => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? "just now" : m < 60 ? `${m} min ago` : `${Math.round(m / 60)} h ago`; };

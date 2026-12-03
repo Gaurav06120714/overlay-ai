@@ -1,0 +1,94 @@
+// Sends interviews and practice runs to the signed-in overlayai.dev account, so the website can show progress.
+// Only scores, question text and the AI recap go up: never the transcript, the answers or audio.
+// Plain Node (no Electron imports) so tests can run it directly.
+import crypto from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+
+export interface SyncItem {
+  clientId: string; kind: "practice" | "interview"; title: string; mode?: string | null; startedAt: number;
+  durationSec?: number | null; questions: number; avgScore?: number | null;
+  rounds?: { question: string; score: number | null; seconds: number }[] | null; recap?: string | null;
+}
+export type PracticeRun = { id: string; started: number; mode: string; rounds: { question: string; score: number | null; seconds: number }[] };
+/** What was already sent, per account: clientId → hash of what was sent. */
+export type SyncState = { account: string; sent: Record<string, string> };
+
+const PRACTICE_TITLE: Record<string, string> = { general: "Practice interview", coding: "Coding practice", behavioral: "Behavioral practice" };
+
+export function practiceItem(r: PracticeRun): SyncItem | null {
+  if (!r.rounds?.length) return null;
+  const scored = r.rounds.map(x => x.score).filter((s): s is number => typeof s === "number");
+  return {
+    clientId: `p:${r.id}`, kind: "practice", title: PRACTICE_TITLE[r.mode] ?? "Practice interview", mode: r.mode,
+    startedAt: Math.round(r.started), questions: r.rounds.length,
+    durationSec: Math.round(r.rounds.reduce((t, x) => t + (x.seconds || 0), 0)),
+    avgScore: scored.length ? Math.round((scored.reduce((a, b) => a + b, 0) / scored.length) * 10) / 10 : null,
+    rounds: r.rounds.map(x => ({ question: x.question.slice(0, 400), score: x.score, seconds: Math.round(x.seconds) })),
+  };
+}
+
+/**
+ * An interview session file ("2026-12-02 12-18 Acme.md") → its date, company, number of questions answered and the
+ * AI recap. Practice session files are skipped (practice comes from the practice history, with scores), and so is a
+ * session with nothing answered and no recap.
+ */
+export function interviewItem(name: string, md: string, mtime: number): SyncItem | null {
+  const m = name.match(/^(\d{4})-(\d\d)-(\d\d) (\d\d)-(\d\d)(?: (.*?))?(?: \(\d+\))?\.md$/);
+  const label = (m?.[6] ?? "").trim();
+  if (/^Practice\b/.test(label)) return null;
+  const [body, recapPart = ""] = md.split("\n## Recap\n");
+  const questions = (body.match(/^### \d+\./gm) ?? []).length;
+  const recap = recapPart.replace(/^_[^\n]*_\n/, "").trim().slice(0, 12000);
+  if (!questions && !recap) return null;
+  const startedAt = m ? new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]).getTime() : Math.round(mtime);
+  return {
+    clientId: `s:${name}`.slice(0, 200), kind: "interview",
+    title: label && label !== "Interview" ? `Interview · ${label}`.slice(0, 120) : "Interview",
+    startedAt, questions, recap: recap || null,
+  };
+}
+
+/** Everything that could be synced: practice runs plus interview files in the sessions folder. */
+export function collect(sessionsDir: string, history: PracticeRun[]): SyncItem[] {
+  const items = history.map(practiceItem).filter((x): x is SyncItem => !!x);
+  let files: string[] = [];
+  try { files = fs.readdirSync(sessionsDir).filter(f => f.endsWith(".md")); } catch { /* no sessions yet */ }
+  for (const f of files) {
+    try {
+      const p = path.join(sessionsDir, f);
+      const it = interviewItem(f, fs.readFileSync(p, "utf8"), fs.statSync(p).mtimeMs);
+      if (it) items.push(it);
+    } catch { /* unreadable file: skip */ }
+  }
+  return items;
+}
+
+const hash = (i: SyncItem) => crypto.createHash("sha1").update(JSON.stringify(i)).digest("hex");
+
+/** The items that are new or changed since they were last sent for this account. */
+export function pending(items: SyncItem[], state: SyncState, account: string): SyncItem[] {
+  const sent = state.account === account ? state.sent : {};
+  return items.filter(i => sent[i.clientId] !== hash(i));
+}
+
+/** Sends pending items in batches of 50. Returns the new state; stops at the first failed batch (retried later). */
+export async function push(site: string, token: string, account: string, items: SyncItem[], state: SyncState,
+  fetchImpl: typeof fetch = fetch): Promise<{ state: SyncState; sent: number; error?: string }> {
+  const next: SyncState = { account, sent: state.account === account ? { ...state.sent } : {} };
+  const todo = pending(items, state, account);
+  let sent = 0;
+  for (let i = 0; i < todo.length; i += 50) {
+    const batch = todo.slice(i, i + 50);
+    try {
+      const r = await fetchImpl(`${site}/api/interviews/sync`, {
+        method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ items: batch }), signal: AbortSignal.timeout(20000),
+      });
+      if (!r.ok) return { state: next, sent, error: `HTTP ${r.status}` };
+    } catch (e) { return { state: next, sent, error: (e as Error).message }; }
+    for (const it of batch) next.sent[it.clientId] = hash(it);
+    sent += batch.length;
+  }
+  return { state: next, sent };
+}

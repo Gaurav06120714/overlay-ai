@@ -41,7 +41,7 @@ are optional.
 | ![AI models](docs/screenshots/2-models.png) | ![Session with AI recap](docs/screenshots/5-session-recap.png) |
 
 - **macOS 13+, Apple Silicon** (M1 or newer). Intel Macs: build from source.
-- Electron 45 + TypeScript. No account, no telemetry, no server of ours.
+- Electron 45 + TypeScript. No account needed, no telemetry.
 
 ---
 
@@ -268,7 +268,8 @@ More in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 | Cloud API (Gemini, Groq, OpenRouter, ChatGPT) or Claude | For each answer: the recent transcript (24 lines), your name/role/company, resume, job description and any screenshot you add. For a recap: that session's text. For likely questions and practice: your profile, resume, job description, the question and your answer. |
 | Speechmatics | Live audio from your mic and system audio while an interview runs. |
 | Browser extension | Nothing leaves your Mac: it sends the problem to the Overlay app over `127.0.0.1:17321` only, with the pairing key. Web pages can't use that port (Overlay refuses any web-page origin, unknown hosts and wrong keys). |
-| Your solved problems | Overlay *downloads* your solutions and practice record from the server you entered, with your token. It sends nothing about the interview there. |
+| Your solved problems | Overlay *downloads* your solutions and practice record from the server you entered, with your token. |
+| Signed in to overlayai.dev | Practice results (question, score, time) and, per interview, its date, company, number of questions and AI recap, shown at overlayai.dev/interviews. Never the transcript, answers or audio. Off switch in General. |
 
 The microphone and system audio are only captured while an interview runs, and the microphone (not system
 audio) while you answer out loud on the Practice page. Practice voice answers always use local whisper.

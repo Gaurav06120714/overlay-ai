@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.6.7 (2026-12-03)
+
+Your interview progress on the website:
+
+- **Signed in, practice scores and interview recaps show up on overlayai.dev → Interviews**: your average score,
+  a chart of practice scores over time, and every practice run (each question, its score and time) and interview
+  (date, company, questions answered, the AI recap). Sent a few seconds after a practice round, an interview or a
+  recap, and once at launch for anything older.
+- **Never the transcript, the answers or audio.** Turn it off under General → Account ("Show my practice scores
+  and interview recaps on overlayai.dev"); remove any single item on the website.
+
+## overlayai.dev (2026-12-03, night)
+
+- New **Interviews** page in the sidebar (see above). Your synced sessions are included in Settings → Export.
+- **Emails** use a centred card like other account mail (title, a details box for sign-ins, a button), and every
+  user gets one "What's new in Overlay" email per release. Turn it off in Settings → Notifications → Product updates.
+- The privacy policy says exactly what the app sends when you're signed in, and what Overlay cloud does.
+
 ## 1.6.6 (2026-12-03)
 
 Fixes from a full test pass of the app and the site:

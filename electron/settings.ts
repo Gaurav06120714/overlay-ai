@@ -53,6 +53,8 @@ export interface Settings {
   speakQuestions: boolean;
   /** Look for a new version on GitHub at launch and every few hours. */
   checkUpdates: boolean;
+  /** Signed in: send practice scores and interview recaps (not transcripts) to the overlayai.dev account. */
+  syncSessions: boolean;
   /** Spoken language for transcription: "en", "auto" (detect) or a whisper language code such as "hi" or "te". */
   language: string;
   /** Answer in the language the interviewer used, instead of English. */
@@ -111,6 +113,7 @@ const DEFAULTS: Settings = {
   prep: "",
   speakQuestions: false, // a voice starting on its own surprised people; one click turns it on
   checkUpdates: true,
+  syncSessions: true,
   language: "en",
   answerInTheirLanguage: false,
   speechQuality: "better",

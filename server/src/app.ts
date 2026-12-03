@@ -22,6 +22,7 @@ import tournamentRoutes from './routes/tournament.routes';
 import aiRoutes from './routes/ai.routes';
 import judgeRoutes from './routes/judge.routes';
 import roadmapRoutes from './routes/roadmap.routes';
+import interviewRoutes from './routes/interview.routes';
 import studyroomRoutes from './routes/studyroom.routes';
 import gameRoutes from './routes/game.routes';
 import analyticsRoutes from './routes/analytics.routes';
@@ -134,6 +135,7 @@ export const createApp = (): Application => {
   app.use('/api/ai', aiRoutes);
   app.use('/api/judge', judgeRoutes);
   app.use('/api/roadmap', roadmapRoutes);
+  app.use('/api/interviews', interviewRoutes);
   app.use('/api/rooms', studyroomRoutes);
   app.use('/api/games', gameRoutes);
   app.use('/api/analytics', analyticsRoutes);
