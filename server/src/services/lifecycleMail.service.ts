@@ -3,6 +3,7 @@
 // keys), never blocks the request that triggered it, and does nothing when mail isn't configured.
 import { env } from '../config/env';
 import { createMailTransport } from '../lib/mailTransport';
+import { device } from '../routes/admin.routes';
 import logger from '../lib/logger';
 import { redis } from '../lib/redis';
 import { adminPrisma } from '../lib/prisma';
@@ -101,6 +102,42 @@ export async function sendOnce(kind: keyof typeof MAILS, userId: string): Promis
   } catch (err) {
     logger.warn({ err, kind, userId }, 'lifecycle mail failed');
     if (claimed) await redis.del(key).catch(() => {}); // not sent, so let a later attempt try again
+    return false;
+  }
+}
+
+/** On every new sign-in: the welcome mail for a brand-new account, otherwise a sign-in alert. Never throws. */
+export async function sendLoginMail(userId: string, userAgent?: string | null): Promise<void> {
+  const u = await adminPrisma.user.findUnique({ where: { id: userId }, select: { createdAt: true } }).catch(() => null);
+  if (!u) return;
+  if (Date.now() - u.createdAt.getTime() < 10 * 60_000) await sendOnce('welcome', userId);
+  else await sendSignInAlert(userId, userAgent);
+}
+
+/** "You signed in to Overlay", with device and time. Never throws. */
+export async function sendSignInAlert(userId: string, userAgent?: string | null): Promise<boolean> {
+  try {
+    if (!transport || !env.SMTP_PASS) return false;
+    const u = await adminPrisma.user.findUnique({ where: { id: userId }, select: { email: true, displayName: true } });
+    if (!u?.email || /@overlay\.local$/.test(u.email)) return false;
+    // At most one alert a minute, so a retry or double click doesn't send two.
+    if (!(await redis.set(`mail3:signin:${userId}`, '1', 'EX', 60, 'NX'))) return false;
+    const when = new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' }) + ' IST';
+    const m: Mail = {
+      subject: 'You signed in to Overlay',
+      heading: 'New sign-in to your Overlay account',
+      paragraphs: [
+        `Your account was just signed in on <b>${esc(device(userAgent))}</b> at <b>${when}</b>.`,
+        'If this was you, there’s nothing to do. If it wasn’t, sign out every device from Settings and sign in again with Google.',
+      ],
+      button: { label: 'Review signed-in devices', href: `${SITE}/settings#extsessions` },
+    };
+    const { html, text } = render(m, u.displayName || '');
+    await transport.sendMail({ from: env.MAIL_FROM || 'Overlay <hello@overlayai.dev>', replyTo: env.MAIL_REPLY_TO || 'hello@overlayai.dev', to: u.email, subject: m.subject, html, text });
+    logger.info({ userId }, 'sign-in mail sent');
+    return true;
+  } catch (err) {
+    logger.warn({ err, userId }, 'sign-in mail failed');
     return false;
   }
 }
