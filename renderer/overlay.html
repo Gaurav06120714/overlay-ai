@@ -33,7 +33,8 @@
         <button data-style="example">add example</button>
       </div>
       <form id="askRow" class="askrow interactive" autocomplete="off">
-        <input id="chat" placeholder="Type a question and press Enter" aria-label="Type a question">
+        <input id="chat" placeholder="Type a question and press Enter" aria-label="Type a question" maxlength="2000">
+        <span id="chatLimit" class="limit" hidden>2,000 characters max</span>
         <button id="sendBtn" type="submit" title="Ask this question">ask</button>
       </form>
       <div class="foot">

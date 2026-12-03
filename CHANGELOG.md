@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.6.4 (2026-12-03)
+
+The ask bar in the interview popup ("Type a question and press Enter"):
+
+- **Asking again while an answer is still coming** now marks the first one "(stopped: you asked something else)"
+  instead of leaving it half-written with no explanation.
+- **Questions are capped at 2,000 characters**, with a small note when you reach it. A huge paste used to be sent
+  whole and confuse the AI.
+- **Only spaces + Enter** now clears the bar instead of leaving the spaces there.
+
 ## 1.6.3 (2026-12-03)
 
 Fixes from a full test pass of the app and overlayai.dev:

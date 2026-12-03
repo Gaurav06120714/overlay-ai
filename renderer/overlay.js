@@ -271,7 +271,9 @@ async function ask(opts = {}) {
   const shot = pendingShot; pendingShot = null;
   const t0 = performance.now(); firstAt = 0;
   const r = await overlay.ask({ transcript: transcript.slice(-40), screenshot: shot, ...(typed ? { typed } : {}) });
-  if (r.cancelled) a.md ||= "_(cancelled)_";
+  // Cancelled: by a newer question (or ending). Say so under whatever was already written, so a half answer
+  // isn't mistaken for a whole one.
+  if (r.cancelled) a.md = a.md.trim() ? `${a.md}\n\n_(stopped: you asked something else)_` : "_(cancelled)_";
   else if (!r.ok) a.md += `\n\n**Couldn't answer:** ${r.error}`;
   else { a.md = stripSpeaker(a.md); a.by = `${r.by} · first word ${(((firstAt || performance.now()) - t0) / 1000).toFixed(1)} s${r.used?.length ? ` · used ${r.used.join(" + ")}` : ""}`; }
   if (streaming === a) streaming = null;
@@ -348,16 +350,18 @@ function closeChat() {
 // Clicked back into the meeting app: give everything back.
 window.addEventListener("blur", () => { if (chatOpen()) closeChat(); });
 function sendChat() {
-  const q = $("chat").value.trim();
-  if (!q) return;
-  $("chat").value = "";
+  const q = $("chat").value.trim().slice(0, $("chat").maxLength); // the cap holds even for text set by code
+  if (!q) { $("chat").value = ""; return; } // nothing but spaces: clear them, keep the bar open
+  $("chat").value = ""; $("chatLimit").hidden = true;
   closeChat();
   ask({ typed: q }); // your own question to the assistant, not a line from the interviewer
 }
 // A window that can't take focus ignores the click, so ask for focus on the press itself.
 $("chat").addEventListener("mousedown", e => { if (!chatOpen()) { e.preventDefault(); openChat(); } });
 $("askRow").addEventListener("submit", e => { e.preventDefault(); sendChat(); });
-$("chat").addEventListener("keydown", e => { if (e.key === "Escape") { $("chat").value = ""; closeChat(); } });
+$("chat").addEventListener("keydown", e => { if (e.key === "Escape") { $("chat").value = ""; $("chatLimit").hidden = true; closeChat(); } });
+// The bar stops at 2,000 characters (more than that only confuses the AI): say so instead of cutting silently.
+$("chat").addEventListener("input", () => { $("chatLimit").hidden = $("chat").value.length < $("chat").maxLength; });
 
 // ================= hotkeys from main =================
 overlay.on("hotkey", name => {

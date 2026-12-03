@@ -59,4 +59,5 @@ button.lit { background: var(--go); border-color: var(--go); color: #fff; }
 #chat::placeholder { color: var(--muted); }
 #chat:focus { outline: none; border-color: rgba(255,255,255,0.5); background: rgba(0,0,0,0.5); }
 #sendBtn { padding: 0 12px; border-radius: 8px; font-size: 12px; }
+.limit { align-self: center; font-size: 11px; color: var(--warn); white-space: nowrap; }
 #by { color: var(--muted); }

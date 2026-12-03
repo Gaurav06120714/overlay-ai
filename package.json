@@ -1,7 +1,7 @@
 {
   "name": "overlay-ai",
   "productName": "Overlay",
-  "version": "1.6.3",
+  "version": "1.6.4",
   "author": "Gaurav",
   "description": "A floating AI helper for calls and interviews that screen share can't see. Free local AI with Ollama + whisper.cpp.",
   "license": "SEE LICENSE IN LICENSE",
