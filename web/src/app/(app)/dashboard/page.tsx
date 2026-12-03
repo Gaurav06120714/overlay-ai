@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState, useRef, useMemo } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, usePathname } from "next/navigation";
 import Link from "next/link";
 import { PlatformChip } from "@/components/PlatformChip";
 import { OverlayLoader } from "@/components/OverlayLoader";
@@ -17,6 +17,7 @@ function formatDate(tsSeconds: number): string {
 
 export default function DashboardPage() {
   const router = useRouter();
+  const view = usePathname() === "/overview" ? "overview" : "dashboard";
   const [user, setUser] = useState<{ id: string; githubLogin: string; displayName: string | null } | null>(null);
   const [stats, setStats] = useState<any>(null);
   const [statsError, setStatsError] = useState(false);
@@ -252,6 +253,8 @@ export default function DashboardPage() {
           ⚠️ Couldn&apos;t reach the backend — showing cached/partial data. Make sure web-backend (:4000) is running, then refresh.
         </div>
       )}
+      {/* Dashboard = profile, key stats and AI Coach; Overview (/overview) = charts, platforms, submissions. */}
+      {view === "dashboard" && (<>
       {/* PROFILE HEADER */}
       <section className="phead phead-dash">
         <div className="pav">{(user.displayName || user.githubLogin || handle || "U").charAt(0).toUpperCase()}</div>
@@ -370,6 +373,13 @@ export default function DashboardPage() {
       {/* AI Coach — personalised "what to solve next" */}
       <AiCoachCard />
 
+      <Link href="/overview" className="panel dash-more">
+        <span><b>Overview</b> — difficulty, submission activity, platforms and recent accepted submissions</span>
+        <span aria-hidden="true">→</span>
+      </Link>
+      </>)}
+
+      {view === "overview" && (<>
       {/* ROW: ring + heatmap + platforms */}
       <div className="grid g-3">
         {/* LeetCode-style difficulty ring (only if LeetCode connected) */}
@@ -893,6 +903,7 @@ export default function DashboardPage() {
           </>
         )}
       </section>
+      </>)}
     </>
   );
 }

@@ -90,12 +90,17 @@ export default function AppLayout({
       <div className="app">
       {/* SIDEBAR */}
       <div className="side">
-        <Link href="/dashboard" className="brand">
+        {/* The logo goes to the overlayai.dev landing page (a static page, so a plain link). */}
+        <a href="/" className="brand" title="Overlay home">
           { }
           <img src="/overlay-icon.png" alt="Overlay" className="mark" style={{ objectFit: "cover" }} /> Overlay
-        </Link>
+        </a>
         <div className="nav">
           <Link href="/dashboard" className={pathname === "/dashboard" ? "active" : ""}>
+            <svg className="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h5v-6h4v6h5V9.5"/></svg>
+            Dashboard
+          </Link>
+          <Link href="/overview" className={pathname === "/overview" ? "active" : ""}>
             <svg className="ico"><use href="#ic-overview"/></svg>
             Overview
           </Link>
@@ -181,7 +186,8 @@ export default function AppLayout({
           
           {(() => {
             let title = "Dashboard";
-            if (pathname === "/analytics") title = "Analytics";
+            if (pathname === "/overview") title = "Overview";
+            else if (pathname === "/analytics") title = "Analytics";
             else if (pathname === "/codecontest") title = "CodeContest";
             else if (pathname === "/compiler") title = "Compiler";
             else if (pathname === "/roadmap") title = "Roadmap";
@@ -200,10 +206,10 @@ export default function AppLayout({
 
             return (
               <>
-                <Link href="/dashboard" title="Overlay" style={{ display: "inline-flex", alignItems: "center", flexShrink: 0 }}>
+                <a href="/" title="Overlay home" style={{ display: "inline-flex", alignItems: "center", flexShrink: 0 }}>
                   { }
                   <img src="/overlay-icon.png" alt="Overlay" width={26} height={26} style={{ borderRadius: 7 }} />
-                </Link>
+                </a>
                 <h1>{title}</h1>
                 <span className="hide-mobile"><BadgeShop /></span>
                 <span className="hide-mobile"><WhosOnline /></span>
