@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.6.5 (2026-12-03)
+
+Free AI with no setup:
+
+- **New AI option: "Overlay cloud (free)"** (Settings → AI → Cloud). Sign in with Google at the bottom of the
+  sidebar and answers come from Overlay's server, which tries several free AI services in turn (Groq, Gemini,
+  NVIDIA, OpenRouter, Mistral), so there's no API key to get and no Ollama to install. A typical answer takes
+  about a second. Fair-use limit: 20 questions a minute, 400 a day.
+- Each answer shows which AI service wrote it.
+- Signed out, it says plainly to sign in instead of failing.
+- Ollama and your own keys still work as before, and stay the private, on-your-Mac choice.
+
 ## 1.6.4 (2026-12-03)
 
 The ask bar in the interview popup ("Type a question and press Enter"):
