@@ -9,6 +9,7 @@ import { MessagesBell } from "@/components/MessagesBell";
 import { BadgeShop } from "@/components/BadgeShop";
 import { WhosOnline } from "@/components/WhosOnline";
 import { ArcadeLauncher } from "@/components/ArcadeLauncher";
+import { StudyBuddy } from "@/components/StudyBuddy";
 import { OverlayLoader } from "@/components/OverlayLoader";
 import { apiFetch } from "@/utils/api";
 import { useAuthUserStatus } from "@/lib/useAuthUser";
@@ -232,6 +233,7 @@ export default function AppLayout({
         </div>
       </div>
       {navOpen && <div className="scrim" onClick={() => setNavOpen(false)} aria-hidden="true"></div>}
+      <StudyBuddy name={user.displayName || user.githubLogin || ""} />
     </div>
     </>
   );

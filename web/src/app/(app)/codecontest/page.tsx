@@ -1,24 +1,26 @@
 "use client";
 
 /*
- * CodeContest — real in-app page ported from frontendHtml/codecontest.html.
- * Behaviour and mock data mirror the prototype; the shell (sidebar/topbar) comes
- * from the (app) layout, so this file renders only the CodeContest content.
- * Backend wiring (contests, realtime, judging, AI) is tracked in
- * docs/CONTEST_LIVE_AI_ROADMAP.md and comes in later phases.
+ * CodeContest — contests, the live room (realtime chat, leaderboard, in-browser judge),
+ * friend comparison from public profiles, and the AI assistant (the server's free AI chain).
+ * The shell (sidebar/topbar) comes from the (app) layout.
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import ReactMarkdown from "react-markdown";
 import styles from "./codecontest.module.css";
 import { listContests, createContest, deleteContest, joinContest, type ApiContest } from "@/lib/contestApi";
-import { aiHint, aiAnalyze, aiClassify } from "@/lib/aiApi";
+import { aiHint, aiTutor, aiClassify } from "@/lib/aiApi";
+import { apiFetch } from "@/utils/api";
 import { runCode as execCode, type CaseResult, type TestCase } from "@/lib/codeRunner";
 import { getSocket, fetchSocketToken, resolveSocketOrigin, type LeaderRow, type ChatEvent } from "@/lib/roomSocket";
 
 type View = "dash" | "create" | "join" | "live" | "history" | "compare" | "analysis" | "ai";
 type PlatKey = "cv" | "lc" | "cf" | "cc" | "hr";
 type Problem = { n: string; d: "easy" | "med" | "hard"; plat: PlatKey; url?: string; stmt?: string; tests?: TestCase[] };
-type ChatMsg = { who: "me" | "ai" | "them"; label?: string | null; text: string };
+type ChatMsg = { who: "me" | "ai" | "them"; label?: string | null; text: string; md?: boolean };
+type PublicStats = { user: { handle: string; displayName: string | null }; stats?: { totalSolved?: number; totalContests?: number; platforms?: Record<string, { total?: number; easy?: number; medium?: number; hard?: number; rating?: number; accuracy?: number }> } };
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api";
 
 const AVCOL = [
   "linear-gradient(135deg,var(--brand),var(--rose))",
@@ -135,7 +137,7 @@ export default function CodeContestPage() {
   const [view, setView] = useState<View>("dash");
 
   // create-contest state
-  const [cName, setCName] = useState("Weekend Graph Sprint");
+  const [cName, setCName] = useState("");
   const [cPlat, setCPlat] = useState<PlatKey>("cv");
   const [cDur, setCDur] = useState("60");
   const [cUnit, setCUnit] = useState<"min" | "hr">("min");
@@ -143,7 +145,7 @@ export default function CodeContestPage() {
   const [probs, setProbs] = useState<Problem[]>([]); // host adds real problems (paste URL or pick a sample)
   const [probLink, setProbLink] = useState("");
   const [linkErr, setLinkErr] = useState<string | null>(null);
-  const [friends, setFriends] = useState([{ id: "@alex", init: "A" }, { id: "@sam", init: "S" }]);
+  const [friends, setFriends] = useState<{ id: string; init: string }[]>([]);
   const [inviteIn, setInviteIn] = useState("");
   const [copyTxt, setCopyTxt] = useState("Copy");
 
@@ -160,9 +162,7 @@ export default function CodeContestPage() {
   const [codeByLang, setCodeByLang] = useState<Record<string, string>>(STARTERS);
   const editor = codeByLang[lang] ?? "";
   const setEditor = (v: string) => setCodeByLang((prev) => ({ ...prev, [lang]: v }));
-  const [roomChat, setRoomChat] = useState<ChatMsg[]>([
-    { who: "ai", label: "Assistant", text: "Contest started! Discuss here — but no pasting full solutions during the live round 😉" },
-  ]);
+  const [roomChat, setRoomChat] = useState<ChatMsg[]>([]);
   const [chatIn, setChatIn] = useState("");
   const [chatErr, setChatErr] = useState(false);
   const roomChatRef = useRef<HTMLDivElement>(null);
@@ -171,21 +171,24 @@ export default function CodeContestPage() {
   const [tabSwitches, setTabSwitches] = useState(0);
   const [focusPenalty, setFocusPenalty] = useState(0);
 
-  // timer
-  const [secs, setSecs] = useState(42 * 60 + 18);
-  const [running, setRunning] = useState(true);
+  // timer: counts down to the real contest end (start + duration)
+  const [secs, setSecs] = useState(0);
+  const [endsAt, setEndsAt] = useState<number | null>(null);
 
   // compare
   const [friendId, setFriendId] = useState("");
+  const [cmpBusy, setCmpBusy] = useState(false);
+  const [cmpErr, setCmpErr] = useState<string | null>(null);
   const [cmp, setCmp] = useState<null | {
     name: string; rows: [string, string | number, string | number, string][]; chart: [string, number, number][];
   }>(null);
 
   // AI assistant tab
-  const [aiProb, setAiProb] = useState("Number of Islands (Medium · Graphs)");
+  const [aiProb, setAiProb] = useState("");
+  const [aiCode, setAiCode] = useState("");
   const [aiLevel, setAiLevel] = useState("beginner");
   const [aiChat, setAiChat] = useState<ChatMsg[]>([
-    { who: "ai", label: "Assistant", text: "Pick a problem and a hint level, then tap a button. I'll nudge you toward the idea without spoiling it — unless you ask for the full solution. 🙂" },
+    { who: "ai", label: "Assistant", text: "Type a problem (name or link), pick a hint level, then tap a button. I'll nudge you toward the idea without spoiling it — unless you ask for the full solution. 🙂" },
   ]);
   const [aiBusy, setAiBusy] = useState(false);
   const aiChatRef = useRef<HTMLDivElement>(null);
@@ -231,10 +234,12 @@ export default function CodeContestPage() {
 
   // timer tick
   useEffect(() => {
-    if (!running) return;
-    const t = setInterval(() => setSecs((s) => (s > 0 ? s - 1 : 0)), 1000);
+    if (!endsAt) return;
+    const tick = () => setSecs(Math.max(0, Math.round((endsAt - Date.now()) / 1000)));
+    tick();
+    const t = setInterval(tick, 1000);
     return () => clearInterval(t);
-  }, [running]);
+  }, [endsAt]);
 
   // ── realtime room (Socket.IO): presence, chat, live leaderboard ──
   useEffect(() => {
@@ -341,6 +346,9 @@ export default function CodeContestPage() {
   const enterFromApi = (c: ApiContest) => {
     setActiveCode(c.joinCode);
     setActiveContestId(c.id);
+    if (c.id !== activeContestId) setRoomChat([]);
+    setCName(c.name);
+    setEndsAt((c.startedAt ? Date.parse(c.startedAt) : Date.now()) + c.durationMin * 60_000);
     if (c.problems?.length) {
       setProbs(c.problems.map((sp) => ({
         n: sp.title,
@@ -489,41 +497,63 @@ export default function CodeContestPage() {
   };
 
   // ── compare ──
-  const loadFriend = () => {
-    const name = (friendId.trim() || "Friend").replace(/^@/, "").replace(/^.*:/, "");
-    const disp = name.charAt(0).toUpperCase() + name.slice(1);
-    const me = { solved: 1248, diff: "42/560/148", rating: 1720, streak: 14, contests: 27, acc: "86%" };
-    const fr = { solved: 1360, diff: "55/610/95", rating: 1810, streak: 9, contests: 31, acc: "82%" };
-    setCmp({
-      name: disp,
-      rows: [
-        ["Problems solved", me.solved, fr.solved, "num"],
-        ["Difficulty (E/M/H)", me.diff, fr.diff, "txt"],
-        ["Rating (UCPR)", me.rating, fr.rating, "num"],
-        ["Current streak", me.streak + "d", fr.streak + "d", "num"],
-        ["Contests played", me.contests, fr.contests, "num"],
-        ["Accuracy", me.acc, fr.acc, "pct"],
-      ] as [string, string | number, string | number, string][],
-      chart: [["LeetCode", 612, 680], ["Codeforces", 341, 410], ["CodeChef", 184, 150], ["HackerRank", 111, 120]] as [string, number, number][],
-    });
+  // Both sides come from real Overlay public profiles (the same data as /u/<handle>).
+  const loadFriend = async () => {
+    const handle = friendId.trim().replace(/^@/, "").replace(/^.*\//, "");
+    if (!handle) { setCmpErr("Enter your friend's Overlay handle."); return; }
+    setCmpBusy(true); setCmpErr(null);
+    try {
+      const meRes = await apiFetch(`${API_URL}/auth/me`, { credentials: "include" });
+      const myHandle = ((await meRes.json().catch(() => ({}))) as { user?: { handle?: string } }).user?.handle;
+      const get = async (h: string) => {
+        const r = await fetch(`${API_URL}/public/${encodeURIComponent(h)}`, { credentials: "include" });
+        if (!r.ok) throw new Error(r.status === 404 ? `No Overlay profile called @${h}.` : "Couldn't load that profile.");
+        return r.json() as Promise<PublicStats>;
+      };
+      const [me, fr] = await Promise.all([myHandle ? get(myHandle) : Promise.resolve({ user: { handle: "you", displayName: "You" } } as PublicStats), get(handle)]);
+      const plat = (p: PublicStats) => p.stats?.platforms || {};
+      const lc = (p: PublicStats) => plat(p).leetcode || {};
+      const best = (p: PublicStats) => Math.max(0, ...Object.values(plat(p)).map((x) => x.rating || 0)) || "—";
+      const acc = (p: PublicStats) => { const a = Object.values(plat(p)).map((x) => x.accuracy).filter((x): x is number => typeof x === "number"); return a.length ? Math.round(a.reduce((s, x) => s + x, 0) / a.length) + "%" : "—"; };
+      const names: [string, string][] = [["leetcode", "LeetCode"], ["codeforces", "Codeforces"], ["codechef", "CodeChef"], ["hackerrank", "HackerRank"]];
+      setCmp({
+        name: fr.user.displayName || fr.user.handle,
+        rows: [
+          ["Problems solved", me.stats?.totalSolved ?? 0, fr.stats?.totalSolved ?? 0, "num"],
+          ["LeetCode E/M/H", `${lc(me).easy ?? 0}/${lc(me).medium ?? 0}/${lc(me).hard ?? 0}`, `${lc(fr).easy ?? 0}/${lc(fr).medium ?? 0}/${lc(fr).hard ?? 0}`, "txt"],
+          ["Best rating", best(me), best(fr), "num"],
+          ["Contests played", me.stats?.totalContests ?? 0, fr.stats?.totalContests ?? 0, "num"],
+          ["Accuracy", acc(me), acc(fr), "pct"],
+        ],
+        chart: names.map(([k, n]) => [n, plat(me)[k]?.total ?? 0, plat(fr)[k]?.total ?? 0] as [string, number, number]).filter(([, a, b]) => a || b),
+      });
+    } catch (e) {
+      setCmp(null); setCmpErr((e as Error).message);
+    } finally { setCmpBusy(false); }
   };
 
   // ── AI assistant tab ──
   const aiAsk = async (kind: string) => {
-    const prob = aiProb.split(" (")[0];
+    const prob = aiProb.trim();
+    if (!prob) { setAiChat((c) => [...c, { who: "ai", label: "Assistant", text: "Type the problem name or link first." }]); return; }
+    if (kind === "mistake" && !aiCode.trim()) { setAiChat((c) => [...c, { who: "ai", label: "Assistant", text: "Paste your code in the box first, then tap Analyze my mistake." }]); return; }
     const qlabel = ({ explain: "Explain", hint: "Hint", approach: "Approach", mistake: "Analyze mistake", solution: "Full solution" } as Record<string, string>)[kind];
+    const ask = ({
+      explain: "Explain what this problem is asking, with a small example input and output. Do not give the solution.",
+      hint: "Give me one hint that nudges me toward the key idea. Do not give the approach or any code.",
+      approach: "Suggest the approach step by step with its time and space complexity, but no code.",
+      mistake: "Here is my code. Find what is wrong (bugs, edge cases, complexity) and tell me how to fix it, without rewriting the whole solution:",
+      solution: "Give the full solution: the idea, its complexity, and clean code.",
+    } as Record<string, string>)[kind];
+    const level = `I am at the ${aiLevel} level, so pitch the explanation for that.`;
+    const question = `Coding problem: ${prob}\n${level}\n${ask}${kind === "mistake" ? `\n\n\`\`\`\n${aiCode.slice(0, 1500)}\n\`\`\`` : ""}`;
     setAiChat((c) => [...c, { who: "me", label: null, text: `${qlabel} · <b>${escapeHtml(prob)}</b> · <i>${aiLevel}</i>` }]);
     setAiBusy(true);
     try {
-      if (kind === "solution") {
-        const text = await aiAnalyze({ title: prob });
-        setAiChat((c) => [...c, { who: "ai", label: "Full solution", text: escapeHtml(text) }]);
-      } else {
-        const text = await aiHint({ title: prob }, aiLevel);
-        setAiChat((c) => [...c, { who: "ai", label: aiLevel + " · " + qlabel, text: escapeHtml(text) }]);
-      }
-    } catch {
-      setAiChat((c) => [...c, { who: "ai", label: "AI", text: "AI unavailable right now — is the model server running?" }]);
+      const text = await aiTutor(question);
+      setAiChat((c) => [...c, { who: "ai", label: `${aiLevel} · ${qlabel}`, text, md: true }]);
+    } catch (e) {
+      setAiChat((c) => [...c, { who: "ai", label: "AI", text: escapeHtml((e as Error).message || "The AI is busy right now. Try again in a minute.") }]);
     } finally {
       setAiBusy(false);
     }
@@ -652,7 +682,7 @@ export default function CodeContestPage() {
             <h3><svg className="ico sm"><use href="#cc-plus" /></svg> Create a contest</h3>
             <div className="desc">Set up a friendly contest and invite your friends.</div>
 
-            <div className="field"><label className="fl">Contest name</label><input className="in" value={cName} onChange={(e) => setCName(e.target.value)} /></div>
+            <div className="field"><label className="fl">Contest name</label><input className="in" value={cName} placeholder="e.g. Saturday DSA sprint" maxLength={80} onChange={(e) => setCName(e.target.value)} /></div>
 
             <div className="two">
               <div className="field"><label className="fl">Platform</label>
@@ -780,6 +810,16 @@ export default function CodeContestPage() {
 
       {/* ── LIVE ROOM ── */}
       <section className={`view${view === "live" ? " on" : ""}`}>
+        {!activeContestId ? (
+          <div className="card" style={{ maxWidth: 520, margin: "0 auto", textAlign: "center" }}>
+            <h3 style={{ justifyContent: "center" }}><svg className="ico sm"><use href="#cc-swords" /></svg> No live contest</h3>
+            <div className="desc">You&apos;re not in a contest right now. Create one and invite friends, or join a friend&apos;s with their 6-digit code.</div>
+            <div className="row" style={{ gap: 8, marginTop: 12, justifyContent: "center" }}>
+              <button className="btn brand" onClick={() => go("create")}>Create a contest</button>
+              <button className="btn" onClick={() => go("join")}>Join with a code</button>
+            </div>
+          </div>
+        ) : (<>
         <div className="card room-top">
           <div>
             <h3 style={{ margin: 0 }}><svg className="ico sm"><use href="#cc-clock" /></svg> {cName} <span className="pill live"><span className="dot"></span> LIVE</span></h3>
@@ -787,9 +827,7 @@ export default function CodeContestPage() {
           </div>
           <div className="row" style={{ gap: 10, flexWrap: "wrap" }}>
             <span className={integrity.cls} title="Focus integrity — tab switches are detected">{"dot" in integrity && integrity.dot ? <span className="dot"></span> : null}{integrity.text}</span>
-            <div style={{ textAlign: "right" }}><div className={`timer${timerLow ? " low" : ""}`} style={{ fontSize: 26 }}>{fmt(secs)}</div><div className="sub">time left</div></div>
-            <button className="btn sm" onClick={() => setRunning((r) => !r)}>{running ? "Pause" : "Resume"}</button>
-            <button className="btn sm" onClick={() => { setSecs(42 * 60 + 18); setRunning(true); }}>Restart</button>
+            <div style={{ textAlign: "right" }}><div className={`timer${timerLow ? " low" : ""}`} style={{ fontSize: 26 }}>{fmt(secs)}</div><div className="sub">{secs > 0 ? "time left" : "time's up"}</div></div>
           </div>
         </div>
 
@@ -877,6 +915,7 @@ export default function CodeContestPage() {
               </h3>
               {rtStatus === "error" && <div className="sub" style={{ color: "var(--rose-d)", marginBottom: 6 }}>Realtime not connected: {rtError || "check NEXT_PUBLIC_SOCKET_URL"}. Presence & live chat need it.</div>}
               <div className="chat room-chat" ref={roomChatRef}>
+                {roomChat.length === 0 && <div className="sub" style={{ padding: 8 }}>No messages yet. Say hi — hints are fine, full code is blocked during the round.</div>}
                 {roomChat.map((m, i) => (
                   <div className={`msg ${m.who === "me" ? "me" : "ai"}`} key={i}>
                     {m.label && <div className="lvl">{m.label}</div>}
@@ -928,6 +967,7 @@ export default function CodeContestPage() {
             </div>
           </div>
         </div>
+        </>)}
       </section>
 
       {/* ── HISTORY ── */}
@@ -961,12 +1001,13 @@ export default function CodeContestPage() {
       <section className={`view${view === "compare" ? " on" : ""}`}>
         <div className="card">
           <h3><svg className="ico sm"><use href="#cc-users" /></svg> Compare with a friend</h3>
-          <div className="desc">Enter a Overlay ID or any supported platform ID to load and compare their coding data.</div>
+          <div className="desc">Enter your friend&apos;s Overlay handle (or profile link) to compare your synced coding stats.</div>
           <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
-            <input className="in" value={friendId} placeholder="e.g. @alex or leetcode:yourfriend" style={{ flex: 1, minWidth: 200 }} onChange={(e) => setFriendId(e.target.value)} />
-            <select style={{ width: 150 }}><option value="cv">Overlay</option><option value="lc">LeetCode</option><option value="cf">Codeforces</option><option value="cc">CodeChef</option><option value="hr">HackerRank</option></select>
-            <button className="btn brand" onClick={loadFriend}>Load &amp; compare</button>
+            <input className="in" value={friendId} placeholder="e.g. @friend_handle" style={{ flex: 1, minWidth: 200 }} onChange={(e) => setFriendId(e.target.value)}
+              onKeyDown={(e) => { if (e.key === "Enter") { loadFriend(); e.preventDefault(); } }} />
+            <button className="btn brand" onClick={loadFriend} disabled={cmpBusy}>{cmpBusy ? "Loading…" : "Load & compare"}</button>
           </div>
+          {cmpErr && <div className="sub" style={{ color: "var(--rose-d)", marginTop: 8 }}>{cmpErr}</div>}
         </div>
 
         {cmp && (
@@ -1071,12 +1112,11 @@ export default function CodeContestPage() {
             <h3><svg className="ico sm"><use href="#cc-bot" /></svg> AI coding assistant</h3>
             <div className="desc">Get hints and approaches — full solutions only on request.</div>
             <div className="field"><label className="fl">Problem</label>
-              <select value={aiProb} onChange={(e) => setAiProb(e.target.value)}>
-                <option>Number of Islands (Medium · Graphs)</option>
-                <option>Course Schedule (Medium · Topo sort)</option>
-                <option>Word Ladder (Hard · BFS)</option>
-                <option>Two Sum (Easy · Hashing)</option>
-              </select>
+              <input className="in" list="cc-ai-probs" value={aiProb} maxLength={200} placeholder="Problem name or link, e.g. Number of Islands" onChange={(e) => setAiProb(e.target.value)} />
+              <datalist id="cc-ai-probs">{probs.map((p, i) => <option key={i} value={p.n} />)}</datalist>
+            </div>
+            <div className="field"><label className="fl">Your code <span className="sub">(optional, for “Analyze my mistake”)</span></label>
+              <textarea className="editor" spellCheck={false} style={{ minHeight: 110, fontSize: 13 }} value={aiCode} maxLength={1500} placeholder="Paste your attempt here" onChange={(e) => setAiCode(e.target.value)} />
             </div>
             <div className="field"><label className="fl">Hint level</label>
               <div className="seg">
@@ -1096,14 +1136,15 @@ export default function CodeContestPage() {
 
           <div className="card">
             <h3><svg className="ico sm"><use href="#cc-bot" /></svg> Assistant</h3>
-            <div className="desc">Responses are mock samples — ready for real LLM wiring.</div>
+            <div className="desc">Powered by Overlay&apos;s free AI. Hints first, full solutions only when you ask.</div>
             <div className="chat" ref={aiChatRef}>
               {aiChat.map((m, i) => (
                 <div className={`msg ${m.who === "me" ? "me" : "ai"}`} key={i}>
                   {m.label && <div className="lvl">{m.label}</div>}
-                  <span dangerouslySetInnerHTML={{ __html: m.text }} />
+                  {m.md ? <div className="md"><ReactMarkdown>{m.text}</ReactMarkdown></div> : <span dangerouslySetInnerHTML={{ __html: m.text }} />}
                 </div>
               ))}
+              {aiBusy && <div className="msg ai"><span className="sub">Thinking…</span></div>}
             </div>
           </div>
         </div>

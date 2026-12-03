@@ -41,6 +41,12 @@ export async function aiClassify(text: string): Promise<{ blocked: boolean; reas
   return post<{ blocked: boolean; reason?: string }>("/ai/classify", { text });
 }
 
+/** One question to the study tutor (the free AI chain on the server); returns Markdown. */
+export async function aiTutor(question: string): Promise<string> {
+  const data = await post<{ reply: string }>("/ai/tutor", { messages: [{ role: "user", content: question }] });
+  return data.reply;
+}
+
 /** Personalised "what should I solve next?" from the user's solving profile. */
 export async function aiRecommend(): Promise<{ text: string; model: boolean }> {
   const res = await apiFetch(`${API_URL}/ai/recommend`, { credentials: "include" });
