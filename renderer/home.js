@@ -98,7 +98,8 @@ async function renderChecks() {
     else add("on", `AI: Ollama · <code>${esc(S.ollamaModel)}</code> (free, on this Mac)`);
   } else if (S.provider === "cloud") {
     const p = info.cloud[S.cloudPreset];
-    add(info.keys[S.cloudPreset] && S.cloudModel ? "on" : "off", info.keys[S.cloudPreset] && S.cloudModel ? `AI: ${p.name} · <code>${esc(S.cloudModel)}</code>` : `${p.name} needs a key and a model`, fix("models"));
+    if (S.cloudPreset === "overlay") add(S.account ? "on" : "off", S.account ? `AI: ${p.name} (no key needed)` : `${p.name} needs you to sign in with Google (bottom of the sidebar)`);
+    else add(info.keys[S.cloudPreset] && S.cloudModel ? "on" : "off", info.keys[S.cloudPreset] && S.cloudModel ? `AI: ${p.name} · <code>${esc(S.cloudModel)}</code>` : `${p.name} needs a key and a model`, fix("models"));
   } else add(info.keys.anthropic ? "on" : "off", info.keys.anthropic ? `AI: Claude · <code>${esc(S.claudeModel)}</code>` : "Claude needs an API key", fix("models"));
 
   const langName = S.language !== "en" ? ` · ${esc(info.languages[S.language] ?? S.language)}` : "";
@@ -265,6 +266,18 @@ async function renderCloud() {
   await refreshInfo();
   const preset = S.cloudPreset;
   $("cloudPreset").innerHTML = Object.entries(info.cloud).map(([k, v]) => `<option value="${k}" ${k === preset ? "selected" : ""}>${v.name}</option>`).join("");
+  // Overlay cloud: no key, no model to pick; it uses your Overlay account and chooses the fastest free AI itself.
+  const own = preset === "overlay";
+  document.querySelector("#page-models .keyrow:has(#cloudKey)").hidden = own;
+  $("cloudModel").closest("label").hidden = own;
+  if (own) {
+    $("cloudModel").innerHTML = "";
+    $("cloudKeyStatus").innerHTML = S.account
+      ? `<span class="on">✓</span> Uses your Overlay account (${esc(S.account.email || S.account.name)}). Answers come from fast free AI services, switching to another one when one is busy.`
+      : `Sign in with Google at the bottom of the sidebar to use it. Free, no key needed.`;
+    $("cloudModelStatus").textContent = "";
+    return;
+  }
   $("cloudKeyStatus").textContent = info.keys[preset] ? "Key saved (encrypted in your Keychain)." : `No ${info.cloud[preset].name} key saved.`;
   $("cloudModel").innerHTML = "";
   if (!info.keys[preset]) { $("cloudModelStatus").textContent = "Save a key to load the model list."; return; }

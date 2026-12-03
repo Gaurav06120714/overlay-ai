@@ -3,6 +3,7 @@ import { spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import type { CloudPreset, KeyName, Mode, Settings } from "./settings";
+import { SITE } from "./account";
 
 /** Languages offered for transcription (whisper codes). Anything but English uses the multilingual speech model. */
 export const LANGUAGES: Record<string, string> = {
@@ -45,11 +46,15 @@ const OLLAMA_OPTIONS = { num_ctx: 8192 };
 const HISTORY_LINES = 12; // the latest question plus a little context; older lines pull small models off topic
 
 export const CLOUD: Record<CloudPreset, { name: string; baseURL: string; keyUrl: string }> = {
+  overlay: { name: "Overlay cloud (free)", baseURL: `${SITE}/api/ai/v1`, keyUrl: SITE },
   gemini: { name: "Google Gemini", baseURL: "https://generativelanguage.googleapis.com/v1beta/openai", keyUrl: "https://aistudio.google.com/apikey" },
   groq: { name: "Groq", baseURL: "https://api.groq.com/openai/v1", keyUrl: "https://console.groq.com/keys" },
   openrouter: { name: "OpenRouter", baseURL: "https://openrouter.ai/api/v1", keyUrl: "https://openrouter.ai/keys" },
   openai: { name: "ChatGPT (OpenAI API)", baseURL: "https://api.openai.com/v1", keyUrl: "https://platform.openai.com/api-keys" },
 };
+
+/** Which saved key a preset uses: Overlay cloud uses the account token from "Sign in with Google". */
+export const cloudKeyName = (preset: CloudPreset): KeyName => (preset === "overlay" ? "library" : preset);
 
 /** Model lists also include embedding, audio and image models: keep the ones that can chat. */
 export function chatModels(preset: CloudPreset, ids: string[]): string[] {
@@ -354,8 +359,10 @@ export async function cloudModels(preset: CloudPreset, key: string): Promise<str
 }
 
 async function streamCloud(req: AskRequest, cfg: AiConfig, onText: (t: string) => void, signal: AbortSignal): Promise<string> {
-  const { cloudPreset: preset, cloudModel: model } = cfg.settings;
-  const key = cfg.key(preset);
+  const { cloudPreset: preset } = cfg.settings;
+  const model = cfg.settings.cloudModel || (preset === "overlay" ? "overlay" : ""); // Overlay cloud picks the model itself
+  const key = cfg.key(cloudKeyName(preset));
+  if (!key && preset === "overlay") throw new Error("Sign in with Google (bottom of the main window's sidebar) to use Overlay cloud.");
   if (!key) throw new Error(`Add your ${preset === "openai" ? "" : "free "}${CLOUD[preset].name} key in Settings. Get one at ${CLOUD[preset].keyUrl}`);
   if (!model) throw new Error(`Pick a ${CLOUD[preset].name} model in Settings.`);
 
@@ -367,14 +374,22 @@ async function streamCloud(req: AskRequest, cfg: AiConfig, onText: (t: string) =
     headers: { Authorization: `Bearer ${key}`, "content-type": "application/json" },
     body: JSON.stringify({ model, stream: true, messages: [{ role: "system", content: sysOf(req, cfg.settings) }, { role: "user", content: user }] }),
   });
-  if (!r.ok || !r.body) throw new Error(`${CLOUD[preset].name} error ${r.status}: ${await r.text()}`);
+  if (!r.ok || !r.body) {
+    const body = await r.text();
+    // Overlay cloud explains itself ("All free AI providers are busy…", "Too many requests…"): show that.
+    const msg = (() => { try { const j = JSON.parse(body); return j.error?.message ?? j.error; } catch { return ""; } })();
+    if (preset === "overlay" && r.status === 401) throw new Error("Your Overlay sign-in has expired. Sign in with Google again (bottom of the sidebar).");
+    throw new Error(preset === "overlay" && typeof msg === "string" && msg ? msg : `${CLOUD[preset].name} error ${r.status}: ${body}`);
+  }
+  let servedBy = ""; // Overlay cloud says which free provider answered
   await readLines(r.body, line => {
     if (!line.startsWith("data: ") || line === "data: [DONE]") return;
-    const m = JSON.parse(line.slice(6)) as { choices?: { delta?: { content?: string } }[] };
+    const m = JSON.parse(line.slice(6)) as { model?: string; choices?: { delta?: { content?: string } }[] };
+    if (preset === "overlay" && m.model) servedBy = m.model;
     const t = m.choices?.[0]?.delta?.content;
     if (t) onText(t);
   });
-  return `${CLOUD[preset].name} · ${model}`;
+  return `${CLOUD[preset].name} · ${servedBy || model}`;
 }
 
 /** Reads a streamed body line by line (NDJSON or SSE). */

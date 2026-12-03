@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { getSettings, updateSettings, setKey, getKey, keyStatus, KEY_NAMES, DEFAULT_SHORTCUTS, ALWAYS_ON, type Settings, type KeyName, type CloudPreset, type Action } from "./settings";
-import { streamAnswer, ollamaModels, cloudModels, warmOllama, warmVision, unloadOllama, pullOllama, deleteOllama, ollamaStatus, installOllama, startOllama, systemPrompt, taskPrompt, CLOUD, LANGUAGES, RECAP_SYSTEM, type AskRequest, type Task } from "./ai";
+import { streamAnswer, ollamaModels, cloudModels, cloudKeyName, warmOllama, warmVision, unloadOllama, pullOllama, deleteOllama, ollamaStatus, installOllama, startOllama, systemPrompt, taskPrompt, CLOUD, LANGUAGES, RECAP_SYSTEM, type AskRequest, type Task } from "./ai";
 import { startLocalStt, stopLocalStt, pushFrame, flushLocalStt, speechmaticsToken, localSttStatus, modelDir, downloadSpeechModel, installWhisper, modelToDownload } from "./stt";
 import { knownShortcuts, canonical } from "./conflicts";
 import { readResume, RESUME_TYPES } from "./resume";
@@ -399,7 +399,7 @@ ipcMain.handle("models:ollama", async () => { try { return { ok: true, models: a
 ipcMain.handle("models:pull", (_e, model: string) => wrap(async () => { await pullOllama(model, (f, status) => toHome("progress", "ollama", f, status)); return {}; }));
 ipcMain.handle("models:delete", (_e, model: string) => wrap(async () => { await deleteOllama(model); return {}; }));
 ipcMain.handle("models:cloud", async (_e, preset: CloudPreset) => {
-  try { return { ok: true, models: await cloudModels(preset, getKey(preset)) }; } catch (e) { return { ok: false, models: [], error: (e as Error).message }; }
+  try { return { ok: true, models: await cloudModels(preset, getKey(cloudKeyName(preset))) }; } catch (e) { return { ok: false, models: [], error: (e as Error).message }; }
 });
 ipcMain.handle("ollama:status", () => ollamaStatus());
 ipcMain.handle("ollama:install", () => wrap(async () => {

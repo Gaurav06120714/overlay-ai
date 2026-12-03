@@ -3,7 +3,8 @@ import fs from "node:fs";
 import path from "node:path";
 
 export type Provider = "ollama" | "claude" | "cloud";
-export type CloudPreset = "gemini" | "groq" | "openrouter" | "openai";
+// "overlay": overlayai.dev's free AI (several free providers behind one endpoint), signed in with Google, no key.
+export type CloudPreset = "overlay" | "gemini" | "groq" | "openrouter" | "openai";
 export type Stt = "local" | "speechmatics" | "off";
 export type Mode = "general" | "coding" | "behavioral";
 

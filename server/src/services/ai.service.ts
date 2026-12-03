@@ -2,6 +2,7 @@ import axios from 'axios';
 import { env } from '../config/env';
 import logger from '../lib/logger';
 import { AiRagService } from './ai-rag/ai-rag.service';
+import { chainComplete } from '../lib/aiChain';
 
 /*
  * CodeContest AI assistant — powered by OUR OWN self-hosted LLM.
@@ -75,7 +76,17 @@ class MockProvider implements AiProvider {
   }
 }
 
+// ── Free hosted APIs (Groq, Gemini, OpenRouter, …) tried in turn: see lib/aiChain.ts ──
+class FreeChainProvider implements AiProvider {
+  async complete(system: string, user: string, maxTokens: number): Promise<string> {
+    const { text, by } = await chainComplete([{ role: 'system', content: system }, { role: 'user', content: user }], { maxTokens });
+    logger.debug({ by }, 'AI answered');
+    return text;
+  }
+}
+
 function selectProvider(): AiProvider {
+  if (env.AI_PROVIDER === 'free') return new FreeChainProvider();
   return env.AI_PROVIDER === 'mock' ? new MockProvider() : new SelfHostedProvider();
 }
 

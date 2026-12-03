@@ -52,7 +52,8 @@ const envSchema = z.object({
   // Powered by our OWN self-hosted LLM — no third-party API keys.
   // 'ollama' (dev) / 'vllm' (prod) hit an OpenAI-compatible endpoint;
   // 'mock' = no model yet (heuristic stub, used in CI and before the server is up).
-  AI_PROVIDER: z.enum(['ollama', 'vllm', 'openrouter', 'mock']).default('mock'),
+  // 'free': hosted free APIs tried in turn (lib/aiChain.ts; keys GROQ_API_KEY, GEMINI_API_KEY, …).
+  AI_PROVIDER: z.enum(['ollama', 'vllm', 'openrouter', 'mock', 'free']).default('mock'),
   // The served model name (self-hosted) or OpenRouter model slug (e.g. 'openai/gpt-4o-mini').
   AI_MODEL: z.string().default('qwen2.5-coder'),
   // Base URL of the OpenAI-compatible API. Self-hosted default shown;

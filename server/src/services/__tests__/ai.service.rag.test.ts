@@ -7,8 +7,12 @@
 // network call is made.
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-process.env.AI_PROVIDER = 'ollama';
-process.env.AI_BASE_URL = 'http://localhost:11434/v1';
+// vi.hoisted runs before the imports below (plain statements run after them, too late for env.ts, which
+// would then take AI_PROVIDER from the developer's local .env).
+vi.hoisted(() => {
+  process.env.AI_PROVIDER = 'ollama';
+  process.env.AI_BASE_URL = 'http://localhost:11434/v1';
+});
 
 vi.mock('axios');
 vi.mock('../ai-rag/ai-rag.service', () => ({
