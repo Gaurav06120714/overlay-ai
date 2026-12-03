@@ -1,10 +1,13 @@
 // Owner console for admin.overlayai.dev: every account, its sign-ins and sign-outs, platforms and activity.
 // Only accounts whose email is listed in the ADMIN_EMAILS setting (comma-separated, set in the hosting
-// dashboard, never in git) may use it; everyone else gets 403. With no setting, nobody gets in. Read-only.
+// dashboard, never in git) may use it; everyone else gets 403. With no setting, nobody gets in. Owner actions
+// (gift coins, admin role, ban/unban) are written to the audit trail.
 import { Router, Request, Response, NextFunction } from 'express';
 import { requireAuth } from '../middlewares/auth.middleware';
 import { adminPrisma } from '../lib/prisma';
 import logger from '../lib/logger';
+import { setBanned } from '../lib/bans';
+import { revokeAllExtensionSessions } from '../services/extension-session.service';
 
 const router = Router();
 
@@ -44,7 +47,37 @@ router.use(requireAuth, requireOwner);
 
 router.get('/me', (_req, res) => res.json({ ok: true }));
 
+const PAGE = 25;
+const skipOf = (req: Request) => Math.max(0, parseInt(String(req.query.skip ?? '0'), 10) || 0);
+const who = { id: true, handle: true, displayName: true, email: true, avatarUrl: true } as const;
+
+/** Records an owner action in the audit trail (best effort). */
+function audit(req: Request, targetId: string, metadata: Record<string, unknown>): void {
+  adminPrisma.auditLog.create({
+    data: { userId: req.user!.userId, action: 'admin', targetType: 'user', targetId, ip: req.ip || null, metadata: metadata as object },
+  }).catch(() => undefined);
+}
+
 router.get('/overview', async (_req: Request, res: Response) => {
+  const [admins, activeSubscriptions, payments, problemsSynced, syncRuns, failedSyncs, everLoggedIn, money, liveUsers, recentSignups, recentSubscribers, recentSyncs] = await Promise.all([
+    adminPrisma.user.count({ where: { role: 'admin' } }),
+    adminPrisma.subscription.count({ where: { status: 'active' } }),
+    adminPrisma.payment.count(),
+    adminPrisma.problem.count(),
+    adminPrisma.syncRun.count(),
+    adminPrisma.syncRun.count({ where: { status: 'failed' } }),
+    adminPrisma.user.count({ where: { lastSeenAt: { not: null } } }),
+    adminPrisma.payment.aggregate({ _sum: { amount: true, refundedAmt: true }, where: { status: { in: ['succeeded', 'partially_refunded'] } } }),
+    adminPrisma.user.findMany({ where: { lastSeenAt: { gte: ago(2 * 60_000) } }, orderBy: { lastSeenAt: 'desc' }, take: 50, select: { ...who, lastSeenAt: true } }),
+    adminPrisma.user.findMany({ orderBy: { createdAt: 'desc' }, take: 5, select: { ...who, createdAt: true } }),
+    adminPrisma.subscription.findMany({ where: { status: 'active' }, orderBy: { createdAt: 'desc' }, take: 5, select: { id: true, plan: true, provider: true, currentPeriodEnd: true, createdAt: true, user: { select: who } } }),
+    adminPrisma.syncRun.findMany({ orderBy: { createdAt: 'desc' }, take: 5, select: { id: true, status: true, trigger: true, itemsFetched: true, itemsPushed: true, errorCode: true, createdAt: true, user: { select: who }, connection: { select: { platform: true } } } }),
+  ]);
+  const extra = {
+    admins, activeSubscriptions, payments, problemsSynced, syncRuns, failedSyncs, everLoggedIn,
+    revenueMinor: (money._sum.amount ?? 0) - (money._sum.refundedAmt ?? 0),
+    liveUsers, recentSignups, recentSubscribers, recentSyncs,
+  };
   const [users, newDay, newWeek, activeNow, activeDay, signInsDay, signOutsDay, platforms, google, github] = await Promise.all([
     adminPrisma.user.count(),
     adminPrisma.user.count({ where: { createdAt: { gte: ago(24 * HOUR) } } }),
@@ -63,6 +96,7 @@ router.get('/overview', async (_req: Request, res: Response) => {
   for (let i = 13; i >= 0; i--) perDay[new Date(Date.now() - i * 24 * HOUR).toISOString().slice(0, 10)] = 0;
   for (const u of recent) { const d = u.createdAt.toISOString().slice(0, 10); if (d in perDay) perDay[d]++; }
   res.json({
+    ...extra,
     users, newDay, newWeek, activeNow, activeDay, signInsDay, signOutsDay,
     providers: { google, github },
     platforms: Object.fromEntries(platforms.map((p) => [p.platform, p._count._all])),
@@ -72,20 +106,26 @@ router.get('/overview', async (_req: Request, res: Response) => {
 
 router.get('/users', async (req: Request, res: Response) => {
   const q = String(req.query.q ?? '').trim();
-  const where = q
-    ? { OR: [{ email: { contains: q, mode: 'insensitive' as const } }, { handle: { contains: q, mode: 'insensitive' as const } }, { displayName: { contains: q, mode: 'insensitive' as const } }] }
+  const filter = String(req.query.filter ?? '');
+  const skip = skipOf(req);
+  const search = q
+    ? { OR: [{ email: { contains: q, mode: 'insensitive' as const } }, { handle: { contains: q, mode: 'insensitive' as const } }, { displayName: { contains: q, mode: 'insensitive' as const } }, { githubLogin: { contains: q, mode: 'insensitive' as const } }] }
     : {};
-  const rows = await adminPrisma.user.findMany({
-    where, orderBy: { createdAt: 'desc' }, take: 200,
+  const segment = filter === 'admins' ? { role: 'admin' as const } : filter === 'pro' ? { plan: 'pro' as const }
+    : filter === 'banned' ? { deletedAt: { not: null } } : filter === 'active' ? { deletedAt: null } : {};
+  const where = { ...segment, ...search };
+  const [rows, total] = await Promise.all([adminPrisma.user.findMany({
+    where, orderBy: { createdAt: 'desc' }, take: PAGE, skip,
     select: {
-      id: true, handle: true, displayName: true, email: true, avatarUrl: true, plan: true, coins: true,
+      id: true, handle: true, displayName: true, email: true, avatarUrl: true, plan: true, coins: true, role: true, deletedAt: true,
       createdAt: true, lastSeenAt: true,
       oauthIdentities: { select: { provider: true } },
       connections: { where: { deletedAt: null }, select: { platform: true, username: true } },
       _count: { select: { authSessions: true } },
     },
-  });
+  }), adminPrisma.user.count({ where })]);
   res.json({
+    total, skip, take: PAGE,
     users: rows.map(({ oauthIdentities, _count, ...u }) => ({
       ...u, providers: [...new Set(oauthIdentities.map((o) => o.provider))], sessions: _count.authSessions,
     })),
@@ -97,15 +137,121 @@ router.get('/users/:id', async (req: Request, res: Response) => {
     where: { id: String(req.params.id) },
     select: {
       id: true, handle: true, displayName: true, email: true, avatarUrl: true, plan: true, role: true, coins: true,
-      rating: true, createdAt: true, lastSeenAt: true, githubLogin: true,
+      rating: true, createdAt: true, updatedAt: true, deletedAt: true, lastSeenAt: true, githubLogin: true, publicProfileEnabled: true,
       oauthIdentities: { select: { provider: true, createdAt: true } },
-      connections: { where: { deletedAt: null }, select: { platform: true, username: true, solvedCount: true, verified: true, createdAt: true, lastSyncedAt: true } },
+      connections: { where: { deletedAt: null }, select: { platform: true, username: true, solvedCount: true, verified: true, syncEnabled: true, tokenStatus: true, createdAt: true, lastSyncedAt: true } },
       authSessions: { orderBy: { createdAt: 'desc' }, take: 50, select: { id: true, createdAt: true, revokedAt: true, expiresAt: true, userAgent: true, ip: true } },
-      _count: { select: { followers: true, following: true, notifications: true } },
+      subscription: { select: { plan: true, status: true, provider: true, currentPeriodEnd: true, canceledAt: true, createdAt: true } },
+      payments: { take: 10, orderBy: { createdAt: 'desc' }, select: { id: true, amount: true, currency: true, status: true, plan: true, provider: true, refundedAmt: true, createdAt: true } },
+      syncRuns: { take: 10, orderBy: { createdAt: 'desc' }, select: { id: true, status: true, trigger: true, itemsFetched: true, itemsPushed: true, errorCode: true, startedAt: true, finishedAt: true, createdAt: true, connection: { select: { platform: true } } } },
+      statsSnapshots: { select: { platform: true, payload: true, fetchedAt: true } },
+      _count: { select: { followers: true, following: true, notifications: true, problems: true, syncRuns: true } },
     },
   });
   if (!u) { res.status(404).json({ error: 'No such user' }); return; }
-  res.json({ user: { ...u, authSessions: u.authSessions.map((s) => ({ ...s, device: device(s.userAgent) })) } });
+  const byPlatform = await adminPrisma.problem.groupBy({ by: ['platform'], where: { userId: u.id }, _count: { _all: true } });
+  res.json({
+    user: { ...u, authSessions: u.authSessions.map((s) => ({ ...s, device: device(s.userAgent) })) },
+    problemsByPlatform: Object.fromEntries(byPlatform.map((p) => [p.platform, p._count._all])),
+    owner: adminEmails().includes((u.email || '').toLowerCase()),
+  });
+});
+
+/** Owner actions on one account: gift coins, admin role on/off, ban/unban. Every change is audited. */
+router.patch('/users/:id', async (req: Request, res: Response) => {
+  const id = String(req.params.id);
+  const body = (req.body ?? {}) as { action?: string; amount?: unknown; role?: string };
+  const target = await adminPrisma.user.findUnique({ where: { id }, select: { id: true, email: true } });
+  if (!target) { res.status(404).json({ error: 'No such user' }); return; }
+
+  if (body.action === 'gift') {
+    const amount = Math.floor(Number(body.amount));
+    if (!Number.isFinite(amount) || amount <= 0 || amount > 10_000_000) {
+      res.status(400).json({ error: 'Enter a valid amount (1–10,000,000).' }); return;
+    }
+    const [updated] = await adminPrisma.$transaction([
+      adminPrisma.user.update({ where: { id }, data: { coins: { increment: amount } }, select: { coins: true } }),
+      adminPrisma.notification.create({ data: { userId: id, type: 'system', title: `🎁 ${amount.toLocaleString()} coins from the Overlay team`, body: 'Spend them in the Badge Shop.' } }),
+    ]);
+    audit(req, id, { gift: amount });
+    res.json({ ok: true, coins: updated.coins }); return;
+  }
+
+  if (body.action === 'ban' || body.action === 'unban') {
+    // Owners can't be banned from here, so nobody locks themselves out of the console.
+    if (body.action === 'ban' && adminEmails().includes((target.email || '').toLowerCase())) {
+      res.status(400).json({ error: 'Owner accounts can’t be banned.' }); return;
+    }
+    const banned = body.action === 'ban';
+    await adminPrisma.user.update({ where: { id }, data: { deletedAt: banned ? new Date() : null } });
+    await setBanned(id, banned);
+    if (banned) {
+      // Sign them out everywhere: web sessions and the Mac app / extension.
+      await adminPrisma.authSession.updateMany({ where: { userId: id, revokedAt: null }, data: { revokedAt: new Date() } });
+      await revokeAllExtensionSessions(id).catch(() => 0);
+    }
+    audit(req, id, { [body.action]: true });
+    res.json({ ok: true, banned }); return;
+  }
+
+  if (body.role === 'admin' || body.role === 'user') {
+    const updated = await adminPrisma.user.update({ where: { id }, data: { role: body.role }, select: { role: true } });
+    audit(req, id, { role: body.role });
+    res.json({ ok: true, role: updated.role }); return;
+  }
+
+  res.status(400).json({ error: 'No valid action' });
+});
+
+/** Every sync run across all accounts, newest first; ?status=failed etc. */
+router.get('/syncs', async (req: Request, res: Response) => {
+  const status = String(req.query.status ?? '');
+  const valid = ['queued', 'running', 'success', 'partial', 'failed', 'expired', 'skipped'];
+  const where = valid.includes(status) ? { status: status as 'failed' } : {};
+  const skip = skipOf(req);
+  const [items, total] = await Promise.all([
+    adminPrisma.syncRun.findMany({ where, take: PAGE, skip, orderBy: { createdAt: 'desc' }, select: { id: true, status: true, trigger: true, itemsFetched: true, itemsPushed: true, errorCode: true, startedAt: true, finishedAt: true, createdAt: true, user: { select: who }, connection: { select: { platform: true, username: true } } } }),
+    adminPrisma.syncRun.count({ where }),
+  ]);
+  res.json({ items, total, skip, take: PAGE });
+});
+
+/** ?type=errors (failed syncs) or ?type=audit (the audit trail). */
+router.get('/logs', async (req: Request, res: Response) => {
+  const skip = skipOf(req);
+  if (req.query.type === 'audit') {
+    const [items, total] = await Promise.all([
+      adminPrisma.auditLog.findMany({ take: PAGE, skip, orderBy: { createdAt: 'desc' }, select: { id: true, action: true, targetType: true, targetId: true, ip: true, metadata: true, createdAt: true, user: { select: who } } }),
+      adminPrisma.auditLog.count(),
+    ]);
+    res.json({ items, total, skip, take: PAGE }); return;
+  }
+  const where = { status: 'failed' as const };
+  const [items, total] = await Promise.all([
+    adminPrisma.syncRun.findMany({ where, take: PAGE, skip, orderBy: { createdAt: 'desc' }, select: { id: true, status: true, trigger: true, errorCode: true, startedAt: true, finishedAt: true, createdAt: true, user: { select: who }, connection: { select: { platform: true, username: true } } } }),
+    adminPrisma.syncRun.count({ where }),
+  ]);
+  res.json({ items, total, skip, take: PAGE });
+});
+
+/** Can we reach each coding platform right now, and how fast? */
+router.get('/health', async (_req: Request, res: Response) => {
+  const ping = async (name: string, url: string, init?: RequestInit) => {
+    const start = Date.now();
+    try {
+      const r = await fetch(url, { ...init, signal: AbortSignal.timeout(8000) });
+      return { name, status: r.status < 500 ? 'up' : 'down', responseMs: Date.now() - start, endpoint: url };
+    } catch {
+      return { name, status: 'down', responseMs: Date.now() - start, endpoint: url };
+    }
+  };
+  const results = await Promise.all([
+    ping('LeetCode', 'https://leetcode.com/graphql', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ query: '{ __typename }' }) }),
+    ping('Codeforces', 'https://codeforces.com/api/user.info?handles=tourist'),
+    ping('CodeChef', 'https://www.codechef.com/api/list/contests/all?sort_by=START&sorting_order=asc&offset=0&mode=all'),
+    ping('HackerRank', 'https://www.hackerrank.com/rest/contests/master/tracks'),
+  ]);
+  res.json({ results, checkedAt: new Date().toISOString() });
 });
 
 /** Sign-ins and sign-outs across all accounts in the last 30 days, newest first. */

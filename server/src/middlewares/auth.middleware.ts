@@ -2,6 +2,7 @@ import { Request, Response, NextFunction } from 'express';
 import { verifyToken, JwtPayload } from '../utils/jwt';
 import { withRlsContext } from '../lib/rls-context';
 import { isExtensionTokenRevoked } from '../services/extension-session.service';
+import { isBanned } from '../lib/bans';
 import prisma from '../lib/prisma';
 import logger from '../lib/logger';
 
@@ -49,6 +50,10 @@ export const requireAuth = async (req: Request, res: Response, next: NextFunctio
     // Web session cookies carry no jti → check is a no-op for them.
     if (decoded.tokenKind === 'extension' && (await isExtensionTokenRevoked(decoded.jti))) {
       res.status(401).json({ error: 'Unauthorized - Session revoked' });
+      return;
+    }
+    if (await isBanned(decoded.userId)) {
+      res.status(403).json({ error: 'This account is suspended.' });
       return;
     }
     req.user = decoded;

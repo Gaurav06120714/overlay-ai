@@ -48,6 +48,9 @@ export class AuthService {
     req: Request,
     familyId?: string,
   ): Promise<{ accessToken: string; refreshToken: string }> {
+    // Suspended accounts (admin "Ban") can't sign in or renew a session.
+    const owner = await adminPrisma.user.findUnique({ where: { id: userId }, select: { deletedAt: true } });
+    if (owner?.deletedAt) throw new Error('This account is suspended.');
     // A new sign-in (not a token refresh): welcome mail for a new account, else a "you signed in" alert.
     if (!familyId) void sendLoginMail(userId, req.headers['user-agent']);
     const accessToken = signToken({ userId, tokenKind: 'session' });
