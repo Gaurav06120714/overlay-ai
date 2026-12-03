@@ -499,8 +499,29 @@ async function renderGeneral() {
 
 // ---- account (Sign in with Google through overlayai.dev) ----
 let site = "https://overlayai.dev";
+/** The account row at the bottom of the sidebar: "Sign in with Google", or who's signed in (opens General). */
+function showSideAccount(a) {
+  const u = a.account;
+  $("sideSignIn").hidden = !!u; $("sideUser").hidden = !u;
+  if (!u) return;
+  const name = u.name || u.handle || u.email;
+  $("sideAv").textContent = (name[0] || "?").toUpperCase();
+  $("sideName").textContent = name;
+  $("sideEmail").textContent = u.email || "";
+  $("sideHint").textContent = "";
+}
+async function startSignIn(stateEl) {
+  try {
+    await overlay.signIn();
+    stateEl.textContent = "Finish signing in in your browser, then come back here.";
+  } catch (e) { stateEl.innerHTML = `<span class="off">${esc(String(e.message || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, ""))}</span>`; }
+}
+$("sideSignIn").onclick = () => startSignIn($("sideHint"));
+$("sideUser").onclick = () => go("general");
+
 function showAccount(a) {
   site = a.site;
+  showSideAccount(a);
   const u = a.account;
   $("acctOut").hidden = !!u; $("acctIn").hidden = !u;
   if (!u) return;
@@ -511,14 +532,9 @@ function showAccount(a) {
   $("libraryUrl").value = S.libraryUrl;
   $("libraryToken").placeholder = "saved · from your sign-in";
 }
-overlay.on("account", a => { S.account = a.account; S.libraryUrl = a.account ? a.site : S.libraryUrl; $("signInState").textContent = ""; if (page === "general") showAccount(a); });
+overlay.on("account", a => { S.account = a.account; S.libraryUrl = a.account ? a.site : S.libraryUrl; $("signInState").textContent = ""; if (page === "general") showAccount(a); else showSideAccount(a); });
 overlay.on("library", l => { if (page === "general") showLibrary(l); });
-$("signIn").onclick = async () => {
-  try {
-    await overlay.signIn();
-    $("signInState").textContent = "Finish signing in in your browser, then come back here.";
-  } catch (e) { $("signInState").innerHTML = `<span class="off">${esc(String(e.message || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, ""))}</span>`; }
-};
+$("signIn").onclick = () => startSignIn($("signInState"));
 $("signOut").onclick = async () => {
   $("signOut").disabled = true;
   const a = await overlay.signOut();
@@ -576,12 +592,14 @@ overlay.on("progress", (kind, fraction, status) => {
 // file is null when nothing was said or asked (no session saved): go back to the Interview page instead.
 overlay.on("interview-ended", file => { if (file) { go("sessions"); renderSessions(file); } else go("interview"); });
 overlay.on("settings-changed", s => { S = s; });
+overlay.on("fullscreen", on => document.body.classList.toggle("fullscreen", !!on));
 window.addEventListener("focus", () => { if (page === "interview") renderChecks(); });
 
 // ================= start =================
 (async () => {
   await refreshInfo();
   $("version").textContent = `Version ${info.version}`;
+  showSideAccount(await overlay.accountInfo());
   justUpdated = info.justUpdated;
   showUpdate(info.update);
   go("interview");

@@ -9,6 +9,7 @@ contextBridge.exposeInMainWorld("overlay", {
   setClickThrough: call("set-click-through"),
   setFocusable: call("set-focusable"),
   collapse: call("overlay:collapse"),
+  resize: call("overlay:resize"),
   quit: call("quit"),
   checkUpdate: call("update:check"),
   installUpdate: call("update:install"),

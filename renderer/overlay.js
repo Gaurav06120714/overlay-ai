@@ -10,9 +10,41 @@ let pendingShot = null;
 let micMuted = false;
 
 // ================= click-through: only controls take the mouse =================
+let resizing = false;
 for (const el of document.querySelectorAll(".interactive, #answer")) {
   el.addEventListener("mouseenter", () => overlay.setClickThrough(false));
-  el.addEventListener("mouseleave", () => { if (!chatOpen()) overlay.setClickThrough(true); });
+  el.addEventListener("mouseleave", () => { if (!chatOpen() && !resizing) overlay.setClickThrough(true); });
+}
+
+// ================= resize from the corner grip =================
+// The window follows the pointer at most once a frame; the final size is saved for the next interview.
+{
+  const grip = $("grip");
+  let start = null, want = null, queued = false;
+  const send = (done = false) => overlay.resize(want, done);
+  grip.addEventListener("pointerdown", e => {
+    resizing = true; document.body.classList.add("resizing");
+    grip.setPointerCapture(e.pointerId);
+    // Window coordinates: the top-left corner stays put while resizing, so they move exactly with the pointer.
+    start = { x: e.clientX, y: e.clientY, w: window.innerWidth, h: window.innerHeight };
+    e.preventDefault();
+  });
+  grip.addEventListener("pointermove", e => {
+    if (!start) return;
+    want = { width: start.w + e.clientX - start.x, height: start.h + e.clientY - start.y };
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(() => { queued = false; send(); });
+  });
+  const end = () => {
+    if (!start) return;
+    start = null; resizing = false; document.body.classList.remove("resizing");
+    if (want) send(true);
+    want = null;
+    if (!document.querySelector(".interactive:hover, #answer:hover") && !chatOpen()) overlay.setClickThrough(true);
+  };
+  grip.addEventListener("pointerup", end);
+  grip.addEventListener("pointercancel", end);
 }
 
 // ================= status =================

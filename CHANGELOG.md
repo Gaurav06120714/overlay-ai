@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.6.2 (2026-12-03)
+
+- **Sign in with Google from the sidebar.** The bottom of the main window's sidebar has a Sign in with Google
+  button; once you're signed in it shows your name and email (click it for your account settings). Google's sign-in
+  screen now shows the Overlay name and logo.
+- **Full screen, resizing and minimizing behave like a proper Mac app.**
+  - The main window remembers its size, position and whether it was full screen or maximized.
+  - In full screen the content keeps a readable width, centred, instead of stretching edge to edge, and the space
+    reserved for the window buttons goes away.
+  - Narrow windows stack the cards in one column instead of squeezing two, and the window can be made smaller.
+  - Closing the window while it's full screen no longer leaves a black, empty Space behind.
+- **Resize the interview popup** by dragging its bottom-right corner; it opens at that size next time. Minimize and
+  expand now animate smoothly and return to the size you chose.
+
 ## 1.6.1 (2026-12-03)
 
 - **Opening Overlay no longer fills your memory.** Before, just opening the app (or changing the AI setting) loaded

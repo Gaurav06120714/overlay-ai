@@ -15,7 +15,13 @@ html, body { margin: 0; background: transparent; font: 13px/1.45 -apple-system, 
         text-shadow: 0 1px 2px rgba(0,0,0,0.35); /* keeps text readable over bright windows behind */
         height: calc(100vh - 16px); box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; }
 .body { display: flex; flex-direction: column; gap: 8px; flex: 1; min-height: 0; }
-body.collapsed .body { display: none; }
+body.collapsed .body, body.collapsed #grip { display: none; }
+#card { position: relative; }
+/* Resize grip in the bottom-right corner (the popup is frameless and click-through, so it has no native edges). */
+#grip { position: absolute; right: 2px; bottom: 2px; width: 16px; height: 16px; cursor: nwse-resize; opacity: .55;
+  background: linear-gradient(135deg, transparent 0 55%, var(--muted) 55% 61%, transparent 61% 72%, var(--muted) 72% 78%, transparent 78%); }
+#grip:hover, body.resizing #grip { opacity: 1; }
+body.resizing, body.resizing * { cursor: nwse-resize !important; user-select: none; }
 .bar, .foot { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--muted); }
 .grow { flex: 1; }
 .pill { padding: 2px 8px; border-radius: 99px; background: var(--chip); color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 1 auto; }

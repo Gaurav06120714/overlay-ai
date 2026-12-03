@@ -7,7 +7,7 @@ import { streamAnswer, ollamaModels, cloudModels, warmOllama, warmVision, unload
 import { startLocalStt, stopLocalStt, pushFrame, flushLocalStt, speechmaticsToken, localSttStatus, modelDir, downloadSpeechModel, installWhisper, modelToDownload } from "./stt";
 import { knownShortcuts, canonical } from "./conflicts";
 import { readResume, RESUME_TYPES } from "./resume";
-import { keepOnScreen } from "./geometry";
+import { keepOnScreen, clampPopupSize } from "./geometry";
 import { latestRelease, isNewer, downloadDmg, installFromDmg, currentBundle, removeOldBundle, whatsNewUrl, type Release } from "./update";
 import { startBridge, problemContext, BRIDGE_PORT, type Problem } from "./bridge";
 import { loadLibrary, matchSolved, solutionContext, type Library } from "./library";
@@ -48,18 +48,52 @@ const logConsole = (w: BrowserWindow, tag: string) =>
 let homeIdle: NodeJS.Timeout | undefined;
 const HOME_IDLE = 10 * 60 * 1000;
 
+/** Saves the main window's size, place and state (debounced: resizing fires many events). */
+let saveHomeTimer: NodeJS.Timeout | undefined;
+function saveHomeState() {
+  clearTimeout(saveHomeTimer);
+  saveHomeTimer = setTimeout(() => {
+    if (!alive(home)) return;
+    const state = home.isFullScreen() ? "fullscreen" : home.isMaximized() ? "maximized" : "normal";
+    // Full screen / maximized: keep the last normal bounds so leaving them restores the size you had.
+    updateSettings(state === "normal" ? { homeState: state, homeBounds: home.getBounds() } : { homeState: state });
+  }, 400);
+}
+
 function showHome() {
   if (!alive(home)) {
+    const s = getSettings();
+    const areas = screen.getAllDisplays().map(d => d.workArea);
+    const b = s.homeBounds;
+    const pos = b ? keepOnScreen({ x: b.x, y: b.y }, b, areas, { x: NaN, y: NaN }) : undefined;
+    const placed = b && pos && !Number.isNaN(pos.x); // on a monitor that's still connected
     home = new BrowserWindow({
-      width: 1040, height: 720, minWidth: 860, minHeight: 580, show: false,
+      width: b?.width ?? 1040, height: b?.height ?? 720, ...(placed ? { x: b.x, y: b.y } : {}),
+      minWidth: 760, minHeight: 540, show: false,
       titleBarStyle: "hiddenInset", backgroundColor: "#F5F6F8", title: "Overlay",
+      fullscreenable: true,
       webPreferences: { preload: path.join(__dirname, "preload.js") },
     });
-    home.setContentProtection(getSettings().hiddenFromCapture);
+    home.setContentProtection(s.hiddenFromCapture);
     logConsole(home, "home");
     home.loadFile(path.join(RENDERER, "home.html"));
-    home.once("ready-to-show", () => { home?.show(); app.focus({ steal: true }); });
-    home.on("close", e => { if (!quitting) { e.preventDefault(); home?.hide(); } }); // keep running in the menu bar
+    home.once("ready-to-show", () => {
+      if (s.homeState === "maximized") home?.maximize();
+      home?.show(); app.focus({ steal: true });
+      if (s.homeState === "fullscreen") home?.setFullScreen(true);
+    });
+    for (const ev of ["resize", "move", "maximize", "unmaximize"] as const) home.on(ev as "resize", saveHomeState);
+    // The page drops the traffic-light padding in full screen.
+    home.on("enter-full-screen", () => { toHome("fullscreen", true); saveHomeState(); });
+    home.on("leave-full-screen", () => { toHome("fullscreen", false); saveHomeState(); });
+    home.webContents.on("did-finish-load", () => toHome("fullscreen", !!home?.isFullScreen()));
+    home.on("close", e => { // keep running in the menu bar
+      if (quitting) return;
+      e.preventDefault();
+      // Hiding a full-screen window leaves a black, empty Space behind: leave full screen first.
+      if (home?.isFullScreen()) { home.once("leave-full-screen", () => home?.hide()); home.setFullScreen(false); }
+      else home?.hide();
+    });
     // Hidden for 10 minutes: free its page (~60–100 MB); showHome builds it again in well under a second.
     home.on("hide", () => {
       clearTimeout(homeIdle);
@@ -78,9 +112,10 @@ function createOverlay() {
   const primary = screen.getPrimaryDisplay().workArea;
   const fallback = { x: Math.round(primary.x + primary.width / 2 - 280), y: primary.y + 40 };
   // A saved position can be on a monitor that's no longer connected: fall back to the main screen.
-  const pos = keepOnScreen(s.position, { width: 560, height: 500 }, screen.getAllDisplays().map(d => d.workArea), fallback);
+  const size = clampPopupSize(s.popupSize ?? { width: 560, height: 500 }, primary);
+  const pos = keepOnScreen(s.position, size, screen.getAllDisplays().map(d => d.workArea), fallback);
   overlay = new BrowserWindow({
-    width: 560, height: 500, x: pos.x, y: pos.y,
+    width: size.width, height: size.height, x: pos.x, y: pos.y,
     transparent: true, frame: false, hasShadow: false, resizable: false,
     alwaysOnTop: true, skipTaskbar: true, hiddenInMissionControl: true,
     type: "panel", focusable: false, show: false,
@@ -279,10 +314,22 @@ ipcMain.handle("set-focusable", (_e, on: boolean) => {
   overlay.setFocusable(on);
   if (on) { app.focus({ steal: true }); overlay.focus(); } else overlay.blur();
 });
+// Minimize / expand: animated (macOS), back to the size you gave the popup.
+const popupWorkArea = () => screen.getDisplayMatching(overlay!.getBounds()).workArea;
 ipcMain.handle("overlay:collapse", (_e, collapsed: boolean) => {
   if (!alive(overlay)) return;
   const [x, y] = overlay.getPosition();
-  overlay.setBounds({ x, y, width: 560, height: collapsed ? 62 : 500 });
+  const size = clampPopupSize(getSettings().popupSize ?? { width: 560, height: 500 }, popupWorkArea());
+  overlay.setBounds({ x, y, width: size.width, height: collapsed ? 62 : size.height }, true);
+});
+// Resize from the corner grip: the page sends the size it wants while you drag, then "done" to save it.
+ipcMain.handle("overlay:resize", (_e, want: { width: number; height: number }, done?: boolean) => {
+  if (!alive(overlay)) return;
+  const [x, y] = overlay.getPosition();
+  const size = clampPopupSize(want, popupWorkArea());
+  overlay.setBounds({ x, y, ...size });
+  if (done) updateSettings({ popupSize: size });
+  return size;
 });
 ipcMain.handle("quit", () => app.quit());
 ipcMain.handle("restart", () => { app.relaunch(); app.exit(0); });

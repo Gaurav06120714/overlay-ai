@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { keepOnScreen } from "../electron/geometry";
+import { keepOnScreen, clampPopupSize } from "../electron/geometry";
 
 const laptop = { x: 0, y: 25, width: 1512, height: 920 };
 const external = { x: 1512, y: 0, width: 2560, height: 1415 };
@@ -25,4 +25,11 @@ test("mostly off-screen is fine as long as enough of the top bar shows to drag i
 
 test("no saved position uses the default", () => {
   assert.deepEqual(keepOnScreen(undefined, size, [laptop], fallback), fallback);
+});
+
+test("a resized popup stays usable: wide enough for its buttons, never bigger than the screen", () => {
+  assert.deepEqual(clampPopupSize({ width: 760, height: 620 }, laptop), { width: 760, height: 620 });
+  assert.deepEqual(clampPopupSize({ width: 100, height: 40 }, laptop), { width: 440, height: 220 });
+  assert.deepEqual(clampPopupSize({ width: 5000, height: 5000 }, laptop), { width: 1100, height: 920 });
+  assert.deepEqual(clampPopupSize({ width: 900, height: 900 }, { x: 0, y: 0, width: 800, height: 600 }), { width: 800, height: 600 });
 });

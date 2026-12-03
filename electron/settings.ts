@@ -75,6 +75,11 @@ export interface Settings {
   /** The overlayai.dev account the app is signed in with (its token is the "library" key). */
   account: { name: string; email: string; handle: string; picture: string } | null;
   position?: { x: number; y: number };
+  /** The interview popup's size, after you resize it. */
+  popupSize?: { width: number; height: number };
+  /** The main window's last size and place, and whether it was full screen or maximized. */
+  homeBounds?: { x: number; y: number; width: number; height: number };
+  homeState?: "normal" | "maximized" | "fullscreen";
 }
 
 export type KeyName = "anthropic" | "gemini" | "groq" | "openrouter" | "openai" | "speechmatics" | "library";
