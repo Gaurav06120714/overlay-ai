@@ -87,12 +87,15 @@ export const MAILS = {
 
 /** Sends one lifecycle mail at most once per person. Never throws. */
 export async function sendOnce(kind: keyof typeof MAILS, userId: string): Promise<boolean> {
+  // "mail2:" — every "mail:" mark was left by a send that failed before SMTP_PASS existed, so start fresh.
+  const key = `mail2:${kind}:${userId}`;
+  let claimed = false;
   try {
-    if (!transport) return false;
+    if (!transport || !env.SMTP_PASS) return false;
     const u = await adminPrisma.user.findUnique({ where: { id: userId }, select: { email: true, displayName: true, handle: true } });
     if (!u?.email || /@overlay\.local$/.test(u.email)) return false;
-    const key = `mail:${kind}:${userId}`;
     if (!(await redis.set(key, '1', 'NX'))) return false; // already sent
+    claimed = true;
     const m = MAILS[kind]();
     const { html, text } = render(m, u.displayName || '');
     await transport.sendMail({
@@ -104,6 +107,7 @@ export async function sendOnce(kind: keyof typeof MAILS, userId: string): Promis
     return true;
   } catch (err) {
     logger.warn({ err, kind, userId }, 'lifecycle mail failed');
+    if (claimed) await redis.del(key).catch(() => {}); // not sent, so let a later attempt try again
     return false;
   }
 }
