@@ -130,7 +130,9 @@ const RECOMMEND_GUARDRAIL =
   'competitive-programming platforms, recommend what to work on NEXT. Suggest 3 concrete ' +
   'topics or problem types, each with a one-line reason tied to their profile, and a ' +
   'difficulty to target. Strengthen weak areas and progress difficulty sensibly. ' +
-  'Be concise and encouraging. Never invent specific problem names you are unsure exist.';
+  'Be concise and encouraging. Never invent specific problem names you are unsure exist. ' +
+  'Format exactly as a numbered Markdown list of 3 lines, each like ' +
+  '"1. **Topic** (target: Medium): one-sentence reason", then one short closing sentence. No emoji, headings or tables.';
 
 const TAGS_GUARDRAIL =
   'You tag competitive-programming problems by topic. Given a problem (title, statement, ' +

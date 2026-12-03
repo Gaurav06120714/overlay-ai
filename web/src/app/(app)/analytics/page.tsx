@@ -3,10 +3,8 @@
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { OverlayLoader } from "@/components/OverlayLoader";
-import { AiAssistButton } from "@/components/AiAssistButton";
-import { useToast } from "@/components/ToastProvider";
+import { AiCoachCard } from "@/components/AiCoachCard";
 import { PLATFORM_ORDER, platformName } from "@/constants/platforms";
-import { aiRecommend } from "@/lib/aiApi";
 import { useAuthUser } from "@/lib/useAuthUser";
 
 // Build the last-6-months submission bars from a single platform's heatmap
@@ -38,8 +36,6 @@ export default function AnalyticsPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [activePlatform, setActivePlatform] = useState<string>("all");
   const [hoveredCell, setHoveredCell] = useState<{ x: number, y: number, text: string } | null>(null);
-  const { info: toastInfo, error: toastError } = useToast();
-  const [aiBusy, setAiBusy] = useState(false);
 
   useEffect(() => {
     if (authLoading) return;
@@ -209,18 +205,6 @@ export default function AnalyticsPage() {
     cfLastRating = recentHist[recentHist.length - 1].newRating;
   }
 
-  const runAiInsights = async () => {
-    if (aiBusy) return;
-    setAiBusy(true);
-    try {
-      const { text } = await aiRecommend();
-      toastInfo(text, 12000);
-    } catch (err) {
-      toastError((err as Error)?.message || "AI insights unavailable right now.");
-    } finally {
-      setAiBusy(false);
-    }
-  };
 
   const colors = ["var(--brand)", "var(--amber)", "var(--rose)", "#8a8378", "#1f8acb", "var(--brand)"];
 
@@ -238,11 +222,9 @@ export default function AnalyticsPage() {
             </button>
           ))}
         </div>
-        {/* AI entry point — visible now, wired to /ai/recommend once our model is live. */}
-        <div style={{ marginLeft: "auto" }}>
-          <AiAssistButton label="AI Insights" size="sm" onRun={runAiInsights} />
-        </div>
       </div>
+
+      <AiCoachCard />
 
       <section className="stats" aria-label="Headline analytics">
         <div className="stat">

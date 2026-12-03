@@ -1,14 +1,14 @@
 "use client";
 
 import React, { useState } from "react";
+import ReactMarkdown from "react-markdown";
 import { aiRecommend } from "@/lib/aiApi";
 import { AI_ENABLED, AI_COMING_SOON_LABEL } from "@/lib/aiConfig";
 
 /**
  * "AI Coach — what to solve next": on demand, asks the backend for a personalised
- * practice recommendation built from the user's solving profile. Works before the
- * model server is up (the backend returns a keyless heuristic), and lights up with
- * richer advice once our own LLM is running.
+ * practice recommendation built from the user's solving profile (free AI chain on the
+ * server; a simple rule-based suggestion if every AI service is busy).
  */
 export function AiCoachCard() {
   const [text, setText] = useState<string | null>(null);
@@ -17,7 +17,7 @@ export function AiCoachCard() {
   const [error, setError] = useState<string | null>(null);
 
   async function run() {
-    if (!AI_ENABLED) return; // AI not integrated yet — button is a "coming soon" affordance
+    if (!AI_ENABLED) return;
     setLoading(true);
     setError(null);
     try {
@@ -32,7 +32,7 @@ export function AiCoachCard() {
   }
 
   return (
-    <section className="panel" aria-label="AI coach">
+    <section className="panel ai-coach" aria-label="AI coach">
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
         <h2 className="h" style={{ margin: 0 }}>
           AI Coach <span className="tag">{AI_ENABLED ? "what to solve next" : "coming soon"}</span>
@@ -53,35 +53,20 @@ export function AiCoachCard() {
       {!text && !error && (
         <p style={{ color: "var(--muted)", fontSize: 14, marginTop: 12 }}>
           {AI_ENABLED
-            ? "Get a personalised suggestion for what to practice next, based on your solved-problem mix across all connected platforms."
-            : "Personalised “what to solve next” recommendations — powered by Overlay’s own model, arriving soon."}
+            ? "Get a personalised suggestion for what to practise next, based on your solved-problem mix across all connected platforms."
+            : AI_COMING_SOON_LABEL}
         </p>
       )}
 
       {text && (
-        <div style={{ marginTop: 12 }}>
-          {/* Recommendation is short markdown-ish text; render line-by-line for lightweight bold + bullets. */}
-          {text.split("\n").map((line, i) => {
-            const t = line.trim();
-            if (!t) return <div key={i} style={{ height: 6 }} />;
-            const bullet = t.startsWith("- ");
-            const body = bullet ? t.slice(2) : t;
-            const html = body.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
-            return (
-              <p
-                key={i}
-                style={{ fontSize: 14, lineHeight: 1.5, margin: "2px 0", paddingLeft: bullet ? 16 : 0, color: "var(--ink, inherit)" }}
-              >
-                {bullet ? "• " : ""}
-                <span dangerouslySetInnerHTML={{ __html: html }} />
-              </p>
-            );
-          })}
+        <div style={{ marginTop: 12, fontSize: 14, lineHeight: 1.55 }}>
+          <ReactMarkdown>{text}</ReactMarkdown>
           <p style={{ fontSize: 12, color: "var(--muted)", marginTop: 10 }}>
-            {model ? "Powered by Overlay’s own model." : "Heuristic suggestion — richer advice once our model server is live."}
+            {model ? "Powered by Overlay AI." : "Quick rule-based suggestion — the AI was busy, tap Refresh in a minute for fuller advice."}
           </p>
         </div>
       )}
+      <style>{`.ai-coach p { margin: 4px 0; } .ai-coach ul, .ai-coach ol { margin: 4px 0; padding-left: 20px; } .ai-coach ol { list-style: decimal; } .ai-coach ul { list-style: disc; } .ai-coach li { margin: 4px 0; } .ai-coach h1, .ai-coach h2:not(.h), .ai-coach h3 { font-size: 15px; margin: 10px 0 4px; }`}</style>
     </section>
   );
 }
