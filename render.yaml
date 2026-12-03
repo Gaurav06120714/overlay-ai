@@ -1,7 +1,7 @@
 # Overlay on Render (free plan): ONE always-on service serves overlayai.dev, admin.overlayai.dev and the API.
-# The root Dockerfile runs the website (Next.js, internal) and the API server (public) in one container; a
-# GitHub Actions ping (.github/workflows/keep-awake.yml) keeps it from sleeping. One instance = ~744 h/month,
-# inside the 750 free hours.
+# The root Dockerfile runs the website (Next.js, internal) and the API server (public) in one container. The
+# server visits its own URL every 10 min (KEEP_AWAKE_URL) so it never sleeps; the GitHub Actions ping
+# (.github/workflows/keep-awake.yml) is a backup. One instance = ~744 h/month, inside the 750 free hours.
 # PostgreSQL is external (Neon free tier): DATABASE_URL is set in the dashboard. No secrets in git.
 
 services:
@@ -45,6 +45,8 @@ services:
         value: https://overlayai.dev
       - key: ADMIN_EMAILS           # owner accounts for admin.overlayai.dev, comma-separated (dashboard only)
         sync: false
+      - key: KEEP_AWAKE_URL         # the server visits itself every 10 min so the free instance never sleeps
+        value: https://overlayai.dev/api/health
       - key: STATS_REFRESH_ENABLED  # keep connected platforms' stats fresh
         value: "true"
       - key: AI_PROVIDER

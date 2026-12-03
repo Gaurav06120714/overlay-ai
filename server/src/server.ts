@@ -41,6 +41,15 @@ export const startServer = async (app: Application) => {
       .catch((err) => logger.error({ err }, '[ReviewMail] failed'));
   }, { timezone: 'UTC' });
 
+  // Keep-awake: Render's free plan sleeps after 15 idle minutes. A visit to our own public URL every
+  // 10 minutes counts as traffic, so the site stays instant without depending on anything outside.
+  if (env.KEEP_AWAKE_URL) {
+    setInterval(() => {
+      fetch(env.KEEP_AWAKE_URL!, { signal: AbortSignal.timeout(30000) }).catch(() => {});
+    }, 10 * 60 * 1000).unref();
+    logger.info('[KeepAwake] pinging every 10 min');
+  }
+
   // ── Stats-refresh cron: proactively warm active users' aggregated stats ──
   // Off by default. Enable with STATS_REFRESH_ENABLED=true; tune via
   // STATS_REFRESH_CRON / _ACTIVE_DAYS / _BATCH / _STAGGER_MS (see jobs/stats-refresh.job.ts).
