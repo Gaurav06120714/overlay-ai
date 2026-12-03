@@ -36,7 +36,13 @@ function ago(s?: string | null) {
 const PLAT: Record<string, string> = { leetcode: "LeetCode", codeforces: "Codeforces", codechef: "CodeChef", hackerrank: "HackerRank" };
 
 async function get<T>(path: string): Promise<{ status: number; data?: T }> {
-  const r = await fetch(API + path, { credentials: "include", cache: "no-store" });
+  const call = () => fetch(API + path, { credentials: "include", cache: "no-store" });
+  let r = await call();
+  // The access cookie is short-lived; renew it from the (shared) refresh cookie once, then retry.
+  if (r.status === 401) {
+    const ok = await fetch("/api/auth/refresh", { method: "POST", credentials: "include" }).then((x) => x.ok, () => false);
+    if (ok) r = await call();
+  }
   return { status: r.status, data: r.ok ? await r.json() : undefined };
 }
 
