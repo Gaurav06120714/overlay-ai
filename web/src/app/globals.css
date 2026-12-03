@@ -786,7 +786,7 @@ html[data-theme="dark"] .gh svg { fill: #fff; }
 .study-rooms { display: flex; height: calc(100vh - 60px); overflow: hidden; background: var(--bg); }
 .room-list { width: 280px; flex: none; border-right: 1px solid var(--border); display: flex; flex-direction: column; background: var(--card); }
 .room-list-header { padding: 16px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
-.room-list-header h2 { font-size: 14px; font-weight: 700; color: var(--ink-2); text-transform: uppercase; letter-spacing: 0.05em; }
+.room-list-header h2 { font-size: 15px; font-weight: 700; color: var(--ink-2); }
 .room-list-actions { display: flex; gap: 8px; }
 .room-list-actions button { background: none; border: none; cursor: pointer; color: var(--faint); padding: 4px; border-radius: 6px; transition: 0.15s; }
 .room-list-actions button:hover { color: var(--ink); background: var(--border); }

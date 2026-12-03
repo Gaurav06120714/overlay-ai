@@ -249,7 +249,6 @@ export default function ArenasPage() {
 
   return (
     <div style={{ maxWidth: 940, margin: '40px auto', padding: '0 24px' }}>
-      <h1 style={{ fontSize: 26, letterSpacing: '-.02em', margin: '8px 0 6px' }}>Flash Arenas</h1>
       <p style={{ color: 'var(--muted)', fontSize: 15, marginBottom: 20 }}>
         Race friends on problems <b>none of you have solved</b>. Create an arena, share the 6-digit code,
         then solve on the real platform — the live board updates as you go.

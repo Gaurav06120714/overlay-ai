@@ -7,75 +7,80 @@ import { device } from '../routes/admin.routes';
 import logger from '../lib/logger';
 import { redis } from '../lib/redis';
 import { adminPrisma } from '../lib/prisma';
+import { render, esc, SITE, LINK as A, type Mail } from '../lib/mailLayout';
 
-const SITE = 'https://overlayai.dev';
+export { render, type Mail };
 const DMG = 'https://github.com/Gaurav06120714/overlay-ai/releases/latest/download/Overlay.dmg';
 
 const transport = createMailTransport();
 
-const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+/** What changed recently, for the "What's new" part of the mails. Keep it to the 3–4 things people notice. */
+export const WHATS_NEW = {
+  title: 'What’s new in Overlay',
+  items: [
+    '<b>Free AI with nothing to set up.</b> In the Mac app, sign in with Google and choose <b>Overlay cloud</b> under AI models. No key, no download.',
+    '<b>Faster answers.</b> Answers now appear word by word as they’re written, and each one shows the question it answers.',
+    '<b>Study Buddy</b> on overlayai.dev: a study-only chat that knows your solved problems and helps with DSA, CS subjects and interview prep.',
+    '<b>AI Coach</b> on the Analytics page picks the three topics to practise next from your own history.',
+  ],
+};
 
-export interface Mail { subject: string; heading: string; paragraphs: string[]; button?: { label: string; href: string }; footnote?: string }
-
-/** The Overlay mail layout: light, one cobalt button, inline styles only (mail clients drop <style>). */
-export function render(m: Mail, name: string): { html: string; text: string } {
-  const hi = name ? `Hi ${esc(name.split(' ')[0])},` : 'Hi,';
-  const html = `<!doctype html><html><body style="margin:0;background:#F5F6F8;font-family:-apple-system,'Helvetica Neue',Arial,sans-serif;color:#12151C">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F5F6F8;padding:32px 12px"><tr><td align="center">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff;border:1px solid #E0E3E9;border-radius:14px">
-<tr><td style="padding:28px 30px 8px"><table role="presentation" cellpadding="0" cellspacing="0"><tr>
-<td style="width:30px;height:30px;background:#12151C;border-radius:8px;text-align:center;color:#F5F6F8;font-weight:800;font-size:15px">◐</td>
-<td style="padding-left:10px;font-weight:700;font-size:17px">Overlay</td></tr></table></td></tr>
-<tr><td style="padding:12px 30px 0"><h1 style="margin:0 0 14px;font-size:22px;line-height:1.25">${esc(m.heading)}</h1>
-<p style="margin:0 0 12px;font-size:15px;line-height:1.55;color:#353B49">${hi}</p>
-${m.paragraphs.map((p) => `<p style="margin:0 0 12px;font-size:15px;line-height:1.55;color:#353B49">${p}</p>`).join('')}
-${m.button ? `<p style="margin:20px 0 8px"><a href="${m.button.href}" style="display:inline-block;background:#2B45D4;color:#ffffff;text-decoration:none;font-weight:600;font-size:15px;padding:12px 20px;border-radius:10px">${esc(m.button.label)}</a></p>` : ''}
-</td></tr>
-<tr><td style="padding:18px 30px 26px;font-size:12.5px;line-height:1.5;color:#5B6170">${m.footnote ? `${m.footnote}<br>` : ''}Reply to this mail to reach a real person. · <a href="${SITE}" style="color:#5B6170">overlayai.dev</a></td></tr>
-</table></td></tr></table></body></html>`;
-  const strip = (s: string) => s.replace(/<a [^>]*href="([^"]+)"[^>]*>([^<]+)<\/a>/g, '$2 ($1)').replace(/<[^>]+>/g, '');
-  const text = [hi, '', ...m.paragraphs.map(strip), '', m.button ? `${m.button.label}: ${m.button.href}` : '', '', 'Reply to this mail to reach a real person.'].join('\n');
-  return { html, text };
+/** "So far you've synced 312 solved problems (LeetCode 200, Codeforces 112)." Empty when nothing is synced. */
+export async function progressLine(userId: string): Promise<string> {
+  try {
+    const snaps = await adminPrisma.statsSnapshot.findMany({ where: { userId }, select: { platform: true, payload: true } });
+    const per = snaps
+      .map((s) => [s.platform, Number((s.payload as { total?: unknown } | null)?.total) || 0] as const)
+      .filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]);
+    const total = per.reduce((t, [, n]) => t + n, 0);
+    if (!total) return '';
+    const name = (p: string) => ({ leetcode: 'LeetCode', codeforces: 'Codeforces', codechef: 'CodeChef', hackerrank: 'HackerRank' })[p.toLowerCase()] ?? p;
+    return `Your progress so far: <b>${total.toLocaleString('en-IN')} solved problems</b> synced (${per.map(([p, n]) => `${name(p)} ${n.toLocaleString('en-IN')}`).join(', ')}). The <a href="${SITE}/analytics" style="${A}">Analytics page</a> shows where to go next.`;
+  } catch { return ''; }
 }
 
 export const MAILS = {
   welcome: (): Mail => ({
     subject: 'Welcome to Overlay',
-    heading: 'Welcome to Overlay',
+    preview: 'Your account is ready. Here’s how to get the most out of it.',
     paragraphs: [
-      'Your account works across all of overlayai.dev: the coding hub, practice interviews and your public profile.',
-      'Three things to try first: <b>connect LeetCode, Codeforces, CodeChef or HackerRank</b> to see all your stats in one place, run a <a href="' + SITE + '/app" style="color:#2B45D4">mock interview</a> built from your resume, and get the free <a href="' + SITE + '/download" style="color:#2B45D4">Mac app</a>, which answers interview questions on your screen while staying out of screen share.',
+      'Thanks for signing up. Your Overlay account works across all of overlayai.dev: the coding hub, practice interviews and your public profile.',
+      'Three things worth doing first:',
+      `1. <b>Connect your coding profiles</b> (LeetCode, Codeforces, CodeChef or HackerRank) on the <a href="${SITE}/connect" style="${A}">Connect page</a>, so all your stats show in one place.<br>2. <b>Run a mock interview</b> <a href="${SITE}/app" style="${A}">in your browser</a>, built from your resume.<br>3. <b>Get the free <a href="${SITE}/download" style="${A}">Mac app</a></b>. It listens to your interview or call and shows answers in a small window that screen sharing leaves out.`,
     ],
+    list: WHATS_NEW,
     button: { label: 'Open your dashboard', href: `${SITE}/dashboard` },
   }),
   download: (): Mail => ({
-    subject: 'Thanks for downloading Overlay',
-    heading: 'Your download is on its way',
+    subject: 'Setting up Overlay for Mac',
+    preview: 'Install it, sign in, and you’re ready in about five minutes.',
     paragraphs: [
-      'Open <b>Overlay.dmg</b> and drag Overlay into Applications. The first time, macOS may ask you to allow it in System Settings → Privacy &amp; Security, because Overlay isn’t notarized yet.',
-      'Then follow the five-minute setup: choose your AI (Ollama is free and works offline), add your resume, and sign in under <b>General → Account</b> so your solved problems shape your coding answers.',
+      'Thanks for downloading Overlay for Mac. Here’s how to get it running:',
+      `1. Open <b>Overlay.dmg</b> and drag Overlay into Applications. The first time, macOS may ask you to allow it in System Settings → Privacy &amp; Security, because Overlay isn’t notarized yet.<br>2. Click <b>Sign in with Google</b> at the bottom of the sidebar.<br>3. Under <b>AI models</b>, choose <b>Overlay cloud</b>: free, with nothing to install. (Prefer everything to stay on your Mac? Choose Ollama instead.)<br>4. Add your resume under <b>Interview</b>, then press <b>Start</b>.`,
+      'The <b>Ready?</b> list on the Interview page shows anything still missing, with a button to fix it.',
     ],
-    button: { label: 'See the setup steps', href: `${SITE}/download` },
-    footnote: `If the download didn’t start: <a href="${DMG}" style="color:#5B6170">download Overlay.dmg</a>.`,
+    button: { label: 'See the full setup guide', href: `${SITE}/download` },
+    footnote: `If the download didn’t start: <a href="${DMG}" style="color:#6B7180">download Overlay.dmg</a>.`,
   }),
   appConnected: (): Mail => ({
-    subject: 'Overlay for Mac is connected',
-    heading: 'Overlay for Mac is connected',
+    subject: 'Overlay for Mac is now signed in',
+    preview: 'Your Mac app is connected to your account.',
     paragraphs: [
-      'Your Mac app is now signed in. When an interviewer asks a problem you’ve solved before, the answer follows your own solution and language, and practice rounds focus on your weakest topics.',
-      'Tip: press <b>⌃Space</b> to show or hide the popup, and <b>⌃↵</b> to answer the last question.',
-      'If this wasn’t you, sign it out in Settings → Signed-in apps and devices.',
+      'Your Mac app is now signed in to your Overlay account. That turns on two things: <b>Overlay cloud</b>, the free AI that needs no setup, and answers that follow your own solutions when an interviewer asks a problem you’ve already solved.',
+      'Two shortcuts worth remembering: <b>⌃Space</b> shows or hides the popup, and <b>⌃↵</b> answers the last question.',
+      `If this wasn’t you, sign the device out under <a href="${SITE}/settings#extsessions" style="${A}">Settings → Signed-in apps and devices</a>.`,
     ],
-    button: { label: 'Manage your devices', href: `${SITE}/settings#extsessions` },
+    list: WHATS_NEW,
   }),
   review: (): Mail => ({
     subject: 'How is Overlay working for you?',
-    heading: 'Would you tell us how it went?',
+    preview: 'A line or two of feedback helps us a lot.',
     paragraphs: [
-      'You’ve had Overlay for a few days. Whether it helped in an interview or got in the way, an honest review helps other people decide and helps us fix what’s wrong.',
-      'Just reply to this mail with a line or two, or leave a review on GitHub. A star on the repository helps too.',
+      'You’ve had Overlay for a few days, so we wanted to ask: how is it going? Whether it helped in an interview or got in the way, an honest answer helps us fix what’s wrong.',
+      'You can simply reply to this mail with a line or two. Every reply is read by a person.',
     ],
-    button: { label: 'Leave a review', href: 'https://github.com/Gaurav06120714/overlay-ai/discussions' },
+    list: WHATS_NEW,
+    button: { label: 'Or leave a review on GitHub', href: 'https://github.com/Gaurav06120714/overlay-ai/discussions' },
   }),
 };
 
@@ -91,6 +96,7 @@ export async function sendOnce(kind: keyof typeof MAILS, userId: string): Promis
     if (!(await redis.set(key, '1', 'NX'))) return false; // already sent
     claimed = true;
     const m = MAILS[kind]();
+    if (kind === 'review' || kind === 'appConnected') { const p = await progressLine(userId); if (p) m.paragraphs.push(p); }
     const { html, text } = render(m, u.displayName || '');
     await transport.sendMail({
       from: env.MAIL_FROM || 'Overlay <hello@overlayai.dev>',
@@ -125,14 +131,17 @@ export async function sendSignInAlert(userId: string, userAgent?: string | null)
     // At most one alert a minute, so a retry or double click doesn't send two.
     if (!(await redis.set(`mail3:signin:${userId}`, '1', 'EX', 60, 'NX'))) return false;
     const when = new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' }) + ' IST';
+    const progress = await progressLine(userId);
     const m: Mail = {
       subject: 'You signed in to Overlay',
-      heading: 'New sign-in to your Overlay account',
+      preview: `New sign-in on ${device(userAgent)} at ${when}.`,
       paragraphs: [
-        `Your account was just signed in on <b>${esc(device(userAgent))}</b> at <b>${when}</b>.`,
-        'If this was you, there’s nothing to do. If it wasn’t, sign out every device from Settings and sign in again with Google.',
+        `Your Overlay account was just signed in on <b>${esc(device(userAgent))}</b> at <b>${when}</b>.`,
+        `If this was you, there’s nothing to do. If it wasn’t, open <a href="${SITE}/settings#extsessions" style="${A}">Settings → Signed-in apps and devices</a>, sign out every device, and sign in again with Google.`,
+        ...(progress ? [progress] : []),
       ],
-      button: { label: 'Review signed-in devices', href: `${SITE}/settings#extsessions` },
+      list: WHATS_NEW,
+      footnote: 'You can turn sign-in alerts off in Settings → Notifications.',
     };
     const { html, text } = render(m, u.displayName || '');
     await transport.sendMail({ from: env.MAIL_FROM || 'Overlay <hello@overlayai.dev>', replyTo: env.MAIL_REPLY_TO || 'hello@overlayai.dev', to: u.email, subject: m.subject, html, text });

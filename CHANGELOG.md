@@ -1,5 +1,34 @@
 # Changelog
 
+## 1.6.6 (2026-12-03)
+
+Fixes from a full test pass of the app and the site:
+
+- **Overlay cloud is its own choice** under AI models (no more digging into Cloud → preset), with a sign-in
+  button right there. If Ollama isn't set up, the Ready? list and the popup offer **Use Overlay cloud (free)**.
+- **Answers stream word by word** from Overlay cloud (the first word in well under a second), instead of
+  arriving all at once.
+- **Each answer shows its question** ("You asked: …") above it in the popup.
+- **A failed answer isn't saved as an answer.** The popup shows what went wrong with a button that fixes it:
+  Start Ollama, Use Overlay cloud, Sign in with Google, or Try again.
+- The popup's model pill says **Overlay cloud**; the "answered by" line fits on one line with the full text on
+  hover.
+- **Practice:** the "Stronger answer" no longer invents projects, numbers or employers; it uses only your resume
+  and your answer, with [placeholders] for details you can fill in. Reading questions aloud is now off by
+  default, and the timer starts after the voice finishes instead of jumping back to 0:00.
+- Buttons use sentence case everywhere; the popup opacity shows its value; Ollama's download buttons say why
+  they're greyed out; the Sign in button on General matches the Google button in the sidebar.
+
+## overlayai.dev (2026-12-03, later)
+
+- **Emails read like a normal written email** (no banner, logo box or big button that looked like a picture),
+  and include what's new and, where it fits, your solved-problem progress.
+- Phones see "Use Overlay on the web" and "Sign in" links instead of a dead end; the web practice page and the
+  coding hub are no longer blocked on phones, and nothing scrolls sideways at narrow widths.
+- The landing and download pages mention the free Overlay cloud option; the download page has a proper title.
+- No more duplicate page titles (Flash Arenas, Tournaments, Roadmap, Rewards, Study Rooms); Study Buddy's button
+  no longer covers the compiler's status bar; tab titles all use "—".
+
 ## 1.6.5 (2026-12-03)
 
 Free AI with no setup:

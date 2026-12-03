@@ -22,6 +22,7 @@
     #phone-gate .row { display: flex; gap: 10px; flex-wrap: wrap; }
     #phone-gate button { min-height: 48px; padding: 0 20px; border-radius: 10px; font-family: inherit; font-size: 16px; font-weight: 600; border: 1px solid #C8CDD7; background: #fff; color: #12151C; }
     #phone-gate button.go { background: #2B45D4; border-color: #2B45D4; color: #fff; }
+    #phone-gate a.web { display: inline-flex; align-items: center; min-height: 48px; padding: 0 20px; border-radius: 10px; border: 1px solid #C8CDD7; background: #fff; color: #2B45D4; font-weight: 600; text-decoration: none; }
     #phone-gate small { display: block; margin-top: 28px; color: #5B6170; font-size: 14px; }`;
   document.head.appendChild(style);
 
@@ -32,11 +33,13 @@
     gate.innerHTML = `
       <div class="logo"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="15" fill="#12151C"/><circle cx="32" cy="32" r="16" fill="none" stroke="#F5F6F8" stroke-width="3.5"/><path d="M32 16a16 16 0 0 0 0 32z" fill="#F5F6F8"/></svg>Overlay</div>
       <h1>Overlay is a Mac app.</h1>
-      <p>It runs on your computer, next to your interview or call, so there's nothing to use on a phone.</p>
+      <p>The interview copilot runs on your computer, next to your interview or call.</p>
       <p>Open this link on your Mac to download it:</p>
       <div class="url">overlayai.dev</div>
       <div class="row"><button class="go" id="pg-copy">Copy link</button>${navigator.share ? '<button id="pg-share">Send to my Mac</button>' : ""}</div>
-      <small>Free · macOS 13 or later · Apple silicon</small>`;
+      <p style="margin-top:26px">On your phone you can still practise interviews and coding in the browser:</p>
+      <div class="row"><a class="web" href="/app">Use Overlay on the web</a><a class="web" href="/login">Sign in</a></div>
+      <small>Mac app: free · macOS 13 or later · Apple silicon</small>`;
     document.body.prepend(gate);
     const copy = gate.querySelector("#pg-copy");
     copy.onclick = async () => {

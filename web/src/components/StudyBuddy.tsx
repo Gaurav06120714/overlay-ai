@@ -3,6 +3,7 @@
 // Study Buddy: the chat bubble at the bottom-right of every coding-hub page. Answers study questions only
 // (the server's prompt enforces that), knows who you are, and keeps the conversation for this browser tab.
 import { useEffect, useRef, useState } from "react";
+import { usePathname } from "next/navigation";
 import ReactMarkdown from "react-markdown";
 import { apiFetch } from "@/utils/api";
 
@@ -15,6 +16,7 @@ const SUGGESTIONS = ["Explain Big-O with an example", "Plan my DSA prep for 4 we
 
 export function StudyBuddy({ name }: { name: string }) {
   const first = name.trim().split(/\s+/)[0] || "there";
+  const pathname = usePathname(); // the compiler has a status bar at the bottom right: sit above it there
   const [open, setOpen] = useState(false);
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [text, setText] = useState("");
@@ -56,7 +58,7 @@ export function StudyBuddy({ name }: { name: string }) {
   return (
     <>
       {!open && (
-        <button className="sb-fab" onClick={() => setOpen(true)} aria-label="Open Study Buddy" title="Study Buddy: ask a study question">
+        <button className={`sb-fab${pathname?.startsWith("/compiler") ? " raised" : ""}`} onClick={() => setOpen(true)} aria-label="Open Study Buddy" title="Study Buddy: ask a study question">
           <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8M8 13h5"/></svg>
         </button>
       )}
@@ -122,6 +124,7 @@ export function StudyBuddy({ name }: { name: string }) {
         .sb-dots i:nth-child(2) { animation-delay: .15s; } .sb-dots i:nth-child(3) { animation-delay: .3s; }
         @keyframes sb-b { 0%, 80%, 100% { opacity: .3; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-3px); } }
         @media (prefers-reduced-motion: reduce) { .sb-dots i { animation: none; } .sb-fab { transition: none; } }
+        .sb-fab.raised { bottom: 64px; }
         @media (max-width: 520px) { .sb-panel { right: 8px; left: 8px; bottom: 8px; width: auto; height: calc(100dvh - 16px); } .sb-fab { right: 16px; bottom: 16px; } }
       `}</style>
     </>

@@ -50,10 +50,11 @@ for (const el of document.querySelectorAll(".interactive, #answer")) {
 // ================= status =================
 const k = a => prettyAccelerator(S.shortcuts[a]);
 function showStatus() {
-  $("priv").textContent = S.hiddenFromCapture ? "hidden" : "VISIBLE";
+  $("priv").textContent = S.hiddenFromCapture ? "Hidden" : "VISIBLE";
   $("priv").className = "pill " + (S.hiddenFromCapture ? "on" : "off");
   $("priv").title = (S.hiddenFromCapture ? "Hidden from screen share and recordings" : "Visible in screen share") + ` (${k("hidden")})`;
-  const model = S.provider === "ollama" ? S.ollamaModel : S.provider === "claude" ? S.claudeModel : (S.cloudModel || "pick a model");
+  const model = S.provider === "ollama" ? S.ollamaModel : S.provider === "claude" ? S.claudeModel
+    : S.cloudPreset === "overlay" ? "Overlay cloud" : (S.cloudModel || "Pick a model");
   $("who").textContent = model;
   // No hints line: each button's shortcut shows when you hover it.
   $("askBtn").title = `Answer the last question (${k("answer")})`;
@@ -63,9 +64,10 @@ function showStatus() {
 }
 function setStt(text, cls) {
   const failed = cls === "off";
-  $("stt").textContent = failed ? "not listening" : text;
+  const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+  $("stt").textContent = failed ? "Not listening" : cap(text);
   $("stt").className = "pill " + cls;
-  $("notice").textContent = failed ? text : "";
+  $("notice").textContent = failed ? cap(text) : "";
 }
 setInterval(() => {
   if (document.hidden) return; // nothing to repaint while the popup is hidden
@@ -161,7 +163,7 @@ function showListening() {
 
 async function toggleMute() {
   micMuted = !micMuted;
-  $("muteBtn").textContent = micMuted ? "mic off" : "mic on";
+  $("muteBtn").textContent = micMuted ? "Mic off" : "Mic on";
   $("muteBtn").classList.toggle("muted", micMuted);
   if (micMuted) stopMic(); else if (live.micSink) await startMic().catch(e => setStt(`mic: ${e.message}`, "off"));
   showListening();
@@ -200,8 +202,15 @@ function showAnswer(i) {
   idx = Math.max(0, Math.min(answers.length - 1, i));
   const a = answers[idx];
   $("answer").innerHTML = renderMarkdown(a.md);
+  $("fixRow").hidden = true;
+  const typed = a.question.startsWith("(you typed) ");
+  const q = typed ? a.question.slice(12) : /^\((no question yet|screenshot)\)$/.test(a.question) ? "" : a.question;
+  $("question").hidden = !q;
+  $("question").innerHTML = q ? `<b>${typed ? "You asked" : "Question"}:</b> ${esc(q)}` : "";
+  $("question").title = q;
   $("pos").textContent = `${idx + 1}/${answers.length}`;
-  $("by").textContent = a.by ? `· ${a.by}` : "";
+  $("by").textContent = a.by;
+  $("by").title = a.by ? `Answered by ${a.by}` : "";
   $("redo").hidden = !a.by || a === redoing; // only finished answers can be rewritten
 }
 
@@ -274,11 +283,37 @@ async function ask(opts = {}) {
   // Cancelled: by a newer question (or ending). Say so under whatever was already written, so a half answer
   // isn't mistaken for a whole one.
   if (r.cancelled) a.md = a.md.trim() ? `${a.md}\n\n_(stopped: you asked something else)_` : "_(cancelled)_";
-  else if (!r.ok) a.md += `\n\n**Couldn't answer:** ${r.error}`;
+  else if (!r.ok && !a.md.trim()) {
+    // Nothing came back: don't keep it as an answer in the history, show the error with a way to fix it.
+    if (streaming === a) streaming = null;
+    answers.splice(answers.indexOf(a), 1);
+    idx = answers.length - 1;
+    $("pos").textContent = answers.length ? `${idx + 1}/${answers.length}` : "";
+    $("by").textContent = ""; $("redo").hidden = true;
+    return showError(r.error, opts);
+  }
+  else if (!r.ok) a.md += `\n\n**Couldn't finish:** ${r.error}`;
   else { a.md = stripSpeaker(a.md); a.by = `${r.by} · first word ${(((firstAt || performance.now()) - t0) / 1000).toFixed(1)} s${r.used?.length ? ` · used ${r.used.join(" + ")}` : ""}`; }
   if (streaming === a) streaming = null;
   if (answers[idx] === a) showAnswer(idx);
   saveSession();
+}
+
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+
+/** An answer that failed: the error, plus a button that fixes the usual causes right here. */
+function showError(error, opts = {}) {
+  $("answer").innerHTML = `<p><b>Couldn't answer:</b> ${esc(error)}</p>`;
+  const row = $("fixRow"); row.innerHTML = "";
+  const btn = (label, fn) => { const b = document.createElement("button"); b.textContent = label; b.onclick = fn; row.append(b); };
+  if (/ollama/i.test(error)) {
+    btn("Start Ollama", async e => { e.target.disabled = true; e.target.textContent = "Starting…"; await overlay.startOllama(); $("answer").innerHTML = "<p>Ollama started. Ask again.</p>"; row.hidden = true; });
+    btn("Use Overlay cloud (free)", async () => { S = await overlay.setSettings({ provider: "cloud", cloudPreset: "overlay" }); showStatus(); $("answer").innerHTML = "<p>Switched to Overlay cloud. Ask again.</p>"; row.hidden = true; });
+  } else if (/sign.in/i.test(error)) {
+    btn("Sign in with Google", async () => { await overlay.signIn(); $("answer").innerHTML = "<p>Finish signing in in your browser, then ask again.</p>"; row.hidden = true; });
+  }
+  btn("Try again", () => ask(opts)); // the same question, typed or heard
+  row.hidden = false;
 }
 
 async function screenshot() {
@@ -290,7 +325,7 @@ $("prevBtn").onclick = () => showAnswer(idx - 1);
 $("nextBtn").onclick = () => showAnswer(idx + 1);
 $("askBtn").onclick = ask;
 $("shotBtn").onclick = screenshot;
-$("copyBtn").onclick = () => { if (answers[idx]) { overlay.copy(answers[idx].md); flash($("copyBtn"), "copied"); } };
+$("copyBtn").onclick = () => { if (answers[idx]) { overlay.copy(answers[idx].md); flash($("copyBtn"), "Copied"); } };
 function flash(el, text) { const old = el.textContent; el.textContent = text; setTimeout(() => (el.textContent = old), 1000); }
 
 // ================= session file (written by the main process) =================
@@ -327,7 +362,7 @@ async function finish() {
 let confirmTimer;
 $("endBtn").onclick = () => {
   if ($("endBtn").classList.contains("confirm")) return finish();
-  $("endBtn").classList.add("confirm"); $("endBtn").textContent = "end?";
+  $("endBtn").classList.add("confirm"); $("endBtn").textContent = "End?";
   confirmTimer = setTimeout(() => { $("endBtn").classList.remove("confirm"); $("endBtn").textContent = "✕"; }, 3000);
 };
 overlay.on("request-end", finish);
@@ -392,6 +427,6 @@ $("pageBtn").onclick = () => overlay.bridgeClear();
   showStatus(); showAuto();
   $("noResume").hidden = !!S.resume?.trim();
   overlay.bridgeCurrent().then(showPage);
-  $("answer").innerHTML = `<p class="muted">${S.autoAnswer ? "Answers appear here as soon as they ask a question." : `Press <b>answer</b> (${k("answer")}) after they ask a question.`} Or type your own question in the bar below.</p>`;
+  $("answer").innerHTML = `<p class="muted">${S.autoAnswer ? "Answers appear here as soon as they ask a question." : `Press <b>Answer</b> (${k("answer")}) after they ask a question.`} Or type your own question in the bar below.</p>`;
   startListening();
 })();

@@ -84,7 +84,7 @@
       <div class="card">
         <h2>Likely questions</h2>
         <p class="muted">The questions you're most likely to get, with talking points from your resume. Practice asks these first.</p>
-        <div class="actions"><button id="prepBtn">Predict my questions</button><button id="prepPractice" hidden>practice these</button><span id="prepState" class="muted"></span></div>
+        <div class="actions"><button id="prepBtn">Predict my questions</button><button id="prepPractice" hidden>Practice these</button><span id="prepState" class="muted"></span></div>
         <div id="prepView" class="md"></div>
       </div>
 
@@ -118,8 +118,8 @@
         <div class="actions">
           <button id="practiceMic">🎙 answer out loud</button>
           <button id="practiceGrade" class="primary">Get feedback</button>
-          <button id="practiceNext">next question</button>
-          <button id="practiceEnd">end practice</button>
+          <button id="practiceNext">Next question</button>
+          <button id="practiceEnd">End practice</button>
           <span id="practiceState" class="muted"></span>
         </div>
         <div id="practiceFeedback" class="md"></div>
@@ -134,8 +134,9 @@
     <section id="page-models" hidden>
       <h1>AI models</h1>
       <div class="card">
-        <label class="row"><input type="radio" name="provider" value="ollama"><span><b>Ollama</b>: free, runs on this Mac, works offline</span></label>
-        <label class="row"><input type="radio" name="provider" value="cloud"><span><b>Cloud API</b>: Gemini, Groq, OpenRouter (free tiers) or ChatGPT</span></label>
+        <label class="row"><input type="radio" name="provider" value="overlay"><span><b>Overlay cloud</b>: free, nothing to set up, just sign in with Google <span class="tag use">easiest</span></span></label>
+        <label class="row"><input type="radio" name="provider" value="ollama"><span><b>Ollama</b>: free, runs on this Mac, works offline, most private</span></label>
+        <label class="row"><input type="radio" name="provider" value="cloud"><span><b>Your own key</b>: Gemini, Groq, OpenRouter (free tiers) or ChatGPT</span></label>
         <label class="row"><input type="radio" name="provider" value="claude"><span><b>Claude</b>: paid API, best answers</span></label>
       </div>
 
@@ -151,10 +152,16 @@
         <div id="ollamaRecommended"></div>
       </div>
 
+      <div class="card" data-for="overlay">
+        <h2>Overlay cloud</h2>
+        <p id="overlayCloudStatus"></p>
+        <p class="muted">Your questions go to Overlay's server, which asks fast free AI services (Groq, Gemini, NVIDIA, OpenRouter) and switches to another when one is busy. Fair use: 20 questions a minute, 400 a day. For answers that never leave your Mac, use Ollama.</p>
+      </div>
+
       <div class="card" data-for="cloud">
-        <h2>Cloud API</h2>
+        <h2>Your own key</h2>
         <label>Service <select id="cloudPreset"></select></label>
-        <div class="keyrow"><input id="cloudKey" type="password" placeholder="Paste API key"><button id="cloudKeySave">save</button><a href="#" id="cloudKeyLink">get a free key</a></div>
+        <div class="keyrow"><input id="cloudKey" type="password" placeholder="Paste API key"><button id="cloudKeySave">Save</button><a href="#" id="cloudKeyLink">Get a free key</a></div>
         <div id="cloudKeyStatus" class="muted"></div>
         <label>Model <select id="cloudModel"></select></label>
         <div id="cloudModelStatus" class="muted"></div>
@@ -167,7 +174,7 @@
           <option value="claude-sonnet-5-5">Claude Sonnet 5.5 (faster)</option>
           <option value="claude-haiku-5-5">Claude Haiku 5.5 (fastest, cheapest)</option>
         </select></label>
-        <div class="keyrow"><input id="anthropicKey" type="password" placeholder="sk-ant-…"><button id="anthropicKeySave">save</button><a href="#" data-url="https://console.anthropic.com/settings/keys">get a key</a></div>
+        <div class="keyrow"><input id="anthropicKey" type="password" placeholder="sk-ant-…"><button id="anthropicKeySave">Save</button><a href="#" data-url="https://console.anthropic.com/settings/keys">Get a key</a></div>
         <div id="anthropicKeyStatus" class="muted"></div>
       </div>
     </section>
@@ -198,20 +205,20 @@
       </div>
       <div class="card" data-stt="local">
         <h2>Local whisper</h2>
-        <div class="line"><span>whisper.cpp <span id="whisperState"></span></span><button id="whisperBtn">install</button></div>
-        <div class="line"><span><span id="modelName">English speech model</span>, <span id="modelSize">148</span> MB <span id="modelState"></span></span><button id="modelBtn">download</button></div>
+        <div class="line"><span>whisper.cpp <span id="whisperState"></span></span><button id="whisperBtn">Install</button></div>
+        <div class="line"><span><span id="modelName">English speech model</span>, <span id="modelSize">148</span> MB <span id="modelState"></span></span><button id="modelBtn">Download</button></div>
         <div class="progress" id="speechProgress" hidden><div></div></div>
         <div id="sttLog" class="muted mono"></div>
       </div>
       <div class="card" data-stt="speechmatics">
         <h2>Speechmatics</h2>
-        <div class="keyrow"><input id="speechmaticsKey" type="password" placeholder="Speechmatics API key"><button id="speechmaticsKeySave">save</button><a href="#" data-url="https://portal.speechmatics.com/">get a free key</a></div>
+        <div class="keyrow"><input id="speechmaticsKey" type="password" placeholder="Speechmatics API key"><button id="speechmaticsKeySave">Save</button><a href="#" data-url="https://portal.speechmatics.com/">Get a free key</a></div>
         <div id="speechmaticsKeyStatus" class="muted"></div>
       </div>
       <div class="card">
         <h2>Permissions</h2>
-        <div class="line"><span>Microphone <span id="permMic"></span></span><button id="permMicBtn">allow</button></div>
-        <div class="line"><span>Screen Recording <span id="permScreen"></span></span><button id="permScreenBtn">open settings</button></div>
+        <div class="line"><span>Microphone <span id="permMic"></span></span><button id="permMicBtn">Allow</button></div>
+        <div class="line"><span>Screen Recording <span id="permScreen"></span></span><button id="permScreenBtn">Open settings</button></div>
         <p class="muted">Screen Recording lets Overlay hear the other side of the call and read screenshots. After turning it on, <a href="#" id="restartLink">restart Overlay</a>.
         Asking for permission doesn't turn the mic on: it's only used while an interview runs. Wear headphones so your mic doesn't pick up the interviewer.</p>
       </div>
@@ -234,7 +241,7 @@
         <h2>During an interview</h2>
         <p class="muted">These only switch on while the popup is open, so they never get in the way otherwise. Click one, then press the new keys. Esc cancels, Backspace turns it off.</p>
         <div id="shortcutList"></div>
-        <button id="resetShortcuts">reset all to defaults</button>
+        <button id="resetShortcuts">Reset all to defaults</button>
       </div>
     </section>
 
@@ -246,9 +253,9 @@
         <div class="viewer">
           <div class="actions" id="sessionActions" hidden>
             <button id="recapBtn" class="primary">AI recap</button>
-            <button id="pdfBtn">export PDF</button>
-            <button id="revealBtn">show in Finder</button>
-            <button id="trashBtn">move to Trash</button>
+            <button id="pdfBtn">Export PDF</button>
+            <button id="revealBtn">Show in Finder</button>
+            <button id="trashBtn">Move to Trash</button>
             <span id="recapState" class="muted"></span>
           </div>
           <div id="sessionView" class="md"><p class="muted">Pick a session. Each interview is saved here automatically.</p></div>
@@ -263,7 +270,7 @@
         <h2>Account</h2>
         <div id="acctOut">
           <p class="muted">Sign in with your overlayai.dev account. Your solved problems and practice record then connect by themselves, and the same account works on the website.</p>
-          <div class="actions"><button id="signIn" class="primary">Sign in with Google</button><span id="signInState" class="muted"></span></div>
+          <div class="actions"><button id="signIn" class="gbtn" style="width:auto"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.6 13.2l7.9 6.2C12.4 13.7 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.4 5.8c4.3-4 6.9-9.9 6.9-17.2z"/><path fill="#FBBC05" d="M10.5 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.2C.9 16.6 0 20.2 0 24s.9 7.4 2.6 10.8l7.9-6.2z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.4-5.8c-2.1 1.4-4.8 2.3-8.5 2.3-6.3 0-11.6-4.2-13.5-9.9l-7.9 6.2C6.6 42.6 14.6 48 24 48z"/></svg>Sign in with Google</button><span id="signInState" class="muted"></span></div>
         </div>
         <div id="acctIn" hidden>
           <div class="acct"><span id="acctAv" class="acct-av" aria-hidden="true"></span><div><b id="acctName"></b><span id="acctEmail" class="muted"></span></div></div>
@@ -273,7 +280,7 @@
       <div class="card">
         <label class="row"><input type="checkbox" id="hiddenFromCapture"> Hide Overlay's windows from screen share and recordings</label>
         <label class="row"><input type="checkbox" id="showTray"> Show the menu bar icon</label>
-        <label>Popup opacity <input type="range" id="opacity" min="0.3" max="1" step="0.05"></label>
+        <label>Popup opacity <input type="range" id="opacity" min="0.3" max="1" step="0.05"> <output id="opacityVal" class="muted"></output></label>
       </div>
       <div class="card">
         <h2>Browser extension</h2>

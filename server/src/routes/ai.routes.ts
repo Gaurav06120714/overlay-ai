@@ -1,5 +1,5 @@
 import { Router, Request, Response } from 'express';
-import { chainComplete, ChainError, type ChatMessage } from '../lib/aiChain';
+import { chainComplete, chainStream, ChainError, type ChatMessage } from '../lib/aiChain';
 import { adminPrisma } from '../lib/prisma';
 import { AiController } from '../controllers/ai.controller';
 import { requireAuth } from '../middlewares/auth.middleware';
@@ -35,21 +35,33 @@ router.post('/v1/chat/completions', chatMinute, chatDay, async (req: Request, re
   if (!Array.isArray(messages) || !messages.length || messages.length > 60) {
     res.status(400).json({ error: { message: 'Send 1–60 messages.' } }); return;
   }
+  const maxTokens = Math.min(Number(req.body?.max_tokens) || 1500, 4000);
+  const id = `chatcmpl-${Date.now().toString(36)}`;
+  const chunk = (model: string, delta: object, finish: string | null = null) =>
+    `data: ${JSON.stringify({ id, object: 'chat.completion.chunk', model, choices: [{ index: 0, delta, finish_reason: finish }] })}\n\n`;
   try {
-    const { text, by } = await chainComplete(messages, { maxTokens: Math.min(Number(req.body?.max_tokens) || 1500, 4000), timeoutMs: 20000 });
-    const id = `chatcmpl-${Date.now().toString(36)}`;
     if (req.body?.stream) {
-      // One chunk with the whole answer: the free APIs answer in about a second, and every client that reads
-      // OpenAI streams (the Mac app included) handles it unchanged.
-      res.setHeader('Content-Type', 'text/event-stream');
-      res.setHeader('Cache-Control', 'no-cache');
-      res.write(`data: ${JSON.stringify({ id, object: 'chat.completion.chunk', model: by, choices: [{ index: 0, delta: { role: 'assistant', content: text }, finish_reason: null }] })}\n\n`);
-      res.write(`data: ${JSON.stringify({ id, object: 'chat.completion.chunk', model: by, choices: [{ index: 0, delta: {}, finish_reason: 'stop' }] })}\n\n`);
+      // Real streaming, word by word from the provider. The headers go out with the first word, so if every
+      // provider fails before that the client still gets a normal 503 below.
+      const gone = new AbortController();
+      res.on('close', () => gone.abort()); // the app cancelled (a newer question): stop the provider too
+      const { by } = await chainStream(messages, (text, model) => {
+        if (!res.headersSent) {
+          res.setHeader('Content-Type', 'text/event-stream');
+          res.setHeader('Cache-Control', 'no-cache');
+          res.setHeader('X-Accel-Buffering', 'no');
+          res.flushHeaders();
+          res.write(chunk(model, { role: 'assistant', content: text }));
+        } else res.write(chunk(model, { content: text }));
+      }, { maxTokens, timeoutMs: 20000, signal: gone.signal });
+      res.write(chunk(by, {}, 'stop'));
       res.end('data: [DONE]\n\n');
       return;
     }
+    const { text, by } = await chainComplete(messages, { maxTokens, timeoutMs: 20000 });
     res.json({ id, object: 'chat.completion', model: by, choices: [{ index: 0, message: { role: 'assistant', content: text }, finish_reason: 'stop' }] });
   } catch (err) {
+    if (res.headersSent) { res.end(); return; }
     res.status(503).json({ error: { message: 'All free AI providers are busy right now. Try again in a minute.', detail: err instanceof ChainError ? err.tried : undefined } });
   }
 });

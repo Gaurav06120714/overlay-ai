@@ -96,7 +96,6 @@ export default function TournamentsPage() {
 
   return (
     <div style={{ maxWidth: 940, margin: '40px auto', padding: '0 24px' }}>
-      <h1 style={{ fontSize: 26, letterSpacing: '-.02em', margin: '8px 0 6px' }}>Tournaments</h1>
       <p style={{ color: 'var(--muted)', fontSize: 15, marginBottom: 20 }}>
         Run a multi-arena tournament for your club — one join code, one <b>aggregate leaderboard</b> across every arena.
       </p>

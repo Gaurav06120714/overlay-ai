@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Download and set up · Overlay</title>
+<title>Download and set up — Overlay</title>
 <meta name="description" content="Download Overlay for Mac and set it up in five minutes: choose your AI, add your resume, allow the microphone and screen access.">
 <link rel="canonical" href="https://overlayai.dev/download">
 <meta property="og:url" content="https://overlayai.dev/download">
@@ -19,7 +19,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700;12..96,800&family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/site.css?v=3">
+<link rel="stylesheet" href="/site.css?v=4">
 <script src="/phone-gate.js"></script>
 <script src="/account.js?v=4" defer></script>
 <script src="/site.js?v=3" defer></script>
@@ -59,7 +59,7 @@
 <!-- ================= get started ================= -->
 <section class="section" id="start">
   <div class="wrap">
-    <h2>Set up in five minutes.</h2>
+    <h1 class="page-h1">Download Overlay and set it up in five minutes.</h1>
     <p class="lead">Four steps after you download. The app's <b>Ready?</b> checklist shows which ones are done and links to anything missing.</p>
     <ol class="setup">
       <li>
@@ -71,10 +71,11 @@
       <li>
         <div>
           <h3>Choose your AI</h3>
-          <p>Run it free on your Mac with Ollama, or paste a key from a cloud service. You can switch at any time in <b>AI models</b>.</p>
+          <p>The easiest: <b>Overlay cloud</b>, free with nothing to set up. Or run it offline on your Mac with Ollama, or paste your own key. You can switch at any time in <b>AI models</b>.</p>
           <div class="chooser">
             <div class="tabs" role="tablist" aria-label="AI options">
-              <button class="tab" role="tab" id="t-ollama" aria-controls="p-ollama" aria-selected="true">Offline: Ollama <small class="f">Free</small></button>
+              <button class="tab" role="tab" id="t-cloud" aria-controls="p-cloud" aria-selected="true">Overlay cloud <small class="f">Free</small></button>
+              <button class="tab" role="tab" id="t-ollama" aria-controls="p-ollama" aria-selected="false" tabindex="-1">Offline: Ollama <small class="f">Free</small></button>
               <button class="tab" role="tab" id="t-gemini" aria-controls="p-gemini" aria-selected="false" tabindex="-1">Google Gemini <small class="f">Free tier</small></button>
               <button class="tab" role="tab" id="t-openai" aria-controls="p-openai" aria-selected="false" tabindex="-1">ChatGPT <small class="p">Paid</small></button>
               <button class="tab" role="tab" id="t-claude" aria-controls="p-claude" aria-selected="false" tabindex="-1">Claude <small class="p">Paid</small></button>
@@ -82,7 +83,21 @@
               <button class="tab" role="tab" id="t-openrouter" aria-controls="p-openrouter" aria-selected="false" tabindex="-1">OpenRouter <small class="f">Free models</small></button>
             </div>
 
-            <div class="panel-ai" role="tabpanel" id="p-ollama" aria-labelledby="t-ollama">
+            <div class="panel-ai" role="tabpanel" id="p-cloud" aria-labelledby="t-cloud">
+              <div>
+                <ol>
+                  <li>In Overlay, click <b>Sign in with Google</b> at the bottom of the sidebar.</li>
+                  <li>Open <b>AI models</b> and choose <b>Overlay cloud</b>. That's it: no key, no download.</li>
+                </ol>
+                <p class="note">Free with fair-use limits (20 questions a minute, 400 a day). Questions go to Overlay's server and a free AI service to be answered. For answers that never leave your Mac, use Ollama.</p>
+              </div>
+              <div class="appshot" aria-hidden="true">
+                <div class="ttl">AI models · Overlay cloud</div>
+                <div class="row"><span class="ok">✓ Ready. Uses your Overlay account. No key needed.</span></div>
+              </div>
+            </div>
+
+            <div class="panel-ai" role="tabpanel" id="p-ollama" aria-labelledby="t-ollama" hidden>
               <div>
                 <ol>
                   <li>In Overlay, open <b>AI models</b> and choose <b>Ollama</b>.</li>
@@ -95,8 +110,8 @@
               <div class="appshot" aria-hidden="true">
                 <div class="ttl">AI models · Ollama</div>
                 <div class="row"><span class="ok">✓ Ollama is running.</span></div>
-                <div class="row"><span class="fake">qwen2.5-coder:7b · 4.7 GB</span><span class="btnx go">download</span></div>
-                <div class="row"><span class="fake">gemma3:4b · 3.3 GB · vision</span><span class="btnx">download</span></div>
+                <div class="row"><span class="fake">qwen2.5-coder:7b · 4.7 GB</span><span class="btnx go">Download</span></div>
+                <div class="row"><span class="fake">gemma3:4b · 3.3 GB · vision</span><span class="btnx">Download</span></div>
                 <div class="cap">Downloads that don't fit on your disk are greyed out.</div>
               </div>
             </div>
@@ -105,16 +120,16 @@
               <div>
                 <ol>
                   <li>Open <a href="https://aistudio.google.com/apikey">Google AI Studio</a>, sign in and click <b>Create API key</b>. Copy it.</li>
-                  <li>In Overlay: <b>AI models → Cloud API</b>, set Service to <b>Google Gemini</b>.</li>
-                  <li>Paste the key and click <b>save</b>. It's encrypted with your Mac's Keychain.</li>
+                  <li>In Overlay: <b>AI models → Your own key</b>, set Service to <b>Google Gemini</b>.</li>
+                  <li>Paste the key and click <b>Save</b>. It's encrypted with your Mac's Keychain.</li>
                   <li>Pick a model, for example a <b>Flash</b> model for speed.</li>
                 </ol>
                 <p class="note">Generous free limits and it reads screenshots. On the free tier Google may use prompts to improve its products.</p>
               </div>
               <div class="appshot" aria-hidden="true">
-                <div class="ttl">AI models · Cloud API</div>
+                <div class="ttl">AI models · Your own key</div>
                 <div class="row">Service <span class="fake">Google Gemini</span></div>
-                <div class="row"><span class="fake">Paste API key</span><span class="btnx go">save</span></div>
+                <div class="row"><span class="fake">Paste API key</span><span class="btnx go">Save</span></div>
                 <div class="row"><span class="ok">Key saved (encrypted in your Keychain).</span></div>
               </div>
             </div>
@@ -124,14 +139,14 @@
                 <ol>
                   <li>Open <a href="https://platform.openai.com/api-keys">platform.openai.com/api-keys</a> and click <b>Create new secret key</b>. Copy it.</li>
                   <li>Add a payment method under <b>Billing</b>. The API is pay as you go and is separate from a ChatGPT Plus subscription.</li>
-                  <li>In Overlay: <b>AI models → Cloud API</b>, set Service to <b>ChatGPT (OpenAI API)</b>, paste the key and click <b>save</b>.</li>
+                  <li>In Overlay: <b>AI models → Your own key</b>, set Service to <b>ChatGPT (OpenAI API)</b>, paste the key and click <b>Save</b>.</li>
                   <li>Pick a GPT model from the list.</li>
                 </ol>
               </div>
               <div class="appshot" aria-hidden="true">
-                <div class="ttl">AI models · Cloud API</div>
+                <div class="ttl">AI models · Your own key</div>
                 <div class="row">Service <span class="fake">ChatGPT (OpenAI API)</span></div>
-                <div class="row"><span class="fake">sk-…</span><span class="btnx go">save</span></div>
+                <div class="row"><span class="fake">sk-…</span><span class="btnx go">Save</span></div>
                 <div class="row">Model <span class="fake">choose a GPT model</span></div>
               </div>
             </div>
@@ -140,7 +155,7 @@
               <div>
                 <ol>
                   <li>Open the <a href="https://console.anthropic.com/settings/keys">Anthropic Console</a>, add credit under Billing, and create an API key.</li>
-                  <li>In Overlay: <b>AI models → Claude</b>. Paste the key and click <b>save</b>.</li>
+                  <li>In Overlay: <b>AI models → Claude</b>. Paste the key and click <b>Save</b>.</li>
                   <li>Choose <b>Claude Opus 5.5</b> for the best answers, <b>Sonnet 5.5</b> for speed, or <b>Haiku 5.5</b> for the lowest cost.</li>
                 </ol>
                 <p class="note">The strongest answers and the steadiest practice scores.</p>
@@ -148,7 +163,7 @@
               <div class="appshot" aria-hidden="true">
                 <div class="ttl">AI models · Claude</div>
                 <div class="row">Model <span class="fake">Claude Opus 5.5 (best)</span></div>
-                <div class="row"><span class="fake">sk-ant-…</span><span class="btnx go">save</span></div>
+                <div class="row"><span class="fake">sk-ant-…</span><span class="btnx go">Save</span></div>
               </div>
             </div>
 
@@ -156,15 +171,15 @@
               <div>
                 <ol>
                   <li>Open <a href="https://console.groq.com/keys">console.groq.com/keys</a> and create a free key.</li>
-                  <li>In Overlay: <b>AI models → Cloud API</b>, Service <b>Groq</b>, paste and <b>save</b>.</li>
+                  <li>In Overlay: <b>AI models → Your own key</b>, Service <b>Groq</b>, paste and <b>Save</b>.</li>
                   <li>Pick a model such as Llama or Qwen.</li>
                 </ol>
                 <p class="note">Very fast answers. The free tier is rate-limited.</p>
               </div>
               <div class="appshot" aria-hidden="true">
-                <div class="ttl">AI models · Cloud API</div>
+                <div class="ttl">AI models · Your own key</div>
                 <div class="row">Service <span class="fake">Groq</span></div>
-                <div class="row"><span class="fake">gsk_…</span><span class="btnx go">save</span></div>
+                <div class="row"><span class="fake">gsk_…</span><span class="btnx go">Save</span></div>
               </div>
             </div>
 
@@ -172,12 +187,12 @@
               <div>
                 <ol>
                   <li>Open <a href="https://openrouter.ai/keys">openrouter.ai/keys</a> and create a key.</li>
-                  <li>In Overlay: <b>AI models → Cloud API</b>, Service <b>OpenRouter</b>, paste and <b>save</b>.</li>
+                  <li>In Overlay: <b>AI models → Your own key</b>, Service <b>OpenRouter</b>, paste and <b>Save</b>.</li>
                   <li>Overlay lists only the free models, so you're never charged by accident.</li>
                 </ol>
               </div>
               <div class="appshot" aria-hidden="true">
-                <div class="ttl">AI models · Cloud API</div>
+                <div class="ttl">AI models · Your own key</div>
                 <div class="row">Service <span class="fake">OpenRouter</span></div>
                 <div class="row">Model <span class="fake">…:free models only</span></div>
               </div>
@@ -188,7 +203,7 @@
       <li>
         <div>
           <h3>Turn on listening</h3>
-          <p>In <b>Listening</b>, choose <b>Local whisper</b>, click <b>install</b> and <b>download</b> the 148 MB speech model. Then allow <b>Microphone</b> (your voice) and <b>Screen Recording</b> (to hear the other side and read screenshots), and restart Overlay. Prefer to type? Set listening to Off.</p>
+          <p>In <b>Listening</b>, choose <b>Local whisper</b>, click <b>Install</b> and <b>Download</b> the 148 MB speech model. Then allow <b>Microphone</b> (your voice) and <b>Screen Recording</b> (to hear the other side and read screenshots), and restart Overlay. Prefer to type? Set listening to Off.</p>
           <span class="path"><b>Listening</b> → Local whisper → allow Microphone and Screen Recording</span>
         </div>
       </li>

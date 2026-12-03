@@ -14,6 +14,15 @@ describe('lifecycle mails', () => {
     }
   });
 
+  it('reads as a written letter: no image, banner or button-styled link, and lists what is new', () => {
+    const { html, text } = render(MAILS.welcome(), 'Ada');
+    expect(html).not.toMatch(/<img|<h1|<table|background:#2B45D4/);
+    expect(html).toContain('The Overlay team');
+    expect(text).toContain('What’s new in Overlay');
+    expect(text).toMatch(/^- \S/m);
+    expect(text).not.toContain('&amp;');
+  });
+
   it('falls back to a plain greeting without a name', () => {
     expect(render(MAILS.welcome(), '').html).toContain('Hi,');
   });

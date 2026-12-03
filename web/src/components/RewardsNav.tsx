@@ -12,7 +12,7 @@ export function RewardsHeader({ title, subtitle, coins }: { title: string; subti
   return (
     <>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 10 }}>
-        <h1 style={{ margin: 0, fontSize: 24, fontWeight: 800 }}>{title}</h1>
+        <h2 style={{ margin: 0, fontSize: 24, fontWeight: 800 }}>{title}</h2>
         {coins != null && (
           <span style={{ display: "inline-flex", alignItems: "center", gap: 8, fontWeight: 800, fontSize: 18, color: "#8a5a00" }}><CoinIcon size={22} /> {coins.toLocaleString()} coins</span>
         )}

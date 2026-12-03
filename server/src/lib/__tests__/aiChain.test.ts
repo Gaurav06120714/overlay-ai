@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { chainComplete, chainFromEnv, resetSkips, ChainError } from '../aiChain';
+import { chainComplete, chainStream, chainFromEnv, resetSkips, ChainError } from '../aiChain';
 
 const env = { GROQ_API_KEY: 'g', GEMINI_API_KEY: 'm', OPENROUTER_API_KEY: 'o' };
 const ok = (text: string) => new Response(JSON.stringify({ choices: [{ message: { content: text } }] }), { status: 200 });
@@ -48,5 +48,22 @@ describe('free AI chain', () => {
     await expect(chainComplete(msgs, { env: { MISTRAL_API_KEY: 'x' }, fetchFn })).rejects.toBeInstanceOf(ChainError);
     await expect(chainComplete(msgs, { env: { MISTRAL_API_KEY: 'x' }, fetchFn })).rejects.toThrow(/skipped/);
     await expect(chainComplete(msgs, { env: {}, fetchFn })).rejects.toThrow(/no AI keys configured/);
+  });
+
+  it('streams word by word, falling through providers that fail before their first word', async () => {
+    const sse = (...parts: string[]) => new Response(
+      parts.map((p) => `data: ${JSON.stringify({ choices: [{ delta: { content: p } }] })}\n\n`).join('') + 'data: [DONE]\n\n', { status: 200 });
+    const fetchFn = (async (_u: string, init: RequestInit) => {
+      const b = JSON.parse(String(init.body));
+      expect(b.stream).toBe(true);
+      if (b.model === 'openai/gpt-oss-120b') return new Response('{}', { status: 429 });
+      if (b.model === 'openai/gpt-oss-20b') return sse(); // nothing said: try the next
+      return sse('Hello', ' there', '!');
+    }) as typeof fetch;
+    const got: string[] = [];
+    const r = await chainStream(msgs, (t) => got.push(t), { env, fetchFn });
+    expect(got).toEqual(['Hello', ' there', '!']);
+    expect(r.by).toBe('Gemini/gemini-3.5-flash-lite');
+    await expect(chainStream(msgs, () => {}, { env: {}, fetchFn })).rejects.toBeInstanceOf(ChainError);
   });
 });

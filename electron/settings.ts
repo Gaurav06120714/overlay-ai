@@ -109,7 +109,7 @@ const DEFAULTS: Settings = {
   jobDescription: "",
   autoAnswer: true,
   prep: "",
-  speakQuestions: true,
+  speakQuestions: false, // a voice starting on its own surprised people; one click turns it on
   checkUpdates: true,
   language: "en",
   answerInTheirLanguage: false,

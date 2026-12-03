@@ -89,16 +89,18 @@ async function renderChecks() {
   const models = ol.running ? (await overlay.ollamaModels()).models : [];
   const checks = [];
   const add = (state, what, fix = "") => checks.push(`<div class="check"><span class="dot ${state}"></span><span class="what">${what}</span>${fix}</div>`);
-  const fix = (pageName, label = "fix") => `<a href="#" data-go="${pageName}">${label}</a>`;
+  const fix = (pageName, label = "Fix") => `<a href="#" data-go="${pageName}">${label[0].toUpperCase() + label.slice(1)}</a>`;
 
+  // Ollama not ready: the free, no-setup Overlay cloud is one click away.
+  const useCloud = `<button class="useOverlayCloud">Use Overlay cloud (free)</button>`;
   if (S.provider === "ollama") {
-    if (!ol.installed) add("off", "Ollama isn't installed", fix("models", "install"));
-    else if (!ol.running) add("warn", "Ollama is installed but not running", `<button id="startOllamaCheck">start it</button>`);
-    else if (!models.some(m => m.name === S.ollamaModel)) add("off", `Model <code>${esc(S.ollamaModel)}</code> isn't downloaded`, fix("models", "download one"));
+    if (!ol.installed) add("off", "Ollama isn't installed", fix("models", "Install") + useCloud);
+    else if (!ol.running) add("warn", "Ollama is installed but not running", `<button id="startOllamaCheck">Start it</button>` + useCloud);
+    else if (!models.some(m => m.name === S.ollamaModel)) add("off", `Model <code>${esc(S.ollamaModel)}</code> isn't downloaded`, fix("models", "Download one") + useCloud);
     else add("on", `AI: Ollama · <code>${esc(S.ollamaModel)}</code> (free, on this Mac)`);
   } else if (S.provider === "cloud") {
     const p = info.cloud[S.cloudPreset];
-    if (S.cloudPreset === "overlay") add(S.account ? "on" : "off", S.account ? `AI: ${p.name} (no key needed)` : `${p.name} needs you to sign in with Google (bottom of the sidebar)`);
+    if (S.cloudPreset === "overlay") add(S.account ? "on" : "off", S.account ? `AI: ${p.name} (no key needed)` : `${p.name} needs you to sign in`, S.account ? "" : `<button id="signInCheck" class="primary">Sign in with Google</button>`);
     else add(info.keys[S.cloudPreset] && S.cloudModel ? "on" : "off", info.keys[S.cloudPreset] && S.cloudModel ? `AI: ${p.name} · <code>${esc(S.cloudModel)}</code>` : `${p.name} needs a key and a model`, fix("models"));
   } else add(info.keys.anthropic ? "on" : "off", info.keys.anthropic ? `AI: Claude · <code>${esc(S.claudeModel)}</code>` : "Claude needs an API key", fix("models"));
 
@@ -116,7 +118,9 @@ async function renderChecks() {
   add(S.hiddenFromCapture ? "on" : "warn", S.hiddenFromCapture ? "Hidden from screen share" : "Overlay is VISIBLE in screen share", S.hiddenFromCapture ? "" : fix("general", "turn on"));
 
   $("checks").innerHTML = checks.join("");
-  $("startOllamaCheck")?.addEventListener("click", async e => { e.target.disabled = true; e.target.textContent = "starting…"; await overlay.startOllama(); renderChecks(); });
+  $("startOllamaCheck")?.addEventListener("click", async e => { e.target.disabled = true; e.target.textContent = "Starting…"; await overlay.startOllama(); renderChecks(); });
+  $$("#checks .useOverlayCloud").forEach(b => (b.onclick = async () => { await chooseAi("overlay"); renderChecks(); }));
+  $("signInCheck")?.addEventListener("click", () => startSignIn($("startHint")));
 }
 
 /** Same normalisation as the main process uses for conflicts. */
@@ -167,7 +171,14 @@ const RECOMMENDED = [
   { name: "gemma3:4b", gb: 3.3, note: "reads screenshots (vision)" },
 ];
 
-$$("input[name=provider]").forEach(r => (r.onchange = async () => { await set({ provider: r.value }); renderModels(); }));
+// "Overlay cloud" is its own choice on the page, stored as the cloud provider's "overlay" service.
+const aiChoice = () => (S.provider === "cloud" && S.cloudPreset === "overlay" ? "overlay" : S.provider);
+async function chooseAi(v) {
+  if (v === "overlay") await set({ provider: "cloud", cloudPreset: "overlay" });
+  else if (v === "cloud") await set({ provider: "cloud", ...(S.cloudPreset === "overlay" ? { cloudPreset: "gemini", cloudModel: "" } : {}) });
+  else await set({ provider: v });
+}
+$$("input[name=provider]").forEach(r => (r.onchange = async () => { await chooseAi(r.value); renderModels(); }));
 $("claudeModel").onchange = () => set({ claudeModel: $("claudeModel").value });
 $("cloudPreset").onchange = async () => { await set({ cloudPreset: $("cloudPreset").value, cloudModel: "" }); renderCloud(); };
 $("cloudModel").onchange = () => set({ cloudModel: $("cloudModel").value });
@@ -185,12 +196,19 @@ $("speechmaticsKeySave").onclick = async () => { await saveKey("speechmatics", "
 
 async function renderModels() {
   await refreshInfo();
-  document.querySelector(`input[name=provider][value=${S.provider}]`).checked = true;
-  $$("[data-for]").forEach(c => (c.hidden = c.dataset.for !== S.provider));
+  const choice = aiChoice();
+  document.querySelector(`input[name=provider][value=${choice}]`).checked = true;
+  $$("[data-for]").forEach(c => (c.hidden = c.dataset.for !== choice));
   $("claudeModel").value = S.claudeModel;
   $("anthropicKeyStatus").textContent = info.keys.anthropic ? "Key saved (encrypted in your Keychain)." : "No key saved.";
-  if (S.provider === "ollama") renderOllama();
-  if (S.provider === "cloud") renderCloud();
+  if (choice === "ollama") renderOllama();
+  if (choice === "cloud") renderCloud();
+  if (choice === "overlay") {
+    $("overlayCloudStatus").innerHTML = S.account
+      ? `<span class="on">✓ Ready.</span> Uses your Overlay account (${esc(S.account.email || S.account.name)}). No key needed.`
+      : `<span class="warn">Sign in to use it.</span> <button id="overlaySignIn" class="primary">Sign in with Google</button>`;
+    $("overlaySignIn")?.addEventListener("click", () => startSignIn($("overlayCloudStatus")));
+  }
 }
 
 async function renderOllama() {
@@ -203,7 +221,7 @@ async function renderOllama() {
     btn("Download from ollama.com", () => overlay.openUrl("https://ollama.com/download"));
   } else if (!st.running) {
     $("ollamaState").innerHTML = `<span class="warn">Ollama is installed but not running.</span>`;
-    btn("Start Ollama", async e => { e.target.disabled = true; e.target.textContent = "starting…"; await overlay.startOllama(); renderOllama(); }, "primary");
+    btn("Start Ollama", async e => { e.target.disabled = true; e.target.textContent = "Starting…"; await overlay.startOllama(); renderOllama(); }, "primary");
   } else $("ollamaState").innerHTML = `<span class="on">✓ Ollama is running.</span>`;
 
   $("diskFree").textContent = `· ${(st.freeBytes / GB).toFixed(1)} GB free on this Mac`;
@@ -215,10 +233,10 @@ async function renderOllama() {
     const isAns = m.name === S.ollamaModel, isVis = m.name === S.ollamaVisionModel;
     row.innerHTML = `<span class="name"><code>${esc(m.name)}</code> <span class="muted">${(m.size / GB).toFixed(1)} GB</span>${m.vision ? '<span class="tag">vision</span>' : ""}${isAns ? '<span class="tag use">answers</span>' : ""}${isVis ? '<span class="tag use">screenshots</span>' : ""}</span>`;
     const mk = (label, fn, cls = "") => { const b = document.createElement("button"); b.textContent = label; b.className = cls; b.onclick = fn; row.append(b); };
-    if (!isAns) mk("use for answers", async () => { await set({ ollamaModel: m.name }); renderOllama(); });
-    if (m.vision && !isVis) mk("use for screenshots", async () => { await set({ ollamaVisionModel: m.name }); renderOllama(); });
-    mk("delete", async e => {
-      if (e.target.textContent !== "sure?") { e.target.textContent = "sure?"; setTimeout(() => (e.target.textContent = "delete"), 3000); return; }
+    if (!isAns) mk("Use for answers", async () => { await set({ ollamaModel: m.name }); renderOllama(); });
+    if (m.vision && !isVis) mk("Use for screenshots", async () => { await set({ ollamaVisionModel: m.name }); renderOllama(); });
+    mk("Delete", async e => {
+      if (e.target.textContent !== "Sure?") { e.target.textContent = "Sure?"; setTimeout(() => (e.target.textContent = "Delete"), 3000); return; }
       const d = await overlay.deleteModel(m.name);
       if (!d.ok) $("ollamaLog").textContent = d.error;
       renderOllama();
@@ -226,14 +244,15 @@ async function renderOllama() {
     $("ollamaInstalled").append(row);
   }
 
-  $("ollamaRecommended").innerHTML = "";
+  $("ollamaRecommended").innerHTML = st.running ? "" : `<p class="muted">${st.installed ? "Start Ollama" : "Install Ollama"} first, then you can download these.</p>`;
   for (const rec of RECOMMENDED.filter(x => !r.models.some(m => m.name === x.name))) {
     const row = document.createElement("div");
     row.className = "model";
     const fits = st.freeBytes / GB > rec.gb + 1; // keep 1 GB spare so the Mac doesn't run out of room
     row.innerHTML = `<span class="name"><code>${rec.name}</code> <span class="muted">${rec.gb} GB · ${rec.note}</span>${fits ? "" : ' <span class="off">· not enough free disk</span>'}</span>`;
     const b = document.createElement("button");
-    b.textContent = "download"; b.disabled = !st.running || !fits;
+    b.textContent = "Download"; b.disabled = !st.running || !fits;
+    if (b.disabled) b.title = !st.running ? "Start Ollama first" : "Not enough free disk space";
     b.onclick = () => pull(rec.name);
     row.append(b);
     $("ollamaRecommended").append(row);
@@ -265,19 +284,8 @@ async function pull(model) {
 async function renderCloud() {
   await refreshInfo();
   const preset = S.cloudPreset;
-  $("cloudPreset").innerHTML = Object.entries(info.cloud).map(([k, v]) => `<option value="${k}" ${k === preset ? "selected" : ""}>${v.name}</option>`).join("");
-  // Overlay cloud: no key, no model to pick; it uses your Overlay account and chooses the fastest free AI itself.
-  const own = preset === "overlay";
-  document.querySelector("#page-models .keyrow:has(#cloudKey)").hidden = own;
-  $("cloudModel").closest("label").hidden = own;
-  if (own) {
-    $("cloudModel").innerHTML = "";
-    $("cloudKeyStatus").innerHTML = S.account
-      ? `<span class="on">✓</span> Uses your Overlay account (${esc(S.account.email || S.account.name)}). Answers come from fast free AI services, switching to another one when one is busy.`
-      : `Sign in with Google at the bottom of the sidebar to use it. Free, no key needed.`;
-    $("cloudModelStatus").textContent = "";
-    return;
-  }
+  // Overlay cloud has its own choice on this page, so "Your own key" lists only the key-based services.
+  $("cloudPreset").innerHTML = Object.entries(info.cloud).filter(([k]) => k !== "overlay").map(([k, v]) => `<option value="${k}" ${k === preset ? "selected" : ""}>${v.name}</option>`).join("");
   $("cloudKeyStatus").textContent = info.keys[preset] ? "Key saved (encrypted in your Keychain)." : `No ${info.cloud[preset].name} key saved.`;
   $("cloudModel").innerHTML = "";
   if (!info.keys[preset]) { $("cloudModelStatus").textContent = "Save a key to load the model list."; return; }
@@ -358,7 +366,7 @@ function recordShortcut(btn) {
   return new Promise(async resolve => {
     recording = true;
     const label = btn.textContent;
-    btn.textContent = "press keys…"; btn.classList.add("recording");
+    btn.textContent = "Press keys…"; btn.classList.add("recording");
     await overlay.suspendShortcuts(); // so pressing an existing shortcut doesn't fire it
     const done = acc => {
       document.removeEventListener("keydown", onKey, true);
@@ -398,7 +406,7 @@ async function renderShortcuts(states) {
     const clash = known[canonicalAccel(b.dataset.accel)];
     b.textContent = prettyAccelerator(b.dataset.accel).replace("Space", " Space") + (clash ? ` · used by ${clash}` : "");
   });
-  $("toggleState").innerHTML = `Now: <b>${prettyAccelerator(S.shortcuts.toggle)}</b> · ${stateText(states.toggle)} <button id="recordToggle" class="keycap">record your own</button>`;
+  $("toggleState").innerHTML = `Now: <b>${prettyAccelerator(S.shortcuts.toggle)}</b> · ${stateText(states.toggle)} <button id="recordToggle" class="keycap">Record your own</button>`;
   $("recordToggle").onclick = async e => changeShortcut("toggle", e.currentTarget);
   const list = $("shortcutList"); list.innerHTML = "";
   for (const [action, label] of Object.entries(ACTION_LABELS)) {
@@ -468,12 +476,12 @@ $("pdfBtn").onclick = async () => {
   $("recapState").textContent = r.ok ? `✓ saved ${r.file}` : r.error;
 };
 $("trashBtn").onclick = async e => {
-  if (e.target.textContent !== "sure?") { e.target.textContent = "sure?"; setTimeout(() => (e.target.textContent = "move to Trash"), 3000); return; }
+  if (e.target.textContent !== "Sure?") { e.target.textContent = "Sure?"; setTimeout(() => (e.target.textContent = "Move to Trash"), 3000); return; }
   await overlay.trashSession(current);
   current = null;
   $("sessionView").innerHTML = `<p class="muted">Moved to the Trash.</p>`;
   $("sessionActions").hidden = true;
-  e.target.textContent = "move to Trash";
+  e.target.textContent = "Move to Trash";
   renderSessions();
 };
 
@@ -516,6 +524,7 @@ async function renderGeneral() {
   $("hiddenFromCapture").checked = S.hiddenFromCapture;
   $("showTray").checked = S.showTray;
   $("opacity").value = S.opacity;
+  $("opacityVal").textContent = `${Math.round(S.opacity * 100)}%`;
   $("useBrowser").checked = S.useBrowser;
   $("useLibrary").checked = S.useLibrary;
   $("libraryUrl").value = S.libraryUrl;
@@ -561,7 +570,7 @@ function showAccount(a) {
   $("libraryUrl").value = S.libraryUrl;
   $("libraryToken").placeholder = "saved · from your sign-in";
 }
-overlay.on("account", a => { S.account = a.account; S.libraryUrl = a.account ? a.site : S.libraryUrl; $("signInState").textContent = ""; if (page === "general") showAccount(a); else showSideAccount(a); });
+overlay.on("account", a => { S.account = a.account; S.libraryUrl = a.account ? a.site : S.libraryUrl; $("signInState").textContent = ""; if (page === "general") showAccount(a); else showSideAccount(a); if (page === "models") renderModels(); if (page === "interview") renderChecks(); });
 overlay.on("library", l => { if (page === "general") showLibrary(l); });
 $("signIn").onclick = () => startSignIn($("signInState"));
 $("signOut").onclick = async () => {
@@ -606,7 +615,7 @@ $("libraryTest").onclick = async () => {
 };
 $("hiddenFromCapture").onchange = () => set({ hiddenFromCapture: $("hiddenFromCapture").checked });
 $("showTray").onchange = () => set({ showTray: $("showTray").checked });
-$("opacity").oninput = () => set({ opacity: Number($("opacity").value) });
+$("opacity").oninput = () => { $("opacityVal").textContent = `${Math.round($("opacity").value * 100)}%`; set({ opacity: Number($("opacity").value) }); };
 $("quitBtn").onclick = () => overlay.quit();
 
 // ================= events from the main process =================

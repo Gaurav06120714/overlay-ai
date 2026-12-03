@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Overlay on the web: interview, coding and roadmap practice</title>
+<title>Practise on the web — Overlay</title>
 <meta name="description" content="Practise interviews, coding problems and a roadmap built from your resume, free in your browser with your own Gemini key.">
 <link rel="canonical" href="https://overlayai.dev/app">
 <meta name="theme-color" content="#F5F6F8">
@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/pages.css?v=3">
+<link rel="stylesheet" href="/pages.css?v=4">
 <style>
   .appwrap { max-width: 1480px; margin: 0 auto; padding: 28px var(--gutter) 64px; }
   .apphead h1 { font: 800 clamp(30px, 4vw, 44px)/1.05 var(--display); margin: 0 0 6px; letter-spacing: -.02em; }
@@ -54,7 +54,6 @@
   .err { color: #B8322A; font-size: 14.5px; }
   @media (max-width: 820px) { .grid2 { grid-template-columns: minmax(0, 1fr); } }
 </style>
-<script src="/phone-gate.js"></script>
 <script src="/account.js?v=4" defer></script>
 </head>
 <body>
@@ -101,7 +100,7 @@
       <div class="card">
         <h2>Your resume</h2>
         <p class="muted">Upload a PDF or text file, or paste it. It stays in this browser and is sent only to Gemini with your key.</p>
-        <div class="row" style="margin-top:8px"><input type="file" id="resumeFile" accept=".pdf,.txt,.md" class="b" style="padding:8px"></div>
+        <div class="row" style="margin-top:8px"><input type="file" id="resumeFile" accept=".pdf,.txt,.md" class="b" style="padding:8px;max-width:100%;min-width:0"></div>
         <textarea class="t" id="resume" placeholder="Paste your resume text here"></textarea>
         <p class="muted" id="resumeInfo"></p>
       </div>

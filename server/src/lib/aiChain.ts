@@ -41,6 +41,12 @@ const skipUntil = new Map<string, number>();
 const now = () => Date.now();
 export function resetSkips(): void { skipUntil.clear(); }
 
+const skipped = (id: string, provider: string) => (skipUntil.get(id) ?? 0) > now() || (skipUntil.get(provider) ?? 0) > now();
+function noteFailure(id: string, provider: string, res: Response): void {
+  if (res.status === 429) skipUntil.set(id, now() + (Number(res.headers.get('retry-after')) || 60) * 1000);
+  if ([401, 402, 403].includes(res.status)) skipUntil.set(provider, now() + 10 * 60_000);
+}
+
 export class ChainError extends Error {
   constructor(public tried: string[]) { super(`All free AI providers failed (${tried.join('; ')})`); }
 }
@@ -54,7 +60,7 @@ export async function chainComplete(
   const tried: string[] = [];
   for (const { provider, model, key } of chainFromEnv(opts.env)) {
     const id = `${provider.name}/${model}`;
-    if ((skipUntil.get(id) ?? 0) > now() || (skipUntil.get(provider.name) ?? 0) > now()) { tried.push(`${id}: skipped`); continue; }
+    if (skipped(id, provider.name)) { tried.push(`${id}: skipped`); continue; }
     try {
       const res = await f(`${provider.baseURL}/chat/completions`, {
         method: 'POST',
@@ -63,18 +69,81 @@ export async function chainComplete(
         body: JSON.stringify({ ...provider.extra, model, messages, max_tokens: Math.max(opts.maxTokens ?? 800, 1024) }),
         signal: AbortSignal.timeout(opts.timeoutMs ?? 15000),
       });
-      if (!res.ok) {
-        if (res.status === 429) skipUntil.set(id, now() + (Number(res.headers.get('retry-after')) || 60) * 1000);
-        if ([401, 402, 403].includes(res.status)) skipUntil.set(provider.name, now() + 10 * 60_000);
-        tried.push(`${id}: ${res.status}`);
-        continue;
-      }
+      if (!res.ok) { noteFailure(id, provider.name, res); tried.push(`${id}: ${res.status}`); continue; }
       const data = (await res.json()) as { choices?: { message?: { content?: string } }[] };
       const text = (data.choices?.[0]?.message?.content ?? '').trim();
       if (!text) { tried.push(`${id}: empty`); continue; } // reasoning-only replies etc.
       return { text, by: id };
     } catch (err) {
       tried.push(`${id}: ${(err as Error).name === 'TimeoutError' ? 'timeout' : (err as Error).message}`);
+    }
+  }
+  throw new ChainError(tried.length ? tried : ['no AI keys configured']);
+}
+
+/** The text pieces of an OpenAI-style server-sent-event stream. */
+async function* sseDeltas(body: ReadableStream<Uint8Array>): AsyncGenerator<string> {
+  const reader = body.getReader();
+  const dec = new TextDecoder();
+  let buf = '';
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) return;
+    buf += dec.decode(value, { stream: true });
+    let nl;
+    while ((nl = buf.indexOf('\n')) >= 0) {
+      const line = buf.slice(0, nl).trim(); buf = buf.slice(nl + 1);
+      if (!line.startsWith('data:')) continue;
+      const data = line.slice(5).trim();
+      if (data === '[DONE]') return;
+      try {
+        const t = (JSON.parse(data) as { choices?: { delta?: { content?: string } }[] }).choices?.[0]?.delta?.content;
+        if (t) yield t;
+      } catch { /* a keep-alive or partial line: skip */ }
+    }
+  }
+}
+
+/**
+ * Streams one answer from the first provider that starts one, word by word. A provider that fails before its
+ * first word is skipped for the next; once words have been sent, a later failure just ends the answer there
+ * (the words can't be taken back). `timeoutMs` is the wait for the first word; the whole answer gets 90 s.
+ */
+export async function chainStream(
+  messages: ChatMessage[],
+  onText: (text: string, by: string) => void,
+  opts: { maxTokens?: number; timeoutMs?: number; env?: Env; fetchFn?: typeof fetch; signal?: AbortSignal } = {},
+): Promise<{ by: string; cut?: boolean }> {
+  const f = opts.fetchFn ?? fetch;
+  const tried: string[] = [];
+  for (const { provider, model, key } of chainFromEnv(opts.env)) {
+    if (opts.signal?.aborted) break;
+    const id = `${provider.name}/${model}`;
+    if (skipped(id, provider.name)) { tried.push(`${id}: skipped`); continue; }
+    const ctl = new AbortController();
+    const firstWord = setTimeout(() => ctl.abort(), opts.timeoutMs ?? 15000);
+    const whole = setTimeout(() => ctl.abort(), 90_000);
+    opts.signal?.addEventListener('abort', () => ctl.abort(), { once: true });
+    let started = false;
+    try {
+      const res = await f(`${provider.baseURL}/chat/completions`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...provider.extra, model, messages, stream: true, max_tokens: Math.max(opts.maxTokens ?? 800, 1024) }),
+        signal: ctl.signal,
+      });
+      if (!res.ok || !res.body) { noteFailure(id, provider.name, res); tried.push(`${id}: ${res.status}`); continue; }
+      for await (const t of sseDeltas(res.body)) {
+        if (!started) { started = true; clearTimeout(firstWord); }
+        onText(t, id);
+      }
+      if (started) return { by: id };
+      tried.push(`${id}: empty`);
+    } catch (err) {
+      if (started) return { by: id, cut: true };
+      tried.push(`${id}: ${ctl.signal.aborted ? 'timeout' : (err as Error).message}`);
+    } finally {
+      clearTimeout(firstWord); clearTimeout(whole);
     }
   }
   throw new ChainError(tried.length ? tried : ['no AI keys configured']);

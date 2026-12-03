@@ -151,7 +151,8 @@ export const FEEDBACK_SYSTEM = `You are an interview coach grading one practice 
 ### Improve
 - 1-3 specific bullets
 ### Stronger answer
-A better answer the candidate could say in about 45 seconds, using only facts from their resume.
+A better answer the candidate could say in about 45 seconds.
+Use only facts that appear in their resume or in their own answer. Never invent employers, projects, numbers, team sizes, dates or results. Where a specific detail would help but isn't given, write a placeholder in square brackets such as [project name] or [result, e.g. % faster] for the candidate to fill in.
 Be direct and specific. If the answer is empty or off-topic, say so and score it low.`;
 
 const FOCUS: Record<Mode, string> = {

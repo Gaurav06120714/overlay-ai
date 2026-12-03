@@ -154,7 +154,7 @@ function Onboard({ lang, setLang, level, setLevel, unlocked, onContinue, sheets,
   const isLeveled = selectedMeta?.leveled ?? true;
   return (
     <div className="panel" style={{ padding: "clamp(18px,4vw,32px)", maxWidth: 760 }}>
-      <h1 style={{ fontSize: 22, marginBottom: 6 }}>Build your DSA roadmap</h1>
+      <h2 style={{ fontSize: 22, marginBottom: 6 }}>Build your DSA roadmap</h2>
       <p style={{ color: "var(--muted)", fontSize: 14, marginBottom: 22 }}>Pick your preferred sheet, language, and level.</p>
 
       <label style={{ display: "block", fontSize: 13, fontWeight: 700, marginBottom: 10 }}>Choose a DSA sheet</label>
@@ -220,7 +220,7 @@ function SheetView({ sheet, done, doneCount, total, onToggle, levels, current, o
       <div className="panel" style={{ padding: 18 }}>
         <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 12, marginBottom: 14 }}>
           <div style={{ flex: 1, minWidth: 200 }}>
-            <h1 style={{ fontSize: 20 }}>{sheet.title}</h1>
+            <h2 style={{ fontSize: 20 }}>{sheet.title}</h2>
             <p style={{ color: "var(--muted)", fontSize: 13, marginTop: 3 }}>{sheet.blurb}</p>
           </div>
           <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
@@ -330,7 +330,7 @@ function GateTest({ level, lang, onPass, onBack }: { level: string; lang: string
       <div className="panel" style={{ padding: 18 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
           <div style={{ flex: 1 }}>
-            <h1 style={{ fontSize: 20 }}>Pro placement test</h1>
+            <h2 style={{ fontSize: 20 }}>Pro placement test</h2>
             <p style={{ color: "var(--muted)", fontSize: 13, marginTop: 3 }}>Answer 2 questions and solve 1 problem. Score 2 of 3 to unlock the Pro sheet.</p>
           </div>
           <button type="button" onClick={onBack} className="btn" style={{ fontSize: 13 }}>Back</button>

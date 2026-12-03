@@ -364,7 +364,7 @@ export default function StudyRoomsPage() {
       {/* LEFT PANEL */}
       <div className={`room-list ${activeRoom ? "hidden" : ""}`}>
         <div className="room-list-header">
-          <h2>Study Rooms</h2>
+          <h2>Your rooms</h2>
           <div className="room-list-actions">
             <button title="Join with Code" onClick={() => setShowJoin(true)}>
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" width="18" height="18"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>

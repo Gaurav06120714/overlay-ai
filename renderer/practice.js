@@ -64,9 +64,11 @@ async function nextQuestion() {
   practice.rounds.push(round);
   $("practiceQuestion").textContent = q;
   $("practiceGrade").disabled = false;
-  startTimer(round);
-  // When the question is read out loud, your time starts when the voice finishes.
-  if (S.speakQuestions) speak(q, () => { if (round.seconds == null && !$("practiceAnswer").value && !recorder) { round.shownAt = Date.now(); startTimer(round); } });
+  // When the question is read out loud, your time starts when the voice finishes (no clock jumping back to 0:00).
+  if (S.speakQuestions) {
+    stopTimer(); $("practiceTimer").textContent = "Reading…"; $("practiceTimer").classList.remove("slow");
+    speak(q, () => { if (round.seconds == null && lastRound() === round) { if (!$("practiceAnswer").value && !recorder) round.shownAt = Date.now(); startTimer(round); } });
+  } else startTimer(round);
 }
 
 function speak(text, onEnd) {
@@ -81,6 +83,7 @@ $("practiceGrade").onclick = async () => {
   const round = lastRound();
   if (!round) return;
   if (round.seconds == null) { round.seconds = Math.round((Date.now() - round.shownAt) / 1000); stopTimer(); } // the time you took, not the grading
+  $("practiceTimer").textContent = `✓ ${mmss(round.seconds)}`;
   await stopRecording();
   speechSynthesis.cancel();
   round.answer = $("practiceAnswer").value.trim();

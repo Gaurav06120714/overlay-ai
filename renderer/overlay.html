@@ -12,11 +12,11 @@
       <span id="timer" class="pill rec">● 00:00</span>
       <span id="priv" class="pill"></span>
       <span id="who" class="pill"></span>
-      <span id="stt" class="pill">listening: starting…</span>
+      <span id="stt" class="pill">Starting…</span>
       <button id="pageBtn" class="interactive pill page" hidden title="Question from your browser. Click to stop using it."></button>
       <span class="grow"></span>
-      <button id="autoBtn" class="interactive icon" title="Answer automatically when they ask a question">auto</button>
-      <button id="muteBtn" class="interactive icon" title="Mute microphone">mic on</button>
+      <button id="autoBtn" class="interactive icon" title="Answer automatically when they ask a question">Auto</button>
+      <button id="muteBtn" class="interactive icon" title="Mute microphone">Mic on</button>
       <button id="collapseBtn" class="interactive icon" title="Minimize">–</button>
       <button id="endBtn" class="interactive icon end" title="End interview">✕</button>
     </div>
@@ -24,18 +24,20 @@
       <div id="notice"></div>
       <div id="noResume" class="warnline" hidden>No resume loaded: answers about your projects will be placeholders. Add it in the main window → Interview.</div>
       <div id="transcript"></div>
+      <div id="question" hidden></div>
       <div id="answer"></div>
+      <div id="fixRow" class="redo interactive" hidden></div>
       <div id="redo" class="redo interactive" hidden>
         <span>Rewrite:</span>
-        <button data-style="shorter">shorter</button>
-        <button data-style="detail">more detail</button>
-        <button data-style="simpler">simpler</button>
-        <button data-style="example">add example</button>
+        <button data-style="shorter">Shorter</button>
+        <button data-style="detail">More detail</button>
+        <button data-style="simpler">Simpler</button>
+        <button data-style="example">Add example</button>
       </div>
       <form id="askRow" class="askrow interactive" autocomplete="off">
         <input id="chat" placeholder="Type a question and press Enter" aria-label="Type a question" maxlength="2000">
         <span id="chatLimit" class="limit" hidden>2,000 characters max</span>
-        <button id="sendBtn" type="submit" title="Ask this question">ask</button>
+        <button id="sendBtn" type="submit" title="Ask this question">Ask</button>
       </form>
       <div class="foot">
         <button id="prevBtn" class="interactive" title="Previous answer">‹</button>
@@ -43,9 +45,9 @@
         <button id="nextBtn" class="interactive" title="Next answer">›</button>
         <span id="by"></span>
         <span class="grow"></span>
-        <button id="shotBtn" class="interactive">screenshot</button>
-        <button id="askBtn" class="interactive">answer</button>
-        <button id="copyBtn" class="interactive">copy</button>
+        <button id="shotBtn" class="interactive">Screenshot</button>
+        <button id="askBtn" class="interactive">Answer</button>
+        <button id="copyBtn" class="interactive">Copy</button>
       </div>
     </div>
     <div id="grip" class="interactive" title="Drag to resize" aria-hidden="true"></div>

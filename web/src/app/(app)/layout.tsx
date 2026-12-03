@@ -202,8 +202,8 @@ export default function AppLayout({
             else if (pathname === "/settings") title = "Settings";
             else if (pathname === "/connect") title = "Connect";
             else if (pathname === "/rewards") title = "Rewards";
-            else if (pathname === "/gift") title = "Gift coins";
-            else if (pathname === "/leaderboard") title = "Leaderboard";
+            else if (pathname === "/gift") title = "Rewards"; // the page's own header says Gift coins
+            else if (pathname === "/leaderboard") title = "Rewards";
 
             return (
               <>

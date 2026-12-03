@@ -55,6 +55,9 @@ code, kbd, pre { font-family: var(--mono); font-variant-ligatures: none; }
 .site nav a { color: var(--ink-2); text-decoration: none; font-size: 15px; font-weight: 500; padding: var(--s2) 0; white-space: nowrap; }
 @media (max-width: 1240px) { .site nav { gap: var(--s4); } .site .gh span { display: none; } }
 @media (max-width: 1080px) { .site nav { display: none; } }
+/* Narrow windows: the header keeps the logo and a short download button, so nothing runs off the side. */
+@media (max-width: 480px) { .site .wrap { gap: var(--s3); } .site .gh { display: none; } .site .btn-small { padding: 0 12px; font-size: 14px; } }
+@media (max-width: 400px) { .site .btn-small svg { display: none; } .site .logo { font-size: 17px; } }
 .site nav a:hover { color: var(--ink); }
 .site .end { margin-left: auto; display: flex; align-items: center; gap: var(--s4); }
 .site .gh { color: var(--ink-2); font-size: 15px; font-weight: 500; text-decoration: none; display: flex; align-items: center; gap: 7px; min-height: 44px; }
@@ -152,7 +155,7 @@ code, kbd, pre { font-family: var(--mono); font-variant-ligatures: none; }
 
 /* ================= sections ================= */
 .section { padding: var(--s9) 0; border-top: 1px solid var(--line); }
-.section h2 { font-size: clamp(34px, 4.4vw, 56px); line-height: 1.04; letter-spacing: -.03em; }
+.section h2, .section .page-h1 { font-size: clamp(34px, 4.4vw, 56px); line-height: 1.04; letter-spacing: -.03em; }
 .section .lead { font-size: 19px; color: var(--ink-2); margin-top: var(--s4); max-width: 34em; }
 .two { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: var(--s8); align-items: center; }
 .two.flip { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }

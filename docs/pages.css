@@ -67,3 +67,5 @@ footer .bar a { color: var(--ink-2); }
   .bar nav { display: none; }
   .intro { padding-top: 40px; }
 }
+/* Phones: sign-in stays; the Mac download button goes (it can't be used there, and it pushed the page sideways). */
+@media (max-width: 480px) { .bar { gap: 8px; } .bar .end .btn { display: none; } .logo { font-size: 17px; } }
