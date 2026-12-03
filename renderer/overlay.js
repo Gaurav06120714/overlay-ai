@@ -173,13 +173,31 @@ function showAnswer(i) {
   $("redo").hidden = !a.by || a === redoing; // only finished answers can be rewritten
 }
 
+// A streamed answer arrives a few words at a time (20–50 pieces a second). Re-parsing and re-laying-out the whole
+// answer for each piece costs CPU that grows with the answer's length, so draw at most once per frame, at most
+// every 60 ms, and not at all while the popup is hidden (requestAnimationFrame doesn't run then; the finished
+// answer is drawn by showAnswer).
+let drawQueued = false, lastDraw = 0;
+function drawLive() {
+  if (drawQueued) return;
+  drawQueued = true;
+  requestAnimationFrame(function frame(now) {
+    if (now - lastDraw < 60) return requestAnimationFrame(frame);
+    drawQueued = false; lastDraw = now;
+    const a = answers[idx];
+    if (a !== streaming && a !== redoing) return;
+    $("answer").innerHTML = renderMarkdown(a.md);
+    $("answer").scrollTop = $("answer").scrollHeight;
+  });
+}
+
 // ================= rewrite the shown answer: shorter / more detail / simpler / example =================
 const REDO_LABEL = { shorter: "shorter", detail: "more detail", simpler: "simpler", example: "with an example" };
 let redoing = null;
 overlay.on("task:chunk", t => {
   if (!redoing) return;
   redoing.md += t;
-  if (answers[idx] === redoing) { $("answer").innerHTML = renderMarkdown(redoing.md); $("answer").scrollTop = $("answer").scrollHeight; }
+  if (answers[idx] === redoing) drawLive();
 });
 async function redo(style) {
   const base = answers[idx];
@@ -203,7 +221,7 @@ overlay.on("answer:chunk", t => {
   if (!streaming) return;
   if (!firstAt) firstAt = performance.now();
   streaming.md += t;
-  if (answers[idx] === streaming) { $("answer").innerHTML = renderMarkdown(streaming.md); $("answer").scrollTop = $("answer").scrollHeight; }
+  if (answers[idx] === streaming) drawLive();
 });
 
 /** Small models sometimes start an answer with "Me:" despite the prompt; the label isn't something to say out loud. */

@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.6.1 (2026-12-03)
+
+- **Opening Overlay no longer fills your memory.** Before, just opening the app (or changing the AI setting) loaded
+  the local AI model and kept it for 30 minutes, even if you never started an interview. That's 3–6 GB of RAM
+  (5.8 GB for llama3.1:8b). Now the model loads only when you start an interview, while the popup appears, and is
+  released a few minutes after it ends. At rest Overlay uses about 100 MB and well under 1% CPU.
+- **Smoother, cheaper streaming answers.** The popup redraws a streaming answer at most once a frame (and not at
+  all while it's hidden) instead of on every word: 2–7× less drawing work per answer, depending on how fast the AI
+  writes.
+
 ## 1.6.0 (2026-12-03)
 
 - **Sign in with Google** in General → Account. Overlay opens overlayai.dev in your browser; sign in there (or

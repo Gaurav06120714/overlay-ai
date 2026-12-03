@@ -245,10 +245,12 @@ function applyShortcuts(): Record<Action, ShortcutInfo> {
 // ================= helpers =================
 
 let warmed = "";
-/** Loads the Ollama model; at interview start also pre-reads the full prompt (resume etc.) so the first answer is fast. */
+/** Loads the Ollama model; at interview start also pre-reads the full prompt (resume etc.) so the first answer is fast.
+ *  Only during an interview: a local model holds 3–6 GB for 30 minutes once loaded, so opening Overlay or changing
+ *  a setting must not load it. Starting an interview warms it while the popup appears. */
 function warmUp(withPrompt = false) {
   const s = aiSettings();
-  if (s.provider !== "ollama") return;
+  if (s.provider !== "ollama" || !interview) return;
   const system = withPrompt ? systemPrompt(s) : "";
   const key = `${s.ollamaModel}\n${system}`;
   if (warmed === key) return;
@@ -675,7 +677,6 @@ app.whenReady().then(() => {
   noteVersion();
   showHome();
   applyShortcuts();
-  warmUp();
   try { removeOldBundle(currentBundle(app.getPath("exe"))); } catch { /* not writable: harmless */ }
   setTimeout(() => checkUpdates(), 8000);                       // after startup, so it never slows the first window
   setInterval(() => checkUpdates(), 6 * 60 * 60 * 1000).unref();
