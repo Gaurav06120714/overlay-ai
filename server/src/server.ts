@@ -5,7 +5,7 @@ import logger from './lib/logger';
 import prisma from './lib/prisma';
 import { redis } from './lib/redis';
 import { runRetentionJob } from './jobs/retention.job';
-import { sendReviewRequests } from './services/lifecycleMail.service';
+import { sendReviewRequests, sendReleaseMails } from './services/lifecycleMail.service';
 import { runStatsRefreshJob } from './jobs/stats-refresh.job';
 import { initRealtime } from './realtime/io';
 import { startContestWorkers, stopContestWorkers } from './jobs/contest.worker';
@@ -36,10 +36,15 @@ export const startServer = async (app: Application) => {
   logger.info('[RetentionJob] Scheduled daily at 02:00 UTC');
 
   // Review-request mails to people who signed up 3–4 days ago (once each), daily at 15:00 UTC.
+  // Also the "new in Overlay" mail for the current RELEASE, to whoever hasn't had it yet.
+  const releaseMails = () => sendReleaseMails().then((n) => n && logger.info({ n }, '[ReleaseMail] sent'));
   cron.schedule('0 15 * * *', () => {
     sendReviewRequests().then((n) => n && logger.info({ n }, '[ReviewMail] sent'))
       .catch((err) => logger.error({ err }, '[ReviewMail] failed'));
+    releaseMails();
   }, { timezone: 'UTC' });
+  // A deploy restarts the server: send the new release's mail a few minutes later (once per person per release).
+  setTimeout(releaseMails, 5 * 60_000).unref();
 
   // Keep-awake: Render's free plan sleeps after 15 idle minutes. A visit to our own public URL every
   // 10 minutes counts as traffic, so the site stays instant without depending on anything outside.

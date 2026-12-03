@@ -14,9 +14,14 @@ const DMG = 'https://github.com/Gaurav06120714/overlay-ai/releases/latest/downlo
 
 const transport = createMailTransport();
 
-/** What changed recently, for the "What's new" part of the mails. Keep it to the 3–4 things people notice. */
-export const WHATS_NEW = {
-  title: 'What’s new in Overlay',
+/**
+ * The latest release. Bump `id` (and the items) with every app release or new web feature: after the next deploy
+ * every user gets one "new in Overlay" mail for it (sendReleaseMails), and the other mails' "What's new" box
+ * shows the same items. Keep it to the 3–4 things people notice.
+ */
+export const RELEASE = {
+  id: '1.6.6',
+  subject: 'New in Overlay: free AI with no setup, faster answers, Study Buddy',
   items: [
     '<b>Free AI with nothing to set up.</b> In the Mac app, sign in with Google and choose <b>Overlay cloud</b> under AI models. No key, no download.',
     '<b>Faster answers.</b> Answers now appear word by word as they’re written, and each one shows the question it answers.',
@@ -24,6 +29,7 @@ export const WHATS_NEW = {
     '<b>AI Coach</b> on the Analytics page picks the three topics to practise next from your own history.',
   ],
 };
+export const WHATS_NEW = { title: 'What’s new in Overlay', items: RELEASE.items };
 
 /** "So far you've synced 312 solved problems (LeetCode 200, Codeforces 112)." Empty when nothing is synced. */
 export async function progressLine(userId: string): Promise<string> {
@@ -72,6 +78,20 @@ export const MAILS = {
     ],
     list: WHATS_NEW,
   }),
+  release: (): Mail => ({
+    subject: RELEASE.subject,
+    title: 'What’s new in Overlay',
+    preview: `Overlay ${RELEASE.id} is out. Here’s what changed.`,
+    paragraphs: [`We just released <b>Overlay ${RELEASE.id}</b>. Here’s what you can do now that you couldn’t before:`],
+    list: { title: 'In this update', items: RELEASE.items },
+    listFirst: true,
+    closing: [
+      'On your Mac, open Overlay and press <b>Update and restart</b> in the bar at the top. Everything on overlayai.dev is already updated.',
+      'Something not working, or an idea for what we should build next? Just reply to this mail.',
+    ],
+    button: { label: 'See everything that’s new', href: `${SITE}/whats-new` },
+    footnote: `You get these mails because you have an Overlay account. <a href="${SITE}/settings#notif" style="color:#8A909C">Turn off update mails</a>.`,
+  }),
   review: (): Mail => ({
     subject: 'How is Overlay working for you?',
     preview: 'A line or two of feedback helps us a lot.',
@@ -87,12 +107,14 @@ export const MAILS = {
 /** Sends one lifecycle mail at most once per person. Never throws. */
 export async function sendOnce(kind: keyof typeof MAILS, userId: string): Promise<boolean> {
   // "mail3:" — older "mail:"/"mail2:" marks were left by sends that never went out (no key, then blocked SMTP).
-  const key = `mail3:${kind}:${userId}`;
+  const key = kind === 'release' ? `mail3:release:${RELEASE.id}:${userId}` : `mail3:${kind}:${userId}`;
   let claimed = false;
   try {
     if (!transport || !env.SMTP_PASS) return false;
-    const u = await adminPrisma.user.findUnique({ where: { id: userId }, select: { email: true, displayName: true, handle: true } });
+    const u = await adminPrisma.user.findUnique({ where: { id: userId }, select: { email: true, displayName: true, handle: true, settings: true } });
     if (!u?.email || /@overlay\.local$/.test(u.email)) return false;
+    // Settings → Notifications → "Product updates" (on unless turned off).
+    if (kind === 'release' && (u.settings as { notifications?: { productUpdates?: boolean } } | null)?.notifications?.productUpdates === false) return false;
     if (!(await redis.set(key, '1', 'NX'))) return false; // already sent
     claimed = true;
     const m = MAILS[kind]();
@@ -156,6 +178,37 @@ export async function sendSignInAlert(userId: string, userAgent?: string | null)
     logger.warn({ err, userId }, 'sign-in mail failed');
     return false;
   }
+}
+
+// ponytail: fixed daily budget so a big user list can't use up the mail provider's free daily quota (100);
+// the rest go out on the following days. Raise it on a paid plan.
+const RELEASE_PER_DAY = 80;
+
+/**
+ * Shortly after each deploy and daily: the RELEASE mail to everyone who hasn't had this release yet. People who
+ * signed up in the last 3 days are skipped (their welcome mail already lists what's new). Never throws.
+ */
+export async function sendReleaseMails(): Promise<number> {
+  let sent = 0;
+  try {
+    if (!transport || !env.SMTP_PASS) return 0;
+    const day = `mail3:release:day:${new Date().toISOString().slice(0, 10)}`;
+    let used = Number(await redis.get(day)) || 0;
+    const users = await adminPrisma.user.findMany({
+      where: { email: { not: null }, createdAt: { lt: new Date(Date.now() - 3 * 86400_000) } },
+      select: { id: true }, orderBy: { createdAt: 'asc' },
+    });
+    for (const u of users) {
+      if (used >= RELEASE_PER_DAY) break;
+      if (!(await sendOnce('release', u.id))) continue;
+      sent++; used++;
+      await redis.multi().incr(day).expire(day, 2 * 86400).exec();
+      await new Promise((r) => setTimeout(r, 600)); // stay under the provider's 2 requests a second
+    }
+  } catch (err) {
+    logger.warn({ err }, 'release mails failed');
+  }
+  return sent;
 }
 
 /** Daily: review requests to people who signed up 3–4 days ago. */

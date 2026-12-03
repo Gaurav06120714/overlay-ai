@@ -16,6 +16,8 @@ export interface Mail {
   details?: [string, string][]; // label/value rows in a grey box, e.g. Device / Time
   closing?: string[]; // paragraphs after the details box
   list?: { title: string; items: string[] };
+  listFirst?: boolean; // list straight after the paragraphs instead of at the end
+
   button?: { label: string; href: string };
   footnote?: string;
 }
@@ -50,9 +52,10 @@ ${m.preview ? `<div style="display:none;max-height:0;max-width:0;overflow:hidden
 <p style="${P}">${hi}</p>
 ${m.paragraphs.map((p) => `<p style="${P}">${p}</p>`).join('\n')}
 ${details}
+${m.listFirst ? list : ''}
 ${button}
 ${(m.closing || []).map((p) => `<p style="${P}">${p}</p>`).join('\n')}
-${list}
+${m.listFirst ? '' : list}
 <p style="margin:0;font-size:15px;line-height:24px;color:#1F2430">Thanks,<br><b>The Overlay team</b></p>
 </td></tr></table>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px"><tr><td align="center" style="padding:20px 24px 0;font-size:12px;line-height:18px;color:#8A909C">
@@ -64,13 +67,15 @@ ${m.footnote ? `${m.footnote}<br>` : ''}Questions? Just reply to this mail to re
     .replace(/<a [^>]*href="([^"]+)"[^>]*>([^<]+)<\/a>/g, (_m, href: string, label: string) => (label.replace(/&amp;/g, '&') === href.replace(/&amp;/g, '&') ? href : `${label} (${href})`))
     .replace(/<br\s*\/?>/g, '\n').replace(/<[^>]+>/g, '')
     .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>');
+  const textList = m.list ? [m.list.title, ...m.list.items.map((i) => `- ${strip(i)}`), ''] : [];
   const text = [
     hi, '',
     ...m.paragraphs.flatMap((p) => [strip(p), '']),
     ...(m.details?.length ? [...m.details.map(([k, v]) => `${k}: ${v}`), ''] : []),
+    ...(m.listFirst ? textList : []),
     ...(m.button ? [`${m.button.label}: ${m.button.href}`, ''] : []),
     ...(m.closing || []).flatMap((p) => [strip(p), '']),
-    ...(m.list ? [m.list.title, ...m.list.items.map((i) => `- ${strip(i)}`), ''] : []),
+    ...(m.listFirst ? [] : textList),
     'Thanks,', 'The Overlay team', '',
     ...(m.footnote ? [strip(m.footnote)] : []),
     `Questions? Just reply to this mail to reach a real person. ${SITE}`,

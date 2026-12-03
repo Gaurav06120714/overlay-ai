@@ -161,6 +161,7 @@ export default function SettingsPage() {
     },
     notifications: {
       signInAlerts: true,
+      productUpdates: true,
     },
     appearance: {
       theme: "System"
@@ -202,6 +203,7 @@ export default function SettingsPage() {
           },
           notifications: {
             signInAlerts: data.settings?.notifications?.signInAlerts ?? true,
+            productUpdates: data.settings?.notifications?.productUpdates ?? true,
           },
           appearance: {
             theme: data.settings?.appearance?.theme ?? "System"
@@ -867,6 +869,20 @@ export default function SettingsPage() {
                 type="checkbox"
                 checked={settingsForm.notifications.signInAlerts}
                 onChange={(e) => updateSetting("notifications", "signInAlerts", e.target.checked)}
+              />
+              <span className="sl"></span>
+            </label>
+          </div>
+          <div className="row">
+            <div className="rt">
+              <div className="n">Product updates</div>
+              <div className="m">Email me when a new version of the Mac app or new features on overlayai.dev come out</div>
+            </div>
+            <label className="switch right">
+              <input
+                type="checkbox"
+                checked={settingsForm.notifications.productUpdates}
+                onChange={(e) => updateSetting("notifications", "productUpdates", e.target.checked)}
               />
               <span className="sl"></span>
             </label>
