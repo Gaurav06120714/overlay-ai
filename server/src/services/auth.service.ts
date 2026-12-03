@@ -474,7 +474,8 @@ export class AuthService {
   /**
    * Explicitly revoke a session (logout).
    */
-  static async revokeSession(refreshToken: string): Promise<void> {
+  /** Revokes one session; returns its owner's id (for the audit trail) or null. */
+  static async revokeSession(refreshToken: string): Promise<string | null> {
     const hash = crypto.createHash('sha256').update(refreshToken).digest('hex');
 
     const session = await adminPrisma.authSession.findUnique({
@@ -486,6 +487,22 @@ export class AuthService {
         where: { id: session.id },
         data: { revokedAt: new Date() },
       });
+    }
+    return session?.userId ?? null;
+  }
+
+  /**
+   * Writes a sign-in / sign-out to the audit trail that admin.overlayai.dev shows (Logs → Audit).
+   * Best effort: a failed write never blocks the sign-in itself.
+   */
+  static recordAuth(userId: string, action: 'login' | 'logout', req: Request, metadata: Record<string, unknown> = {}): void {
+    try {
+      const ua = String(req.headers['user-agent'] || '').slice(0, 300);
+      Promise.resolve(adminPrisma.auditLog.create({
+        data: { userId, action, targetType: 'session', ip: req.ip || null, metadata: { ...metadata, userAgent: ua } },
+      })).catch((err) => logger.warn({ err, userId, action }, 'audit write failed'));
+    } catch (err) {
+      logger.warn({ err, userId, action }, 'audit write failed');
     }
   }
 

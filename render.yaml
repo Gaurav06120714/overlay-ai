@@ -49,6 +49,8 @@ services:
         value: https://overlayai.dev/api/health
       - key: STATS_REFRESH_ENABLED  # keep connected platforms' stats fresh
         value: "true"
+      - key: STATS_REFRESH_CRON     # every 10 min (a new connection is also fetched straight away)
+        value: "*/10 * * * *"
       - key: AI_PROVIDER            # free AI chain (server/src/lib/aiChain.ts): fastest free API first, next on failure
         value: free
       # Free AI API keys (paste in the dashboard; never in git). Any that are missing are simply skipped.

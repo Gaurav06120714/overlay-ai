@@ -193,6 +193,7 @@ export class AuthController {
       }
 
       const result = await AuthService.authenticateWithGoogle(code, redirectUri, req, hasCode ? undefined : credential);
+      AuthService.recordAuth(result.user.id, 'login', req, { method: 'google', app: 'web' });
 
       setRefreshCookie(res, result.refreshToken);
       setAccessCookie(res, result.accessToken);
@@ -261,6 +262,7 @@ export class AuthController {
       const jti = crypto.randomUUID();
       const token = signToken({ userId, tokenKind: 'extension', jti }, '30d');
       await trackExtensionSession(userId, jti, 'Overlay for Mac');
+      AuthService.recordAuth(userId, 'login', req, { method: 'google', app: 'mac' });
       const code = crypto.randomBytes(32).toString('hex');
       await redis.set(`${APP_EXCHANGE_PREFIX}${code}`, token, 'EX', MOBILE_EXCHANGE_TTL_SEC);
       void sendOnce('appConnected', userId);
@@ -323,6 +325,7 @@ export class AuthController {
         res.status(404).json({ error: 'Session not found' });
         return;
       }
+      AuthService.recordAuth(req.user!.userId, 'logout', req, { app: 'mac' });
       res.json({ ok: true });
     } catch (error: any) {
       logger.error(error, 'Revoke extension session error');
@@ -334,6 +337,7 @@ export class AuthController {
   static async revokeAllExtensionSessions(req: Request, res: Response): Promise<void> {
     try {
       const count = await revokeAllExtSessions(req.user!.userId);
+      if (count > 0) AuthService.recordAuth(req.user!.userId, 'logout', req, { app: 'mac', everywhere: true, count });
       res.json({ ok: true, revoked: count });
     } catch (error: any) {
       logger.error(error, 'Revoke all extension sessions error');
@@ -412,7 +416,8 @@ export class AuthController {
       const refreshToken = req.cookies?.[REFRESH_COOKIE];
 
       if (refreshToken && typeof refreshToken === 'string') {
-        await AuthService.revokeSession(refreshToken);
+        const userId = await AuthService.revokeSession(refreshToken);
+        if (userId) AuthService.recordAuth(userId, 'logout', req, { app: 'web' });
       }
 
       clearRefreshCookie(res);

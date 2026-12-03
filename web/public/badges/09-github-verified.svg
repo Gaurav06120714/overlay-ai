@@ -1,14 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 150 168" width="150" height="168">
-  <defs>
-    <linearGradient id="rim09githubverified" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#D9DEE5"/><stop offset=".5" stop-color="#475569"/><stop offset="1" stop-color="#1E2735"/></linearGradient>
-    <radialGradient id="face09githubverified" cx="40%" cy="28%" r="85%"><stop offset="0" stop-color="#D9DEE5"/><stop offset=".45" stop-color="#475569"/><stop offset="1" stop-color="#1E2735"/></radialGradient>
-    <linearGradient id="gloss09githubverified" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset=".6" stop-color="#fff" stop-opacity="0"/></linearGradient>
-    <filter id="sh09githubverified" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="3" stdDeviation="3" flood-color="#1E2735" flood-opacity=".45"/></filter>
-  </defs>
-  <path d="M75 6 136 28v56c0 40-27 64-61 78C41 148 14 124 14 84V28z" fill="url(#rim09githubverified)" stroke="#1E2735" stroke-width="2"/>
-  <path d="M75 17 125 35v49c0 34-22 55-50 67-28-12-50-33-50-67V35z" fill="url(#face09githubverified)"/>
-  <path d="M75 17 125 35v28c-18 8-34 11-50 11s-32-3-50-11V35z" fill="url(#gloss09githubverified)"/>
-  <g filter="url(#sh09githubverified)"><g transform="translate(47 54) scale(2.33)" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM8.5 12.5l2.4 2.4 4.6-5"/></g></g>
-  <path d="M38 136h74l-6 10 6 10H38l6-10z" fill="#1E2735" opacity=".9"/>
-  <path transform="translate(70 146) scale(.42)" d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01z" fill="#fff"/>
+  <defs><linearGradient id="rim09githubverified" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#D9DEE5"/><stop offset=".5" stop-color="#475569"/><stop offset="1" stop-color="#1E2735"/></linearGradient><radialGradient id="face09githubverified" cx="40%" cy="28%" r="85%"><stop offset="0" stop-color="#D9DEE5"/><stop offset=".45" stop-color="#475569"/><stop offset="1" stop-color="#1E2735"/></radialGradient><linearGradient id="gloss09githubverified" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset=".6" stop-color="#fff" stop-opacity="0"/></linearGradient><filter id="sh09githubverified" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="2.5" stdDeviation="2.5" flood-color="#1E2735" flood-opacity=".55"/></filter></defs>
+  <path d="M50 118 40 162l17-9 10 13 8-38z" fill="#1E2735"/><path d="M100 118l10 44-17-9-10 13-8-38z" fill="#1E2735"/>
+  <path d="M75 8 133 41v66l-58 33-58-33V41z" fill="url(#rim09githubverified)" stroke="#1E2735" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M75 19 123 46.5v55L75 129l-48-27.5v-55z" fill="url(#face09githubverified)"/>
+  <path d="M75 26 117 50v48l-42 24-42-24V50z" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="1.2"/>
+  <path d="M75 19 123 46.5v18c-16 7-32 10-48 10s-32-3-48-10v-18z" fill="url(#gloss09githubverified)"/>
+  <g filter="url(#sh09githubverified)"><g transform="translate(46 45) scale(2.42)" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 19c-4 1.5-4-2.5-6-3m12 5v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.3 4.3 0 0 0-.1-3.2s-1-.3-3.4 1.3a11.6 11.6 0 0 0-6 0C6.3 2.8 5.3 3.1 5.3 3.1a4.3 4.3 0 0 0-.1 3.2A4.6 4.6 0 0 0 3.9 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21"/></g></g>
+  <path transform="translate(69.5 131) scale(.46)" d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01z" fill="#D9DEE5" stroke="#1E2735" stroke-width="1.5"/>
 </svg>

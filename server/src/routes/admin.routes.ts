@@ -262,10 +262,21 @@ router.get('/activity', async (_req: Request, res: Response) => {
     orderBy: { createdAt: 'desc' }, take: 300,
     select: { createdAt: true, revokedAt: true, userAgent: true, ip: true, user: { select: { id: true, handle: true, displayName: true, email: true } } },
   });
-  const events = sessions.flatMap((s) => [
-    { kind: 'sign-in', at: s.createdAt, device: device(s.userAgent), ip: s.ip, user: s.user },
-    ...(s.revokedAt ? [{ kind: 'sign-out', at: s.revokedAt, device: device(s.userAgent), ip: s.ip, user: s.user }] : []),
-  ]).sort((a, b) => +b.at - +a.at).slice(0, 300);
+  // The Mac app signs in with its own token (no web session row), so its sign-ins/outs come from the audit trail.
+  const appAudit = await adminPrisma.auditLog.findMany({
+    where: { createdAt: { gte: since }, action: { in: ['login', 'logout'] }, metadata: { path: ['app'], equals: 'mac' } },
+    orderBy: { createdAt: 'desc' }, take: 300,
+    select: { action: true, createdAt: true, ip: true, user: { select: { id: true, handle: true, displayName: true, email: true } } },
+  }).catch(() => []);
+  const events = [
+    ...sessions.flatMap((s) => [
+      { kind: 'sign-in', at: s.createdAt, device: device(s.userAgent), ip: s.ip, user: s.user },
+      ...(s.revokedAt ? [{ kind: 'sign-out', at: s.revokedAt, device: device(s.userAgent), ip: s.ip, user: s.user }] : []),
+    ]),
+    ...appAudit.filter((a) => a.user).map((a) => ({
+      kind: a.action === 'login' ? 'sign-in' : 'sign-out', at: a.createdAt, device: 'Overlay for Mac', ip: a.ip, user: a.user!,
+    })),
+  ].sort((a, b) => +b.at - +a.at).slice(0, 300);
   res.json({ events });
 });
 

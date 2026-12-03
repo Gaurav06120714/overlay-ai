@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { PlatformChip } from "../../components/PlatformChip";
 import { apiFetch } from "@/utils/api";
+import { WelcomeOverlay, welcomeDuration } from "@/components/WelcomeOverlay";
 
 // The same public Google client as the overlayai.dev header button, so one sign-in covers the whole site.
 const GOOGLE_CLIENT_ID = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || '120705840049-prm4epgq66bkp8174hekqnhv4l8nr2fg.apps.googleusercontent.com';
@@ -26,11 +27,13 @@ export default function Login() {
   // session (the same one the overlayai.dev header uses), then we continue to the page asked for.
   const googleBtn = useRef<HTMLDivElement>(null);
   const [googleError, setGoogleError] = useState("");
+  const [moment, setMoment] = useState<{ phase: "signing" | "welcome"; name?: string } | null>(null);
   useEffect(() => {
     // Wake the server early (best effort) so the sign-in call below doesn't wait on a cold start.
     fetch(`${API_URL}/health`, { cache: "no-store" }).catch(() => {});
     const signIn = async ({ credential }: { credential: string }, attempt = 0): Promise<void> => {
       setGoogleError("");
+      setMoment({ phase: "signing" });
       try {
         const res = await apiFetch(`${API_URL}/auth/google`, {
           method: "POST",
@@ -44,8 +47,12 @@ export default function Login() {
           return signIn({ credential }, attempt + 1);
         }
         if (!res.ok) throw new Error(`Sign-in failed (${res.status})`);
-        window.location.href = nextPath();
+        const data = await res.json().catch(() => ({}));
+        const name: string = data?.user?.displayName || data?.user?.handle || "";
+        setMoment({ phase: "welcome", name });
+        setTimeout(() => { window.location.href = nextPath(); }, welcomeDuration(name));
       } catch (err: any) {
+        setMoment(null);
         setGoogleError(err.message || "Sign-in failed. Please try again.");
       }
     };
@@ -63,6 +70,8 @@ export default function Login() {
     s.onerror = () => setGoogleError("Couldn't load Google sign-in. Check your connection and reload.");
     document.head.appendChild(s);
   }, []);
+
+  if (moment) return <WelcomeOverlay phase={moment.phase} name={moment.name} />;
 
   return (
     <div className="auth">
