@@ -102,9 +102,11 @@ export async function proxyTo(
   // 204, 205, 304 are "null body statuses" per the Fetch spec — the Response
   // constructor throws TypeError if given a body (even empty) with these codes.
   const NULL_BODY_STATUSES = new Set([204, 205, 304]);
+  // AI answers stream word by word (text/event-stream): pass the stream through instead of waiting for all of it.
+  const streaming = (upstream.headers.get("content-type") || "").includes("text/event-stream");
   const responseBody = NULL_BODY_STATUSES.has(upstream.status)
     ? null
-    : await upstream.arrayBuffer();
+    : streaming ? upstream.body : await upstream.arrayBuffer();
 
   return new Response(responseBody, {
     status: upstream.status,

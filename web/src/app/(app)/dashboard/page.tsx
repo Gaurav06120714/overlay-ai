@@ -7,6 +7,7 @@ import { PlatformChip } from "@/components/PlatformChip";
 import { OverlayLoader } from "@/components/OverlayLoader";
 import { ProfileBadge } from "@/components/BadgeShop";
 import { AiCoachCard } from "@/components/AiCoachCard";
+import { ReadinessCard } from "@/components/ReadinessCard";
 import { ExportDataButton } from "@/components/ExportDataButton";
 import { useAuthUser } from "@/lib/useAuthUser";
 import { PLATFORMS, PLATFORM_ORDER, problemUrlFor } from "@/constants/platforms";
@@ -369,6 +370,8 @@ export default function DashboardPage() {
           </div>
         )}
       </section>
+
+      <ReadinessCard solved={stats?.totalSolved || 0} />
 
       {/* AI Coach — personalised "what to solve next" */}
       <AiCoachCard />

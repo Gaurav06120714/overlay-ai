@@ -44,6 +44,32 @@ function Trend({ runs }: { runs: Item[] }) {
   );
 }
 
+/** Questions whose latest score is 6 or less, weakest first: one click practises each again on the web. */
+function Weakest({ runs }: { runs: Item[] }) {
+  const latest = new Map<string, { q: string; score: number; mode: string }>();
+  for (const r of runs) // newest first, so the first time a question appears is its latest score
+    for (const x of r.rounds || [])
+      if (x.score != null && !latest.has(x.question.toLowerCase())) latest.set(x.question.toLowerCase(), { q: x.question, score: x.score, mode: r.mode || "general" });
+  const weak = [...latest.values()].filter((w) => w.score <= 6).sort((a, b) => a.score - b.score).slice(0, 5);
+  if (!weak.length) return null;
+  return (
+    <section className="panel">
+      <h2 className="h">Practise again</h2>
+      <div style={{ fontSize: 13, color: "var(--muted)", margin: "-4px 0 10px" }}>Your lowest-scored questions. Answer them again on the web with free AI feedback.</div>
+      <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+        {weak.map((w) => (
+          <a key={w.q} href={`/app?q=${encodeURIComponent(w.q)}&type=${encodeURIComponent(w.mode)}`}
+            style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px 12px", border: "1px solid var(--border)", borderRadius: 10, color: "inherit", textDecoration: "none", fontSize: 14 }}>
+            <span style={{ flex: 1, minWidth: 0 }}>{w.q}</span>
+            <span className="tag">{w.score}/10</span>
+            <span style={{ color: "var(--brand)", fontWeight: 600, whiteSpace: "nowrap" }}>Practise →</span>
+          </a>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 export default function InterviewsPage() {
   const [items, setItems] = useState<Item[] | null>(null);
   const [error, setError] = useState("");
@@ -91,6 +117,7 @@ export default function InterviewsPage() {
             <div className="stat"><div className="l">Practice questions answered</div><div className="n">{answered}</div><div className="d">in {practice.length} run{practice.length === 1 ? "" : "s"}</div></div>
             <div className="stat"><div className="l">Real interviews</div><div className="n">{items.length - practice.length}</div></div>
           </div>
+          <Weakest runs={practice} />
           <Trend runs={practice} />
           <section className="panel" style={{ padding: 0, overflow: "hidden" }}>
             <h2 className="h" style={{ padding: "14px 16px 0" }}>History</h2>

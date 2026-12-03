@@ -128,7 +128,10 @@ async function renderProgress() {
 
   // Weak spots: the interview type you score lowest in, and the questions to try again.
   const byMode = Object.keys(MODE_NAME).map(m => ({ m, s: answers.filter(x => x.mode === m).map(x => x.score) })).filter(x => x.s.length);
-  const lowest = [...new Map(answers.slice().sort((a, b) => a.score - b.score).map(x => [x.question, x])).values()].slice(0, 3);
+  // Each question's latest score (answers run oldest → newest, so later ones overwrite): once you've improved
+  // on a question it drops off; only 6/10 or less is worth asking again.
+  const latest = [...new Map(answers.map(x => [x.question.toLowerCase(), x])).values()];
+  const lowest = latest.filter(x => x.score <= 6).sort((a, b) => a.score - b.score).slice(0, 5);
 
   el.innerHTML = `
     <div class="stats">${stats.map(([v, l]) => `<div class="stat"><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join("")}</div>
@@ -136,14 +139,14 @@ async function renderProgress() {
     ${chart(runs.slice(-30), avgs.slice(-30))}
     <div class="weak">
       <div><h3>By interview type</h3><div class="bars">${byMode.map(x => `<div class="bar"><span>${MODE_NAME[x.m]}</span><span class="track"><span class="fill" style="width:${mean(x.s) * 10}%"></span></span><span class="v">${mean(x.s).toFixed(1)}</span></div>`).join("")}</div></div>
-      <div><h3>Your lowest scores</h3><ol class="lowq">${lowest.map(x => `<li>${esc(x.question)} <span class="s">· ${x.score}/10</span></li>`).join("")}</ol>
-        <button id="retryLow">Practice these again</button></div>
+      <div><h3>Worth another go</h3>${lowest.length ? `<ol class="lowq">${lowest.map(x => `<li>${esc(x.question)} <span class="s">· ${x.score}/10</span></li>`).join("")}</ol>
+        <button id="retryLow">Practice these again</button>` : `<p class="muted">Every question's latest score is 7 or more. Nice.</p>`}</div>
     </div>
     <details><summary class="muted">All graded answers (${answers.length})</summary>
       <table class="alltable"><thead><tr><th>Date</th><th>Type</th><th>Question</th><th>Score</th><th>Time</th></tr></thead><tbody>
       ${answers.slice().reverse().map(x => `<tr><td>${new Date(x.started).toLocaleDateString()}</td><td>${MODE_NAME[x.mode]}</td><td>${esc(x.question)}</td><td class="n">${x.score}</td><td class="n">${x.seconds ? mmss(x.seconds) : "–"}</td></tr>`).join("")}
       </tbody></table></details>`;
-  $("retryLow").onclick = () => startPractice(lowest.map(x => x.question));
+  if (lowest.length) $("retryLow").onclick = () => startPractice(lowest.map(x => x.question));
   wireChart(runs.slice(-30), avgs.slice(-30));
 }
 

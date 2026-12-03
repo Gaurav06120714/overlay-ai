@@ -4,10 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Practise on the web — Overlay</title>
-<meta name="description" content="Practise interviews, coding problems and a roadmap built from your resume, free in your browser with your own Gemini key.">
+<meta name="description" content="Practise interviews, coding problems and a roadmap built from your resume, free in your browser: sign in and nothing to set up.">
 <link rel="canonical" href="https://overlayai.dev/app">
 <meta name="theme-color" content="#F5F6F8">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -71,7 +72,7 @@
 <main class="appwrap">
   <div class="apphead">
     <h1>Overlay on the web</h1>
-    <p>Practise interviews, coding and a roadmap built from your resume. Free with your own Gemini key; everything is saved in this browser.</p>
+    <p>Practise interviews, coding and a roadmap built from your resume. Free: sign in and it works with nothing to set up (or use your own Gemini key). Signed in, your interview scores also show on your Interviews page.</p>
     <div class="status" id="status"></div>
   </div>
 
@@ -99,15 +100,15 @@
       </div>
       <div class="card">
         <h2>Your resume</h2>
-        <p class="muted">Upload a PDF or text file, or paste it. It stays in this browser and is sent only to Gemini with your key.</p>
+        <p class="muted">Upload a PDF or text file, or paste it. It's saved in this browser and sent only with each AI request (to Overlay cloud when you're signed in, otherwise to Gemini with your key).</p>
         <div class="row" style="margin-top:8px"><input type="file" id="resumeFile" accept=".pdf,.txt,.md" class="b" style="padding:8px;max-width:100%;min-width:0"></div>
         <textarea class="t" id="resume" placeholder="Paste your resume text here"></textarea>
         <p class="muted" id="resumeInfo"></p>
       </div>
     </div>
     <div class="card">
-      <h2>Your Gemini key</h2>
-      <p class="muted">Free from Google: open <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>, sign in, click <b>Create API key</b> and paste it here. It's stored only in this browser and sent only to Google.</p>
+      <h2>Your Gemini key (optional)</h2>
+      <p class="muted">Not needed when you're signed in: Overlay cloud answers for free. To use your own key instead, or when signed out, get one free from Google: open <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>, sign in, click <b>Create API key</b> and paste it here. It's stored only in this browser and sent only to Google.</p>
       <div class="row"><input class="t" id="key" type="password" placeholder="AIza…" style="max-width:420px;margin:0"><button class="b p" id="saveKey">Save and test</button><span id="keyState" class="muted"></span></div>
     </div>
     <div class="row"><button class="b p" id="saveProfile">Save profile</button><span id="profileState" class="muted"></span></div>

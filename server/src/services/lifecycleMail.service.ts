@@ -20,13 +20,16 @@ const transport = createMailTransport();
  * shows the same items. Keep it to the 3–4 things people notice.
  */
 export const RELEASE = {
-  id: '1.6.6',
-  subject: 'New in Overlay: free AI with no setup, faster answers, Study Buddy',
+  id: '1.7.0',
+  // Not before this day (UTC), so a release that follows the last one closely doesn't mean two mails in a day.
+  sendFrom: '2026-12-05',
+  subject: 'New in Overlay: practise on the web for free, your readiness score, a weekly progress mail',
   items: [
-    '<b>Your interview progress on overlayai.dev.</b> Signed in to the Mac app, your practice scores and interview recaps show on the new <b>Interviews</b> page, with a chart of how your score is moving. Transcripts never leave your Mac.',
-    '<b>Free AI with nothing to set up.</b> In the Mac app, sign in with Google and choose <b>Overlay cloud</b> under AI models. No key, no download.',
-    '<b>Faster answers.</b> Answers now appear word by word as they’re written, and each one shows the question it answers.',
-    '<b>Study Buddy</b> on overlayai.dev: a study-only chat that knows your solved problems and helps with DSA, CS subjects and interview prep.',  ],
+    '<b>Practise on the web with free AI.</b> Signed in, the Practise page on overlayai.dev grades your answers with no key to set up, and they show up on your <b>Interviews</b> page next to your Mac practice.',
+    '<b>Practise again and interview readiness.</b> Interviews lists your lowest-scored questions, one click to retry each, and the dashboard gives you a readiness score out of 100 with the next thing to do.',
+    '<b>Auto-answer catches more questions</b> in the Mac app, including ones at the end of a longer sentence and ones asked without a question word (“I’d love to hear about…”).',
+    '<b>A weekly progress mail</b> on Sundays in weeks you practise, and <b>overlayai.dev installs as an app</b> from Chrome or Edge, or to your phone’s home screen.',
+  ],
 };
 export const WHATS_NEW = { title: 'What’s new in Overlay', items: RELEASE.items };
 
@@ -191,6 +194,7 @@ export async function sendReleaseMails(): Promise<number> {
   let sent = 0;
   try {
     if (!transport || !env.SMTP_PASS) return 0;
+    if (new Date().toISOString().slice(0, 10) < RELEASE.sendFrom) return 0;
     const day = `mail3:release:day:${new Date().toISOString().slice(0, 10)}`;
     let used = Number(await redis.get(day)) || 0;
     const users = await adminPrisma.user.findMany({
@@ -219,5 +223,88 @@ export async function sendReviewRequests(): Promise<number> {
   });
   let sent = 0;
   for (const u of due) if (await sendOnce('review', u.id)) sent++;
+  return sent;
+}
+
+type WeekRow = { kind: string; startedAt: Date; questions: number; avgScore: number | null; rounds: unknown };
+
+/** "Your week in Overlay": this week's practice against last week's, and the weakest question to try again. Null without practice this week. */
+export function weeklyMail(rows: WeekRow[], now = Date.now()): Mail | null {
+  const week = rows.filter((r) => r.startedAt.getTime() >= now - 7 * 86400_000);
+  const before = rows.filter((r) => r.startedAt.getTime() < now - 7 * 86400_000);
+  const practice = (rs: WeekRow[]) => rs.filter((r) => r.kind === 'practice');
+  const avg = (rs: WeekRow[]) => {
+    const s = practice(rs).filter((r) => r.avgScore != null);
+    return s.length ? Math.round((s.reduce((t, r) => t + (r.avgScore as number), 0) / s.length) * 10) / 10 : null;
+  };
+  const answered = practice(week).reduce((t, r) => t + r.questions, 0);
+  const interviews = week.length - practice(week).length;
+  if (!answered && !interviews) return null;
+  const now7 = avg(week), prev = avg(before);
+  const trend = now7 != null && prev != null && now7 !== prev ? ` (${now7 > prev ? 'up' : 'down'} ${Math.abs(Math.round((now7 - prev) * 10) / 10)} from last week)` : '';
+  // The weakest question this week by its latest score, newest rows first.
+  const rounds = practice(week).sort((a, b) => b.startedAt.getTime() - a.startedAt.getTime())
+    .flatMap((r) => (r.rounds as { question?: string; score?: number | null }[] | null) || []);
+  const latest = new Map<string, { q: string; score: number }>();
+  for (const x of rounds) if (x.question && x.score != null && !latest.has(x.question.toLowerCase())) latest.set(x.question.toLowerCase(), { q: x.question, score: x.score });
+  const weak = [...latest.values()].filter((w) => w.score <= 6).sort((a, b) => a.score - b.score)[0];
+  return {
+    subject: answered ? `Your week in Overlay: ${answered} question${answered === 1 ? '' : 's'} practised` : 'Your week in Overlay',
+    title: 'Your week in Overlay',
+    preview: now7 != null ? `Average score ${now7}/10 this week${trend}.` : 'Here’s how your interview practice went this week.',
+    paragraphs: ['Here’s how your interview practice went this week.'],
+    details: [
+      ['Answered', `${answered} practice question${answered === 1 ? '' : 's'}`],
+      ...(now7 != null ? [['Average', `${now7}/10${trend}`] as [string, string]] : []),
+      ...(interviews ? [['Interviews', `${interviews} real interview${interviews === 1 ? '' : 's'}`] as [string, string]] : []),
+    ],
+    closing: weak
+      ? [`Worth another go: <b>${esc(weak.q)}</b> (${weak.score}/10). <a href="${SITE}/app?q=${encodeURIComponent(weak.q)}#interview" style="${A}">Practise it again on the web</a>, free AI feedback included.`]
+      : ['Every question you answered this week scored 7 or more. Keep it going.'],
+    button: { label: 'See your progress', href: `${SITE}/interviews` },
+    footnote: `Sent on Sundays in weeks you practise. <a href="${SITE}/settings#notif" style="color:#8A909C">Turn off weekly progress mails</a>.`,
+  };
+}
+
+/**
+ * Sundays: "Your week in Overlay" to everyone who practised or had an interview in the last 7 days, once per week,
+ * inside the same daily budget as the release mails. Never throws.
+ */
+export async function sendWeeklySummaries(now = Date.now()): Promise<number> {
+  let sent = 0;
+  try {
+    if (!transport || !env.SMTP_PASS) return 0;
+    const day = `mail3:release:day:${new Date(now).toISOString().slice(0, 10)}`; // shared daily budget
+    let used = Number(await redis.get(day)) || 0;
+    const rows = await adminPrisma.interviewSession.findMany({
+      where: { startedAt: { gte: new Date(now - 14 * 86400_000) } },
+      select: { userId: true, kind: true, startedAt: true, questions: true, avgScore: true, rounds: true },
+    });
+    const byUser = new Map<string, WeekRow[]>();
+    for (const r of rows) byUser.set(r.userId, [...(byUser.get(r.userId) || []), r]);
+    const week = new Date(now).toISOString().slice(0, 10);
+    for (const [userId, rs] of byUser) {
+      if (used >= RELEASE_PER_DAY) break;
+      const m = weeklyMail(rs, now);
+      if (!m) continue;
+      const u = await adminPrisma.user.findUnique({ where: { id: userId }, select: { email: true, displayName: true, settings: true } });
+      if (!u?.email || /@overlay\.local$/.test(u.email)) continue;
+      if ((u.settings as { notifications?: { weeklySummary?: boolean } } | null)?.notifications?.weeklySummary === false) continue;
+      const key = `mail3:weekly:${week}:${userId}`;
+      if (!(await redis.set(key, '1', 'EX', 8 * 86400, 'NX'))) continue;
+      try {
+        const { html, text } = render(m, u.displayName || '');
+        await transport.sendMail({ from: env.MAIL_FROM || 'Overlay <hello@overlayai.dev>', replyTo: env.MAIL_REPLY_TO || 'hello@overlayai.dev', to: u.email, subject: m.subject, html, text });
+      } catch (err) {
+        await redis.del(key).catch(() => {});
+        throw err;
+      }
+      sent++; used++;
+      await redis.multi().incr(day).expire(day, 2 * 86400).exec();
+      await new Promise((r) => setTimeout(r, 600));
+    }
+  } catch (err) {
+    logger.warn({ err }, 'weekly mails failed');
+  }
   return sent;
 }

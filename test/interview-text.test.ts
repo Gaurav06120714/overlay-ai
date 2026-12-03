@@ -11,11 +11,20 @@ test("auto-answer spots questions, including ones without a question mark", () =
     "Walk me through your resume.",
     "Can you reverse a linked list in place?",
     "Your internship was at a startup?",
+    // the question after a remark in the same line
+    "That's a great answer. So why did you pick React over Vue",
+    "Okay, great, so take me through how you'd cache this.",
+    // asking without a question word
+    "I'd love to hear about a time you disagreed with your manager.",
+    "I'm curious how you would scale this to a million users.",
+    "Go ahead and write a function that merges two sorted arrays.",
+    "Let's say the database goes down during checkout.",
   ]) assert.equal(isQuestion(q), true, q);
 });
 
 test("auto-answer ignores small talk and short fillers", () => {
-  for (const s of ["Okay?", "Right, makes sense.", "Great, thanks for that.", "Let me share my screen.", "I see, interesting."])
+  for (const s of ["Okay?", "Right, makes sense.", "Great, thanks for that.", "Let me share my screen.", "I see, interesting.",
+    "Which is why we moved the team to Go last year.", "What we do here is mostly backend work.", "We use Kafka. It handles our events.", ""])
     assert.equal(isQuestion(s), false, s);
 });
 

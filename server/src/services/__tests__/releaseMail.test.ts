@@ -32,16 +32,29 @@ describe('sendReleaseMails', () => {
     };
   });
 
+  it('waits until the release\'s first sending day', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(`${RELEASE.sendFrom}T00:00:00Z`).getTime() - 1);
+    expect(await sendReleaseMails()).toBe(0);
+    vi.useRealTimers();
+  });
+
   it('mails everyone who wants updates, once per release', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(`${RELEASE.sendFrom}T15:00:00Z`));
     expect(await sendReleaseMails()).toBe(1);
     expect(h.sendMail.mock.calls[0][0]).toMatchObject({ to: 'a@example.com', subject: RELEASE.subject });
     expect(h.sendMail.mock.calls[0][0].html).toContain(`Overlay ${RELEASE.id}`);
     expect(await sendReleaseMails()).toBe(0);
+    vi.useRealTimers();
   });
 
   it('stops at the daily budget', async () => {
-    h.keys.set(`mail3:release:day:${new Date().toISOString().slice(0, 10)}`, '80');
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(`${RELEASE.sendFrom}T15:00:00Z`));
+    h.keys.set(`mail3:release:day:${RELEASE.sendFrom}`, '80');
     expect(await sendReleaseMails()).toBe(0);
     expect(h.sendMail).not.toHaveBeenCalled();
+    vi.useRealTimers();
   });
 });

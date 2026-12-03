@@ -1,5 +1,27 @@
 # Changelog
 
+## 1.7.0 (2026-12-04)
+
+- **Auto-answer catches more questions.** It now finds the question at the end of a longer line ("That's great.
+  So why React?") and questions asked without a question word ("I'd love to hear about…", "I'm curious how
+  you'd…", "Go ahead and write…"), while still ignoring remarks like "Which is why we moved to Go."
+- **Practice → "Worth another go"** lists the questions whose latest score is 6/10 or less, so a question drops
+  off once you've improved on it. "Practice these again" asks them first.
+
+## overlayai.dev (2026-12-04)
+
+- **Practise on the web with free AI.** Signed in, the Practise page grades your answers with Overlay cloud: no
+  Gemini key needed (your own key still works if you add one). Graded answers show up on **Interviews** as
+  "Web practice".
+- **Practise again:** the Interviews page lists your lowest-scored questions; one click opens that question on
+  the Practise page.
+- **Interview readiness** on the dashboard: one score out of 100 from your coding, your recent answer scores and
+  how much you practised in the last two weeks, with the next thing to do.
+- **Weekly progress email** on Sundays in weeks you practise: questions answered, your average against last
+  week, and one question to try again. Turn it off in Settings → Notifications → Weekly progress.
+- **Install overlayai.dev as an app** from Chrome or Edge (the install button in the address bar), or Add to
+  Home Screen on a phone.
+
 ## 1.6.7 (2026-12-03)
 
 Your interview progress on the website:

@@ -162,6 +162,7 @@ export default function SettingsPage() {
     notifications: {
       signInAlerts: true,
       productUpdates: true,
+      weeklySummary: true,
     },
     appearance: {
       theme: "System"
@@ -204,6 +205,7 @@ export default function SettingsPage() {
           notifications: {
             signInAlerts: data.settings?.notifications?.signInAlerts ?? true,
             productUpdates: data.settings?.notifications?.productUpdates ?? true,
+            weeklySummary: data.settings?.notifications?.weeklySummary ?? true,
           },
           appearance: {
             theme: data.settings?.appearance?.theme ?? "System"
@@ -883,6 +885,20 @@ export default function SettingsPage() {
                 type="checkbox"
                 checked={settingsForm.notifications.productUpdates}
                 onChange={(e) => updateSetting("notifications", "productUpdates", e.target.checked)}
+              />
+              <span className="sl"></span>
+            </label>
+          </div>
+          <div className="row">
+            <div className="rt">
+              <div className="n">Weekly progress</div>
+              <div className="m">On Sundays, email me how my practice went that week and which questions to try again (only in weeks I practised)</div>
+            </div>
+            <label className="switch right">
+              <input
+                type="checkbox"
+                checked={settingsForm.notifications.weeklySummary}
+                onChange={(e) => updateSetting("notifications", "weeklySummary", e.target.checked)}
               />
               <span className="sl"></span>
             </label>

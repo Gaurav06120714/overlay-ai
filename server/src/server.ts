@@ -5,7 +5,7 @@ import logger from './lib/logger';
 import prisma from './lib/prisma';
 import { redis } from './lib/redis';
 import { runRetentionJob } from './jobs/retention.job';
-import { sendReviewRequests, sendReleaseMails } from './services/lifecycleMail.service';
+import { sendReviewRequests, sendReleaseMails, sendWeeklySummaries } from './services/lifecycleMail.service';
 import { runStatsRefreshJob } from './jobs/stats-refresh.job';
 import { initRealtime } from './realtime/io';
 import { startContestWorkers, stopContestWorkers } from './jobs/contest.worker';
@@ -41,7 +41,10 @@ export const startServer = async (app: Application) => {
   cron.schedule('0 15 * * *', () => {
     sendReviewRequests().then((n) => n && logger.info({ n }, '[ReviewMail] sent'))
       .catch((err) => logger.error({ err }, '[ReviewMail] failed'));
-    releaseMails();
+    // Then, on Sundays, "Your week in Overlay" to people who practised this week. One after the other, as both
+    // count against the same daily mail budget.
+    releaseMails().then(() => (new Date().getUTCDay() === 0 ? sendWeeklySummaries() : 0))
+      .then((n) => n && logger.info({ n }, '[WeeklyMail] sent'));
   }, { timezone: 'UTC' });
   // A deploy restarts the server: send the new release's mail a few minutes later (once per person per release).
   setTimeout(releaseMails, 5 * 60_000).unref();

@@ -53,9 +53,48 @@
     if (r.status === 429) return new Error("Gemini's free limit was reached. Wait a minute and try again.");
     return new Error(`Gemini error ${r.status}${msg ? `: ${msg.slice(0, 160)}` : ""}`);
   }
-  /** One request. onText streams the answer as it's written. json:true asks for JSON back. */
-  async function ai(prompt, { system = "", json = false, onText } = {}) {
-    if (!key()) throw new Error("Add your free Gemini key in Your profile first.");
+  // ---------------- Overlay cloud: free AI for signed-in people, no key (the server's free AI chain) ----------------
+  const signedIn = () => !!ls.get("overlay.account", null)?.server;
+  const cookie = n => decodeURIComponent((document.cookie.match(new RegExp(`(?:^|; )${n}=([^;]*)`)) || [])[1] || "");
+  /** POST to our own server with the session cookie and the CSRF header it asks for. One retry after a token refresh. */
+  async function post(path, body, retried = false) {
+    if (!cookie("csrf-token")) await fetch("/api/csrf-token", { credentials: "include" }).catch(() => {});
+    const r = await fetch(path, { method: "POST", credentials: "include", headers: { "content-type": "application/json", "x-csrf-token": cookie("csrf-token") }, body: JSON.stringify(body) });
+    if (r.status === 401 && !retried) { await fetch("/api/auth/refresh", { method: "POST", credentials: "include" }).catch(() => {}); return post(path, body, true); }
+    return r;
+  }
+  async function cloud(prompt, { system = "", json = false, onText } = {}) {
+    const messages = [...(system || json ? [{ role: "system", content: `${system}${json ? "\nReply with one JSON object only, no code fences and no other text." : ""}` }] : []), { role: "user", content: prompt }];
+    const r = await post("/api/ai/v1/chat/completions", { messages, stream: !!onText, max_tokens: 2500 });
+    if (!r.ok) {
+      let msg = ""; try { msg = (await r.json()).error?.message || ""; } catch {}
+      throw new Error(r.status === 429 ? "You've reached the free limit for now (20 a minute, 400 a day). Wait a little and try again." : r.status === 401 ? "Sign in again at the top to use the free AI." : msg || `Overlay cloud error ${r.status}`);
+    }
+    if (!onText) return (await r.json()).choices?.[0]?.message?.content || "";
+    const reader = r.body.getReader(), dec = new TextDecoder(); let buf = "", all = "";
+    for (;;) {
+      const { value, done } = await reader.read(); if (done) break;
+      buf += dec.decode(value, { stream: true });
+      let i; while ((i = buf.indexOf("\n")) >= 0) {
+        const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
+        if (!line.startsWith("data:") || line === "data: [DONE]") continue;
+        try { const t = JSON.parse(line.slice(5)).choices?.[0]?.delta?.content || ""; if (t) { all += t; onText(all); } } catch {}
+      }
+    }
+    return all;
+  }
+
+  /** One request. onText streams the answer as it's written. json:true asks for JSON back. Signed in: Overlay cloud
+   *  (free, no key), falling back to the person's own Gemini key if they saved one; signed out: their Gemini key. */
+  async function ai(prompt, opts = {}) {
+    if (signedIn()) {
+      try { return await cloud(prompt, opts); }
+      catch (e) { if (!key()) throw e; } // busy or limited: their own key still works
+    }
+    return gemini(prompt, opts);
+  }
+  async function gemini(prompt, { system = "", json = false, onText } = {}) {
+    if (!key()) throw new Error("Sign in at the top for free AI with nothing to set up, or add your own Gemini key in Your profile.");
     const model = await pickModel();
     const body = { contents: [{ role: "user", parts: [{ text: prompt }] }], generationConfig: { temperature: json ? 0.7 : 0.8, ...(json ? { responseMimeType: "application/json" } : {}) } };
     if (system) body.systemInstruction = { parts: [{ text: system }] };
@@ -91,7 +130,7 @@
     const acct = ls.get("overlay.account", null);
     $("status").innerHTML = [
       acct ? `<span class="chip ok">Signed in as ${esc(acct.name || acct.email)}</span>` : `<span class="chip">Not signed in: progress is saved for this browser (sign in at the top to keep it per account)</span>`,
-      key() ? `<span class="chip ok">Gemini key saved</span>` : `<span class="chip warn">Add your Gemini key in Your profile</span>`,
+      acct?.server ? `<span class="chip ok">Free AI: Overlay cloud</span>` : key() ? `<span class="chip ok">Gemini key saved</span>` : `<span class="chip warn">Sign in for free AI, or add a Gemini key</span>`,
       D.profile.resume ? `<span class="chip ok">Resume: ${D.profile.resume.split(/\s+/).length} words</span>` : `<span class="chip warn">No resume yet</span>`,
     ].join("");
   }
@@ -154,7 +193,7 @@
       const q = (await ai(`${ctx()}\n\nQuestions already asked (don't repeat):\n${asked}\n\nAsk the next question.`, {
         system: `You are a friendly but rigorous interviewer. ${FOCUS[type]} Tailor it to the candidate's resume and target role. Ask exactly one question in one or two sentences. Reply with the question only.`,
       })).trim().replace(/^"|"$/g, "");
-      current = { q, type };
+      current = { q, type, t0: Date.now() };
       $("question").textContent = q;
       if ($("speakQ").checked && "speechSynthesis" in window) speechSynthesis.speak(new SpeechSynthesisUtterance(q));
     } catch (e) { $("question").innerHTML = `<span class="err">${esc(e.message)}</span>`; }
@@ -171,11 +210,42 @@
         onText: t => ($("feedback").innerHTML = md(t)),
       });
       const score = Number((text.match(/score:?\**\s*(\d{1,2})\s*\/\s*10/i) || [])[1] || NaN);
-      D.interviews.push({ q: current.q, type: current.type, score: Number.isFinite(score) ? Math.min(10, score) : null, at: Date.now() });
-      save(); history_(); $("ivState").textContent = "";
+      D.interviews.push({ q: current.q, type: current.type, score: Number.isFinite(score) ? Math.min(10, score) : null, at: Date.now(), secs: Math.min(3600, Math.round((Date.now() - (current.t0 || Date.now())) / 1000)) });
+      save(); history_(); syncInterviews(); $("ivState").textContent = "";
     } catch (e) { $("ivState").innerHTML = `<span class="err">${esc(e.message)}</span>`; }
     $("grade").disabled = false;
   };
+  // Signed in: graded answers also go to the account's Interviews page, one "run" per day and question type
+  // (only what's new or changed is sent). Scores and questions only; answers stay in this browser.
+  const MODE = { general: "general", behavioral: "behavioral", technical: "general", coding: "coding" };
+  const TITLE = { general: "Web practice", behavioral: "Web practice · Behavioral", technical: "Web practice · Technical", coding: "Web practice · Coding approach" };
+  const day = t => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+  async function syncInterviews() {
+    if (!signedIn()) return;
+    const groups = {};
+    for (const x of D.interviews) (groups[`w:${day(x.at)}:${x.type || "general"}`] ??= []).push(x);
+    const sent = ls.get(`${DATA()}.synced`, {});
+    const items = Object.entries(groups).map(([clientId, xs]) => {
+      const scored = xs.filter(x => x.score != null);
+      const type = xs[0].type || "general";
+      return {
+        clientId, kind: "practice", title: TITLE[type] || "Web practice", mode: MODE[type] || "general", startedAt: xs[0].at, questions: xs.length,
+        durationSec: xs.reduce((t, x) => t + (x.secs || 0), 0) || null,
+        avgScore: scored.length ? Math.round((scored.reduce((t, x) => t + x.score, 0) / scored.length) * 10) / 10 : null,
+        rounds: xs.slice(-200).map(x => ({ question: String(x.q).slice(0, 400), score: x.score, seconds: x.secs || 0 })),
+      };
+    }).filter(i => sent[i.clientId] !== JSON.stringify(i).length + ":" + i.questions + ":" + i.avgScore);
+    for (let i = 0; i < items.length; i += 50) {
+      const batch = items.slice(i, i + 50);
+      try {
+        const r = await post("/api/interviews/sync", { items: batch });
+        if (!r.ok) return;
+        for (const it of batch) sent[it.clientId] = JSON.stringify(it).length + ":" + it.questions + ":" + it.avgScore;
+        ls.set(`${DATA()}.synced`, sent);
+      } catch { return; } // offline: tries again after the next answer or visit
+    }
+  }
+
   function history_() {
     const h = D.interviews.slice().reverse();
     const scored = D.interviews.filter(x => x.score != null);
@@ -317,7 +387,17 @@
   window.__overlayWeb = { runPython, runJS, md }; // for checks from the console
   loadProfile(); status(); history_(); renderPlan();
   const start = location.hash.slice(1);
-  tab(["profile", "interview", "coding", "roadmap"].includes(start) ? start : (key() && D.profile.resume ? "interview" : "profile"));
+  tab(["profile", "interview", "coding", "roadmap"].includes(start) ? start : ((key() || signedIn()) && D.profile.resume ? "interview" : "profile"));
+  // "Practise again" from the Interviews page: /app?q=<question>&type=<type>#interview opens straight on that question.
+  const qs = new URLSearchParams(location.search);
+  if (qs.get("q")) {
+    const type = ["general", "behavioral", "technical", "coding"].includes(qs.get("type")) ? qs.get("type") : "general";
+    current = { q: qs.get("q").slice(0, 400), type, t0: Date.now() };
+    $("ivType").value = type; $("qBox").hidden = false; $("question").textContent = current.q;
+    tab("interview");
+    history.replaceState(null, "", `${location.pathname}#interview`);
+  }
+  syncInterviews(); // anything answered before signing in, or offline
   // Signing in or out in the top bar switches whose data is shown.
   let lastWho = who();
   setInterval(() => { if (who() !== lastWho) { lastWho = who(); D = ls.get(DATA(), {}); location.reload(); } }, 1500);
