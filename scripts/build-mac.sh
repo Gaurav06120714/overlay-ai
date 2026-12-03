@@ -13,7 +13,18 @@ STAGE="$(mktemp -d)/Overlay"
 mkdir -p "$STAGE"
 trap 'rm -rf "$(dirname "$STAGE")"' EXIT
 ditto --norsrc --noextattr --noqtn release/mac-arm64/Overlay.app "$STAGE/Overlay.app"
-codesign --force --deep --sign - --identifier com.overlay.ai "$STAGE/Overlay.app"
+# Sign with the fixed "Overlay Code Signing" identity when this Mac has it (~/.overlay-signing, made once, never
+# in git). Its signature stays the same across builds, so macOS keeps trusting updates with the app's saved keys
+# ("Overlay Safe Storage") instead of asking for the login password after every update. Ad-hoc otherwise.
+SIGN_KC="$HOME/.overlay-signing/overlay.keychain-db"
+if [ -f "$SIGN_KC" ]; then
+  security unlock-keychain -p "$(cat "$HOME/.overlay-signing/pass")" "$SIGN_KC"
+  SIGN_ID="$(security find-identity -p codesigning "$SIGN_KC" | awk '/Overlay Code Signing/{print $2; exit}')"
+  codesign --force --deep --keychain "$SIGN_KC" --sign "$SIGN_ID" --identifier com.overlay.ai "$STAGE/Overlay.app"
+else
+  echo "warning: no ~/.overlay-signing keychain; ad-hoc signing (users get a keychain prompt after updating)"
+  codesign --force --deep --sign - --identifier com.overlay.ai "$STAGE/Overlay.app"
+fi
 codesign --verify --deep --strict "$STAGE/Overlay.app"
 echo "signed: $(codesign -dv "$STAGE/Overlay.app" 2>&1 | grep -E '^Identifier=')"
 
