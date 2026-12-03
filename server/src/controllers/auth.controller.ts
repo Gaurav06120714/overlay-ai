@@ -23,6 +23,7 @@ const MOBILE_EXCHANGE_TTL_SEC = 120;
 const APP_EXCHANGE_PREFIX = 'app-exchange:';
 
 const REFRESH_COOKIE = 'cv_refresh';
+const SIGNED_IN_HINT = 'cv_in'; // readable, no secret: tells pages "there is a session" (see setRefreshCookie)
 const ACCESS_COOKIE = 'cv_access';
 const REFRESH_COOKIE_MAX_AGE = 30 * 24 * 60 * 60 * 1000; // 30 days — long "stay signed in"
 const ACCESS_COOKIE_MAX_AGE = 7 * 24 * 60 * 60 * 1000; // 7 days (matches the access JWT)
@@ -54,11 +55,15 @@ function setRefreshCookie(res: Response, refreshToken: string): void {
   if (COOKIE_DOMAIN) res.clearCookie(REFRESH_COOKIE, base('/')); // a host-only copy would shadow the shared one
   // path '/': sent to all endpoints including /gitapi
   res.cookie(REFRESH_COOKIE, refreshToken, { ...base('/', COOKIE_DOMAIN), maxAge: REFRESH_COOKIE_MAX_AGE });
+  // A readable "signed in" hint (no secret in it): pages skip the "who am I?" call for signed-out visitors,
+  // which would otherwise answer 401 and show up as an error in their browser console.
+  res.cookie(SIGNED_IN_HINT, '1', { ...base('/', COOKIE_DOMAIN), httpOnly: false, maxAge: REFRESH_COOKIE_MAX_AGE });
 }
 
-/** Clear the refresh-token cookie. */
+/** Clear the refresh-token cookie (and the signed-in hint with it). */
 function clearRefreshCookie(res: Response): void {
   clearAll(res, REFRESH_COOKIE, '/api/auth');
+  res.clearCookie(SIGNED_IN_HINT, { ...base('/', COOKIE_DOMAIN), httpOnly: false });
 }
 
 /** Set the access-token HttpOnly cookie on the response. */
@@ -234,6 +239,14 @@ export class AuthController {
     const token = signToken({ userId, tokenKind: 'extension', jti }, '7d');
     await trackExtensionSession(userId, jti, String(req.headers['user-agent'] ?? ''));
     res.json({ token });
+  }
+
+  /**
+   * GET /api/auth/socket-token — a short-lived token for the website's own live-updates connection. Not listed
+   * under "Signed-in apps and devices" (the site itself isn't a separate app) and it expires in 10 minutes.
+   */
+  static async socketToken(req: Request, res: Response): Promise<void> {
+    res.json({ token: signToken({ userId: req.user!.userId, tokenKind: 'session' }, '10m') });
   }
 
   /**

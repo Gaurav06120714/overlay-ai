@@ -29,12 +29,24 @@ document.addEventListener("click", e => {
 
 // ================= Interview page =================
 for (const id of ["name", "role", "company", "resume", "jobDescription"]) $(id).oninput = debounce(() => set({ [id]: $(id).value }).then(renderChecks));
+
+// The AI reads only the first part of a long resume / job post (MAX_RESUME / MAX_JOB in electron/ai.ts): say so.
+const LIMITS = { resume: 12000, jobDescription: 6000 };
+function showLengthHints() {
+  for (const [id, max] of Object.entries(LIMITS)) {
+    const n = $(id).value.trim().length, el = $(`${id}Len`);
+    el.hidden = n <= max;
+    if (n > max) el.textContent = `This is ${n.toLocaleString()} characters; answers use the first ${max.toLocaleString()}. Keep the parts that matter most near the top.`;
+  }
+}
+for (const id of Object.keys(LIMITS)) $(id).addEventListener("input", showLengthHints);
 $("mode").onchange = () => set({ mode: $("mode").value });
 $("autoAnswer").onchange = () => set({ autoAnswer: $("autoAnswer").checked });
 
 async function renderInterview() {
   await refreshInfo();
   for (const id of ["name", "role", "company", "resume", "jobDescription", "mode"]) if (document.activeElement !== $(id)) $(id).value = S[id];
+  showLengthHints();
   $("autoAnswer").checked = S.autoAnswer;
   if (!prepRunning) showPrep(S.prep);
   showResumeInfo();
@@ -55,6 +67,7 @@ async function loadResume(promise) {
   if (!r.ok) { $("resumeInfo").innerHTML = `<span class="off">${esc(r.error)}</span>`; return; }
   S = r.settings;
   $("resume").value = S.resume;
+  showLengthHints();
   showResumeInfo();
   renderChecks();
 }
@@ -93,8 +106,9 @@ async function renderChecks() {
   else if (S.stt === "speechmatics") add(info.keys.speechmatics ? "on" : "off", info.keys.speechmatics ? "Listening: Speechmatics" : "Speechmatics needs a key", fix("listening"));
   else add("warn", "Listening is off: you'll type questions", fix("listening", "change"));
 
-  add(perms.microphone === "granted" ? "on" : "warn", perms.microphone === "granted" ? "Microphone allowed" : "Microphone permission not given yet", fix("listening", "allow"));
-  add(perms.screen === "granted" ? "on" : "warn", perms.screen === "granted" ? "Screen Recording allowed (hears the interviewer, reads screenshots)" : "Screen Recording not allowed: Overlay can't hear the interviewer or take screenshots", fix("listening", "allow"));
+  // The "allow" link only when there's something to allow.
+  add(perms.microphone === "granted" ? "on" : "warn", perms.microphone === "granted" ? "Microphone allowed" : "Microphone permission not given yet", perms.microphone === "granted" ? "" : fix("listening", "allow"));
+  add(perms.screen === "granted" ? "on" : "warn", perms.screen === "granted" ? "Screen Recording allowed (hears the interviewer, reads screenshots)" : "Screen Recording not allowed: Overlay can't hear the interviewer or take screenshots", perms.screen === "granted" ? "" : fix("listening", "allow"));
   add(S.resume.trim() ? "on" : "warn", S.resume.trim() ? "Resume added" : "No resume yet (optional, but answers get much better with it)");
   const clash = known[canonicalAccel(S.shortcuts.toggle)];
   add(clash ? "warn" : "on", clash ? `${prettyAccelerator(S.shortcuts.toggle)} is also used by ${esc(clash)}` : `Show / hide shortcut: ${prettyAccelerator(S.shortcuts.toggle)}`, clash ? fix("shortcuts", "change") : "");
@@ -395,6 +409,7 @@ async function renderSessions(select) {
   const sessions = await overlay.listSessions();
   const list = $("sessionList");
   list.innerHTML = sessions.length ? "" : `<p class="muted" style="padding:8px">No interviews yet.</p>`;
+  if (!sessions.length) $("sessionView").innerHTML = `<p class="muted">Your interviews are saved here automatically: the transcript, every answer, and an AI recap. Start one from the Interview page.</p>`;
   for (const s of sessions) {
     const a = document.createElement("a");
     a.innerHTML = `${esc(s.name.replace(/\.md$/, "").replace(/^\d{4}-\d\d-\d\d \d\d-\d\d ?/, "") || "Interview")}<div class="when">${new Date(s.mtime).toLocaleString()}</div>`;
@@ -524,6 +539,7 @@ function showAccount(a) {
   showSideAccount(a);
   const u = a.account;
   $("acctOut").hidden = !!u; $("acctIn").hidden = !u;
+  $("libraryManual").hidden = !!u; // the account supplies the server and token
   if (!u) return;
   const name = u.name || u.handle || u.email;
   $("acctAv").textContent = (name[0] || "?").toUpperCase();

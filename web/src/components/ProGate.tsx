@@ -1,8 +1,6 @@
 "use client";
 
 import React from "react";
-import Link from "next/link";
-import { usePlan } from "@/lib/usePlan";
 
 /** Small "PRO" pill for labelling gated features. */
 export function ProBadge() {
@@ -25,30 +23,11 @@ export function ProBadge() {
 }
 
 /**
- * Gate a Pro-only feature. Pro users see `children`; everyone else sees an upsell
- * that links to /pricing. Fails safe to the upsell (never unlocks on error).
+ * Wraps features that were planned for Pro. Overlay has no paid plans (nothing can be bought), so every feature
+ * is open to everyone; the wrapper stays so a paid tier can gate them again later in one place.
  *
  *   <ProGate feature="Data export"><ExportButton /></ProGate>
  */
-export function ProGate({
-  feature,
-  children,
-}: {
-  feature: string;
-  children: React.ReactNode;
-}) {
-  const { isPro, loading } = usePlan();
-  if (loading) return null; // avoid flashing the lock before the plan resolves
-  if (isPro) return <>{children}</>;
-
-  return (
-    <Link
-      href="/pricing"
-      className="btn"
-      title={`${feature} is a Pro feature`}
-      style={{ display: "inline-flex", alignItems: "center", gap: 8, opacity: 0.9 }}
-    >
-      🔒 {feature} <ProBadge />
-    </Link>
-  );
+export function ProGate({ children }: { feature: string; children: React.ReactNode }) {
+  return <>{children}</>;
 }

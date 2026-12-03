@@ -3,7 +3,7 @@ import { sendLoginMail } from '../lifecycleMail.service';
 
 const h = vi.hoisted(() => ({
   sendMail: vi.fn().mockResolvedValue({}),
-  user: { email: 'ada@example.com', displayName: 'Ada', createdAt: new Date() },
+  user: { email: 'ada@example.com', displayName: 'Ada', createdAt: new Date(), settings: {} as object },
   keys: new Set<string>(),
 }));
 vi.mock('../../lib/mailTransport', () => ({ createMailTransport: () => ({ sendMail: h.sendMail }) }));
@@ -31,5 +31,13 @@ describe('sendLoginMail', () => {
     expect(h.sendMail).toHaveBeenCalledTimes(1);
     expect(h.sendMail.mock.calls[0][0].subject).toBe('You signed in to Overlay');
     expect(h.sendMail.mock.calls[0][0].to).toBe('ada@example.com');
+  });
+
+  it('sends no sign-in alert when the person turned them off in Settings', async () => {
+    h.user.createdAt = new Date(Date.now() - 86400_000);
+    h.user.settings = { notifications: { signInAlerts: false } };
+    await sendLoginMail('u2', UA);
+    expect(h.sendMail).not.toHaveBeenCalled();
+    h.user.settings = {};
   });
 });

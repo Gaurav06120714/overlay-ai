@@ -14,7 +14,8 @@ import crypto from 'crypto';
  * the `state` parameter. Enforcing double-submit there would make login
  * impossible (403). These routes still receive the token cookie for later use.
  */
-const CSRF_EXEMPT_PREFIXES = ['/api/auth', '/api/health'];
+// /api/analytics/track: page-view beacons (navigator.sendBeacon can't send the header; it only records a visit).
+const CSRF_EXEMPT_PREFIXES = ['/api/auth', '/api/health', '/api/analytics/track'];
 
 export function csrfMiddleware(req: Request, res: Response, next: NextFunction) {
   // 1. Ensure the client has a CSRF token

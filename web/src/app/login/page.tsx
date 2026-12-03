@@ -73,7 +73,7 @@ export default function Login() {
           <span className="mark" role="img" aria-label="Overlay Logo">O</span> Overlay
         </a>
         <h1>Every problem you solve, finally in one place.</h1>
-        <p>Connect your coding accounts once. Your stats stay in sync and your accepted solutions land in GitHub automatically.</p>
+        <p>Connect your coding accounts once. Your stats stay in sync, all in one place.</p>
         <div className="plats">
           <PlatformChip platformId="leetcode" variant="dark" size="lg" href="https://leetcode.com" className="plat" />
           <PlatformChip platformId="codeforces" variant="dark" size="lg" href="https://codeforces.com" className="plat" />
@@ -93,6 +93,8 @@ export default function Login() {
 
           <div ref={googleBtn} style={{ display: "flex", justifyContent: "center", minHeight: 44 }} />
           {googleError && <p style={{ color: "var(--brand)", fontSize: 13, margin: "6px 0 0", textAlign: "center" }}>{googleError}</p>}
+
+          <p className="why" style={{ textAlign: "center", marginTop: 10 }}>Used GitHub to sign in before? Use Google with the same email address and you&apos;ll get the same account.</p>
 
           <div className="alt">New to Overlay? Signing in creates your account. <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a></div>
         </div>

@@ -11,6 +11,17 @@ import { getStoredTheme, setTheme, watchSystemTheme, type Theme } from "@/utils/
 import { PLATFORMS, PLATFORM_ORDER } from "@/constants/platforms";
 import { apiFetch } from "@/utils/api";
 
+/** "Chrome on macOS" from a user-agent string; app sign-ins are already labelled ("Overlay for Mac"). */
+function deviceName(ua?: string): string {
+  if (!ua) return "Unknown device";
+  if (!/Mozilla\//.test(ua)) return ua;
+  const browser = /Edg\//.test(ua) ? "Edge" : /OPR\//.test(ua) ? "Opera" : /Firefox\//.test(ua) ? "Firefox"
+    : /Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "Browser";
+  const os = /iPhone|iPad/.test(ua) ? "iOS" : /Android/.test(ua) ? "Android" : /Mac OS X|Macintosh/.test(ua) ? "macOS"
+    : /Windows/.test(ua) ? "Windows" : /Linux/.test(ua) ? "Linux" : "";
+  return os ? `${browser} on ${os}` : browser;
+}
+
 export default function SettingsPage() {
   const router = useRouter();
   const [user, setUser] = useState<{ id: string; githubLogin: string; handle?: string; displayName: string | null; email?: string; avatarUrl?: string | null } | null>(null);
@@ -149,9 +160,7 @@ export default function SettingsPage() {
       onlyAccepted: true
     },
     notifications: {
-      syncFailures: true,
-      weeklySummary: false,
-      productUpdates: false
+      signInAlerts: true,
     },
     appearance: {
       theme: "System"
@@ -192,9 +201,7 @@ export default function SettingsPage() {
             onlyAccepted: data.settings?.sync?.onlyAccepted ?? true,
           },
           notifications: {
-            syncFailures: data.settings?.notifications?.syncFailures ?? true,
-            weeklySummary: data.settings?.notifications?.weeklySummary ?? false,
-            productUpdates: data.settings?.notifications?.productUpdates ?? false,
+            signInAlerts: data.settings?.notifications?.signInAlerts ?? true,
           },
           appearance: {
             theme: data.settings?.appearance?.theme ?? "System"
@@ -456,6 +463,7 @@ export default function SettingsPage() {
   }
 
   const initial = (user.displayName || user.handle || user.githubLogin || "user").charAt(0).toUpperCase();
+  const hasGithub = !!user.githubLogin; // set only by a GitHub sign-in, which also stores the repo token
 
   const onAvatarPicked = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -501,11 +509,10 @@ export default function SettingsPage() {
           { id: "account", label: "Account" },
           { id: "platforms", label: "Platforms" },
           { id: "github", label: "GitHub" },
-          { id: "sync", label: "Sync" },
+          ...(hasGithub ? [{ id: "sync", label: "Sync" }] : []),
           { id: "profile", label: "Public profile" },
           { id: "notif", label: "Notifications" },
           { id: "extsessions", label: "Apps & devices" },
-          { id: "appearance", label: "Appearance" },
           { id: "danger", label: "Danger zone" },
         ].map((sec) => (
           <a
@@ -584,7 +591,7 @@ export default function SettingsPage() {
             </div>
           )}
           <div className="field">
-            <label className="fl" htmlFor="email">Email (from GitHub)</label>
+            <label className="fl" htmlFor="email">Email</label>
             <input className="txt" id="email" type="email" defaultValue={user.email || `${user.githubLogin}@users.noreply.github.com`} readOnly />
           </div>
           <div className="save-bar">
@@ -670,12 +677,19 @@ export default function SettingsPage() {
             <span className="badge-ic" style={{ background: "#16160f" }}>
               <svg className="ico sm" style={{ stroke: "#fff" }} aria-hidden="true"><use href="#ic-github"/></svg>
             </span>
-            <div className="rt">
-              <div className="n">{user.githubLogin} <span className="st-pill ok">Connected</span></div>
-              <div className="m">via GitHub OAuth</div>
-            </div>
-            <button className="btn danger sm right" type="button">Disconnect</button>
+            {hasGithub ? (
+              <div className="rt">
+                <div className="n">{user.githubLogin} <span className="st-pill ok">Connected</span></div>
+                <div className="m">Accepted solutions are pushed to the repositories below.</div>
+              </div>
+            ) : (
+              <div className="rt">
+                <div className="n">Not connected</div>
+                <div className="m">Pushing solutions to GitHub isn&apos;t available on overlayai.dev yet. Your stats still sync from each platform.</div>
+              </div>
+            )}
           </div>
+          {hasGithub && (<>
           <div className="field" style={{ marginTop: "14px" }}>
             <label className="fl">Target repository per platform</label>
             <p className="m" style={{ marginBottom: 12 }}>
@@ -733,9 +747,11 @@ export default function SettingsPage() {
               <div className="m">{user.displayName || user.githubLogin} &lt;{user.email || `${user.githubLogin}@users.noreply.github.com`}&gt;</div>
             </div>
           </div>
+          </>)}
         </section>
 
-        {/* SYNC */}
+        {/* SYNC (only with GitHub connected: it controls what gets pushed there) */}
+        {hasGithub && (
         <section className="panel" id="sync">
           <h2>Sync preferences</h2>
           <p className="desc">Control when and what Overlay pushes.</p>
@@ -805,13 +821,14 @@ export default function SettingsPage() {
             <label className="switch right">
               <input 
                 type="checkbox" 
-                checked={settingsForm.sync.onlyAccepted} 
-                onChange={(e) => updateSetting("sync", "onlyAccepted", e.target.checked)} 
+                checked={settingsForm.sync.onlyAccepted}
+                onChange={(e) => updateSetting("sync", "onlyAccepted", e.target.checked)}
               />
               <span className="sl"></span>
             </label>
           </div>
         </section>
+        )}
 
         {/* PUBLIC PROFILE */}
         <section className="panel" id="profile">
@@ -820,7 +837,7 @@ export default function SettingsPage() {
           <div className="row">
             <div className="rt">
               <div className="n">Enable public profile</div>
-              <div className="m mono">{typeof window !== "undefined" ? window.location.host : "localhost:3000"}/u/{settingsForm.handle || user.githubLogin}</div>
+              <div className="m mono">{typeof window !== "undefined" ? window.location.host : "overlayai.dev"}/u/{settingsForm.handle || user.githubLogin}</div>
             </div>
             <label className="switch right">
               <input 
@@ -839,45 +856,17 @@ export default function SettingsPage() {
         {/* NOTIFICATIONS */}
         <section className="panel" id="notif">
           <h2>Notifications</h2>
-          <p className="desc">Emails sent to your GitHub address.</p>
+          <p className="desc">Emails go to {user.email || "your account's email address"}.</p>
           <div className="row">
             <div className="rt">
-              <div className="n">Sync failures</div>
-              <div className="m">Email me when a sync fails or a session expires</div>
+              <div className="n">Sign-in alerts</div>
+              <div className="m">Email me each time someone signs in to my account, with the device and time</div>
             </div>
             <label className="switch right">
-              <input 
-                type="checkbox" 
-                checked={settingsForm.notifications.syncFailures} 
-                onChange={(e) => updateSetting("notifications", "syncFailures", e.target.checked)} 
-              />
-              <span className="sl"></span>
-            </label>
-          </div>
-          <div className="row">
-            <div className="rt">
-              <div className="n">Weekly summary</div>
-              <div className="m">A digest of what you solved each week</div>
-            </div>
-            <label className="switch right">
-              <input 
-                type="checkbox" 
-                checked={settingsForm.notifications.weeklySummary} 
-                onChange={(e) => updateSetting("notifications", "weeklySummary", e.target.checked)} 
-              />
-              <span className="sl"></span>
-            </label>
-          </div>
-          <div className="row">
-            <div className="rt">
-              <div className="n">Product updates</div>
-              <div className="m">Occasional news about new features</div>
-            </div>
-            <label className="switch right">
-              <input 
-                type="checkbox" 
-                checked={settingsForm.notifications.productUpdates} 
-                onChange={(e) => updateSetting("notifications", "productUpdates", e.target.checked)} 
+              <input
+                type="checkbox"
+                checked={settingsForm.notifications.signInAlerts}
+                onChange={(e) => updateSetting("notifications", "signInAlerts", e.target.checked)}
               />
               <span className="sl"></span>
             </label>
@@ -906,10 +895,8 @@ export default function SettingsPage() {
               {extSessions.map((s) => (
                 <div className="row" key={s.jti}>
                   <div className="rt">
-                    <div className="n">{formatExtDate(s.issuedAt)}</div>
-                    <div className="m" style={{ wordBreak: "break-all" }}>
-                      {s.userAgent || "Unknown browser"}
-                    </div>
+                    <div className="n">{deviceName(s.userAgent)}</div>
+                    <div className="m">{formatExtDate(s.issuedAt)}</div>
                   </div>
                   <button
                     type="button"
@@ -936,28 +923,6 @@ export default function SettingsPage() {
           )}
         </section>
 
-        {/* APPEARANCE */}
-        <section className="panel" id="appearance">
-          <h2>Appearance</h2>
-          <p className="desc">Choose how Overlay looks.</p>
-          <div className="seg" role="group" aria-label="Theme">
-            {["Light", "Dark", "System"].map((t) => (
-              <button
-                key={t}
-                type="button"
-                className={activeTheme === t ? "on" : ""}
-                onClick={() => {
-                  const theme = t as Theme;
-                  setActiveTheme(theme);
-                  setTheme(theme); // apply + persist to localStorage immediately
-                  updateSetting("appearance", "theme", t); // persist to backend
-                }}
-              >
-                {t}
-              </button>
-            ))}
-          </div>
-        </section>
 
         {/* SUPPORT */}
         <section className="panel" id="support">

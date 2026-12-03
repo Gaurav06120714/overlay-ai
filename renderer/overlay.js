@@ -299,7 +299,12 @@ function sessionMarkdown() {
     ...answers.flatMap((a, i) => [`### ${i + 1}. ${a.question}`, a.by ? `_${a.by}_` : "", "", a.md, ""])].join("\n");
 }
 let saveTimer;
-function saveSession() { clearTimeout(saveTimer); saveTimer = setTimeout(() => overlay.saveSession(sessionMarkdown()), 300); }
+// Worth keeping only if something was said or at least one answer came back: an interview whose only "answer"
+// was an error (AI offline, say) shouldn't fill Sessions with empty files.
+// A partly streamed answer (you ended mid-answer) still counts; only errors and cancellations don't.
+const realAnswer = a => !!a.by || (!!a.md.trim() && !/\*\*Couldn't (answer|rewrite):\*\*|^_\(cancelled\)_$/.test(a.md.trim()));
+const worthSaving = () => transcript.length > 0 || answers.some(realAnswer);
+function saveSession() { clearTimeout(saveTimer); if (worthSaving()) saveTimer = setTimeout(() => overlay.saveSession(sessionMarkdown()), 300); }
 
 // ================= minimize and end =================
 let collapsed = false;
@@ -313,7 +318,7 @@ $("collapseBtn").onclick = () => {
 
 async function finish() {
   clearTimeout(saveTimer);
-  if (transcript.length || answers.length) await overlay.saveSession(sessionMarkdown());
+  if (worthSaving()) await overlay.saveSession(sessionMarkdown());
   await overlay.endInterview();
 }
 // Two clicks so a stray click doesn't end the interview.

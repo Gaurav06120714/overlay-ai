@@ -1,6 +1,6 @@
 import { ImageResponse } from "next/og";
 
-export const alt = "Overlay — One dashboard for your competitive programming, synced to GitHub";
+export const alt = "Overlay — One dashboard for your competitive programming";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
@@ -39,7 +39,7 @@ export default function Image() {
           <div style={{ fontSize: 64, fontWeight: 800, color: "#1a160f" }}>Overlay</div>
         </div>
         <div style={{ fontSize: 28, color: "#6f6a5f", marginTop: 20, maxWidth: 820, textAlign: "center", display: "flex" }}>
-          Your competitive programming, unified — and synced to GitHub
+          Your competitive programming, unified
         </div>
       </div>
     ),

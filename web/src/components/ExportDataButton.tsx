@@ -6,8 +6,7 @@ import { ProGate } from "@/components/ProGate";
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api";
 
 /**
- * Pro-only "Export my data" — downloads the user's aggregated stats as JSON.
- * Wrapped in <ProGate>, so free users see the Pro upsell instead of the button.
+ * "Export my data" — downloads the user's aggregated stats as JSON. Free for everyone (ProGate is a pass-through).
  */
 export function ExportDataButton() {
   const [busy, setBusy] = useState(false);

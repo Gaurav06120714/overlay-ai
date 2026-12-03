@@ -35,7 +35,8 @@ export async function resolveSocketOrigin(): Promise<string> {
 // short-lived token through the same-origin proxy and pass it as socket auth.
 export async function fetchSocketToken(): Promise<string | undefined> {
   try {
-    const r = await fetch("/api/auth/extension-token", { credentials: "include" });
+    // A short, untracked token: the site's own socket isn't a "signed-in app" (extension-token would list one per page load).
+    const r = await fetch("/api/auth/socket-token", { credentials: "include" });
     if (!r.ok) return undefined;
     const d = (await r.json()) as { token?: string };
     return d.token;

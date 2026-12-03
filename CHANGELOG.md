@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.6.3 (2026-12-03)
+
+Fixes from a full test pass of the app and overlayai.dev:
+
+- **Long resumes and job posts:** a note now says when the text is longer than the AI reads (the first 12,000
+  characters of a resume, 6,000 of a job post), instead of silently ignoring the rest.
+- **Sessions:** an interview where every answer failed (AI offline, missing key) no longer leaves an empty session
+  behind. Ending in the middle of an answer still keeps what was written. The empty Sessions page explains what
+  will appear there.
+- **Get ready list:** "allow" links show only for permissions that aren't given yet.
+- **General → Your solved problems:** once you're signed in with Google, the server address and token fields are
+  hidden (your account supplies them).
+- **overlayai.dev:** link previews show the real site; security headers on every page; Settings shows your real
+  GitHub status, one working email setting (sign-in alerts) and readable device names, without duplicates; pricing
+  says plainly that Overlay is free; email sign-in links are off (Google only).
+
 ## 1.6.2 (2026-12-03)
 
 - **Sign in with Google from the sidebar.** The bottom of the main window's sidebar has a Sign in with Google

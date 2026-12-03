@@ -24,9 +24,9 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 const SITE_DESCRIPTION =
-  "One dashboard for your competitive programming across LeetCode, Codeforces, CodeChef and HackerRank — with accepted solutions auto-synced to GitHub.";
+  "One dashboard for your competitive programming across LeetCode, Codeforces, CodeChef and HackerRank, with a public profile you can share.";
 
-const APP_URL = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
+const APP_URL = process.env.NEXT_PUBLIC_APP_URL || "https://overlayai.dev";
 
 // Ensures the site scales correctly on phones (device-width, not zoomed-out desktop).
 export const viewport: Viewport = {
@@ -36,10 +36,10 @@ export const viewport: Viewport = {
 
 export const metadata: Metadata = {
   metadataBase: new URL(APP_URL),
-  title: "Overlay — One dashboard for your competitive programming, synced to GitHub",
+  title: "Overlay — One dashboard for your competitive programming",
   description: SITE_DESCRIPTION,
   openGraph: {
-    title: "Overlay — One dashboard for your competitive programming, synced to GitHub",
+    title: "Overlay — One dashboard for your competitive programming",
     description: SITE_DESCRIPTION,
     type: "website",
     siteName: "Overlay",
@@ -87,7 +87,7 @@ export default async function RootLayout({
         <script
           nonce={nonce}
           dangerouslySetInnerHTML={{
-            __html: `(function(){try{var t=localStorage.getItem('cv-theme')||'Light';var d=t==='Dark'||(t==='System'&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.setAttribute('data-theme',d?'dark':'light');}catch(e){}})();`,
+            __html: `document.documentElement.setAttribute('data-theme','light');`,
           }}
         />
         <script

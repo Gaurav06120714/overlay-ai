@@ -175,7 +175,8 @@ export default function CompilerPage() {
   const run = useCallback(async () => {
     if (busy || locked) return;
     setBusy(true); setResult(null); setError(null); setStatus("Running"); clearMarkers();
-    const trail: LogLine[] = [{ t: now(), text: `Compiling ${lang.file}…`, kind: "info" }, { t: now(), text: "Running…", kind: "info" }];
+    // The code runs on a free remote compiler (Wandbox), which usually takes a few seconds even for tiny programs.
+    const trail: LogLine[] = [{ t: now(), text: `Compiling ${lang.file} on the remote compiler (usually 3–6 s)…`, kind: "info" }, { t: now(), text: "Running…", kind: "info" }];
     setLogs(trail);
     try {
       const r = await runCode(langId, codeRef.current, [{ input: stdin }]);

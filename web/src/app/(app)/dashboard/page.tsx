@@ -266,7 +266,7 @@ export default function DashboardPage() {
             <ProfileBadge size={22} style={{ flexShrink: 0 }} />
           </div>
           <div className="ln" style={{ wordBreak: "break-all", overflowWrap: "anywhere" }}>
-            {typeof window !== "undefined" ? window.location.host : "localhost:3000"}/u/{handle || user.githubLogin || ""}
+            {typeof window !== "undefined" ? window.location.host : "overlayai.dev"}/u/{handle || user.githubLogin || ""}
           </div>
           <div className="chips">
             {Object.keys(stats?.platforms || {}).map(platformId => {

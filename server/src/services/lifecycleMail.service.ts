@@ -118,8 +118,10 @@ export async function sendLoginMail(userId: string, userAgent?: string | null): 
 export async function sendSignInAlert(userId: string, userAgent?: string | null): Promise<boolean> {
   try {
     if (!transport || !env.SMTP_PASS) return false;
-    const u = await adminPrisma.user.findUnique({ where: { id: userId }, select: { email: true, displayName: true } });
+    const u = await adminPrisma.user.findUnique({ where: { id: userId }, select: { email: true, displayName: true, settings: true } });
     if (!u?.email || /@overlay\.local$/.test(u.email)) return false;
+    // Settings → Notifications → "Sign-in alerts" (on unless turned off).
+    if ((u.settings as { notifications?: { signInAlerts?: boolean } } | null)?.notifications?.signInAlerts === false) return false;
     // At most one alert a minute, so a retry or double click doesn't send two.
     if (!(await redis.set(`mail3:signin:${userId}`, '1', 'EX', 60, 'NX'))) return false;
     const when = new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' }) + ' IST';

@@ -10,15 +10,9 @@ export function getStoredTheme(): Theme {
   return t === "Light" || t === "Dark" || t === "System" ? t : "Light";
 }
 
-/** Resolve System → the OS preference; otherwise the explicit choice. */
-export function resolveTheme(t: Theme): "light" | "dark" {
-  if (t === "System") {
-    return typeof window !== "undefined" &&
-      window.matchMedia("(prefers-color-scheme: dark)").matches
-      ? "dark"
-      : "light";
-  }
-  return t === "Dark" ? "dark" : "light";
+/** overlayai.dev is light-only (one look across the Overlay pages and the coding hub), whatever was stored. */
+export function resolveTheme(_t: Theme): "light" | "dark" {
+  return "light";
 }
 
 export function applyTheme(t: Theme): void {

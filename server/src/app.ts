@@ -44,6 +44,7 @@ export const createApp = (): Application => {
   // bucket — either over-blocking everyone or failing to isolate an abuser.
   // `1` (not `true`) so a client can't spoof X-Forwarded-For to forge its IP.
   app.set('trust proxy', 1);
+  app.disable('x-powered-by'); // don't advertise the server software
 
   // One-service deploy: pages and assets go straight to the website (before helmet/body parsing, which are
   // for the API only and would change the website's headers and swallow request bodies).
@@ -142,6 +143,9 @@ export const createApp = (): Application => {
   // under /gitapi so the whole product runs as ONE backend service (leaner free-tier
   // deploy). Its routes live at /gitapi/api/*, its health at /gitapi/.
   app.use('/gitapi', createGitApp());
+
+  // Unknown API address: a JSON 404 like every other API answer (not Express's HTML page).
+  app.use('/api', (_req: Request, res: Response) => { res.status(404).json({ error: 'Not found' }); });
 
   // Global Error Handler — never leak internal details to the client
   app.use((err: any, req: Request, res: Response, next: NextFunction) => {

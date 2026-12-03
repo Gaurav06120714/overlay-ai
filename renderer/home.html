@@ -71,12 +71,14 @@
           </div>
           <div id="resumeInfo" class="muted"></div>
           <textarea id="resume" rows="7" placeholder="…or paste your resume as text"></textarea>
+          <p class="muted lenhint" id="resumeLen" hidden></p>
         </div>
       </div>
 
       <div class="card">
         <h2>Job description <span class="muted">(optional)</span></h2>
         <textarea id="jobDescription" rows="4" placeholder="Paste the job posting so answers match what they're looking for"></textarea>
+        <p class="muted lenhint" id="jobDescriptionLen" hidden></p>
       </div>
 
       <div class="card">
@@ -285,8 +287,11 @@
         <h2>Your solved problems</h2>
         <p class="muted">Connect your coding-practice account. When the interviewer asks a problem you've solved before, the answer follows your own solution and language, and practice asks more about your weakest topics. It's loaded at the start of each interview; nothing is sent anywhere else.</p>
         <label class="row"><input type="checkbox" id="useLibrary"> Use my solved problems in answers</label>
-        <label>Server address <input id="libraryUrl" placeholder="https://…" spellcheck="false"></label>
-        <label>Token <input id="libraryToken" type="password" placeholder="paste your token" spellcheck="false"></label>
+        <!-- Signed in with Google, the account supplies the address and token: these are for self-hosted servers only. -->
+        <div id="libraryManual">
+          <label>Server address <input id="libraryUrl" placeholder="https://…" spellcheck="false"></label>
+          <label>Token <input id="libraryToken" type="password" placeholder="paste your token" spellcheck="false"></label>
+        </div>
         <div class="actions"><button id="libraryTest" class="primary">Save and test</button><span id="libraryState" class="muted"></span></div>
       </div>
       <div class="card">

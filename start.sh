@@ -11,8 +11,10 @@ if [ -n "$REDIS_DB" ]; then REDIS_URL="${REDIS_URL%/}/$REDIS_DB"; export REDIS_U
 
 npx prisma migrate deploy || echo "prisma migrate deploy failed (continuing)"
 
-# Website on 127.0.0.1:3000; capped heap so both fit in the 512 MB free instance.
-(cd web && PORT=3000 HOSTNAME=127.0.0.1 NODE_OPTIONS=--max-old-space-size=160 node server.js) &
+# Website on 127.0.0.1:3000; capped heap so both fit in the 512 MB free instance. INTERNAL_API_URL is the API's
+# address for the website's own server-side fetches (a relative "/api" only works in the browser).
+API_PORT="${PORT:-4000}"
+(cd web && PORT=3000 HOSTNAME=127.0.0.1 INTERNAL_API_URL="http://127.0.0.1:$API_PORT/api" NODE_OPTIONS=--max-old-space-size=160 node server.js) &
 WEB=$!
 export WEB_INTERNAL_URL=http://127.0.0.1:3000
 NODE_OPTIONS=--max-old-space-size=256 node dist/index.js &

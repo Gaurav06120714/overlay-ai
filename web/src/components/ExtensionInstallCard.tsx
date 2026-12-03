@@ -32,7 +32,7 @@ export function ExtensionInstallCard() {
           <strong style={{ fontSize: 16 }}>Install the Overlay extension</strong>
         </div>
         <p style={{ fontSize: 14, color: "var(--muted, #6f6d61)", margin: "0 0 10px" }}>
-          Auto-capture your accepted solutions and push them to GitHub — no copy-paste. Works in
+          Auto-capture your accepted solutions into Overlay — no copy-paste. Works in
           the background after you sign in once.
         </p>
         <ol style={{ fontSize: 13, color: "var(--muted, #6f6d61)", margin: 0, paddingLeft: 18, lineHeight: 1.7 }}>

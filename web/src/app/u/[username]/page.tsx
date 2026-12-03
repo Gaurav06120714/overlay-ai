@@ -42,7 +42,7 @@ export default function PublicProfileView({ params }: { params: Promise<{ userna
   const [followBusy, setFollowBusy] = useState(false);
   const [listModal, setListModal] = useState<null | "followers" | "following">(null);
   // Real host for the shareable link (falls back to localhost in dev).
-  const [host, setHost] = useState("localhost:3000");
+  const [host, setHost] = useState("overlayai.dev");
   useEffect(() => {
     if (typeof window !== "undefined") setHost(window.location.host);
   }, []);
@@ -163,7 +163,7 @@ export default function PublicProfileView({ params }: { params: Promise<{ userna
   const hasHeatmapActivity = heatmapCells.some((c) => c !== "");
 
   const handleCopyLink = () => {
-    const base = typeof window !== "undefined" ? window.location.origin : "http://localhost:3000";
+    const base = typeof window !== "undefined" ? window.location.origin : "https://overlayai.dev";
     navigator.clipboard.writeText(`${base}/u/${username}`);
     setCopied(true);
     setTimeout(() => setCopied(false), 1300);

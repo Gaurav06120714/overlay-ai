@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { AuthController } from '../controllers/auth.controller';
 import { requireAuth } from '../middlewares/auth.middleware';
 import { rateLimit } from '../middlewares/rateLimit.middleware';
+import { env } from '../config/env';
 
 const router = Router();
 
@@ -16,13 +17,17 @@ router.get('/github/mobile', authLimit, AuthController.mobileGithubCallback);
 router.post('/mobile/exchange', authLimit, AuthController.mobileExchange);
 router.post('/google', authLimit, AuthController.googleCallback);
 router.post('/dev', authLimit, AuthController.devLogin);
-router.post('/email', emailLimit, AuthController.requestEmailLogin);
+// Email sign-in links are off on overlayai.dev (Google only): with real mail sending, an open endpoint would let
+// anyone make the server email any address. EMAIL_LOGIN_ENABLED=true turns it on (local development, tests).
+router.post('/email', (req, res, next) => (env.EMAIL_LOGIN_ENABLED === 'true' ? next() : res.status(404).json({ error: 'Email sign-in is not available. Sign in with Google.' })),
+  emailLimit, AuthController.requestEmailLogin);
 router.post('/email/verify', authLimit, AuthController.verifyEmailLogin);
 router.post('/refresh', refreshLimit, AuthController.refresh);
 router.post('/logout', requireAuth, AuthController.logout);
 router.get('/me', requireAuth, AuthController.me);
 // Extension token handoff — session cookie → long-lived JWT for the browser extension.
 router.get('/extension-token', authLimit, requireAuth, AuthController.extensionToken);
+router.get('/socket-token', authLimit, requireAuth, AuthController.socketToken);
 // Overlay Mac app sign-in: signed-in page → single-use code → app trades it for its token.
 router.post('/app/code', authLimit, requireAuth, AuthController.appCode);
 router.post('/app/exchange', authLimit, AuthController.appExchange);

@@ -9,6 +9,8 @@ RUN npm install
 COPY web/ ./
 COPY docs/ /repo/docs/
 ENV NEXT_PUBLIC_API_URL=/api
+# Baked into the pages at build time: link previews (og:image), canonical URLs and structured data.
+ENV NEXT_PUBLIC_APP_URL=https://overlayai.dev
 # Readable by the runtime user whatever permissions the checkout had.
 RUN npm run build && chmod -R a+rX public .next
 

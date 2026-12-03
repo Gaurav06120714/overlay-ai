@@ -34,6 +34,9 @@
 
   /** The signed-in server user, null when signed out, undefined when there is no server. */
   async function serverUser() {
+    // Signed-out visitors (no "signed in" hint cookie and no remembered account) skip the call, which would
+    // answer 401 and log an error in their console. A remembered account still checks, in case it ended.
+    if (!/(?:^|; )cv_in=/.test(document.cookie) && !store.get(KEY)) return null;
     try {
       let r = await api("me");
       if (r.status === 401 && json(r)) { await api("refresh", {}); r = await api("me"); }

@@ -40,7 +40,7 @@ export default function PublicProfileSettings() {
           Your public link <span className="live"><span className="pulse"></span> Live</span>
         </h2>
         <div className="urlrow">
-          <span className="url">{(origin.replace(/^https?:\/\//, "") || "localhost:3000")}/u/{username}</span>
+          <span className="url">{(origin.replace(/^https?:\/\//, "") || "overlayai.dev")}/u/{username}</span>
           <button className="btn" type="button" onClick={handleCopy}>
             <svg className="ico sm" aria-hidden="true"><use href="#ic-copy"/></svg> {copied ? "Copied ✓" : "Copy"}
           </button>
@@ -87,7 +87,7 @@ export default function PublicProfileSettings() {
             <div className="pc-av">{initial}</div>
             <div className="pc-id">
               <div className="nm">{username}</div>
-              <div className="ln">{(origin.replace(/^https?:\/\//, "") || "localhost:3000")}/u/{username}</div>
+              <div className="ln">{(origin.replace(/^https?:\/\//, "") || "overlayai.dev")}/u/{username}</div>
             </div>
           </div>
           <div className="pc-stats">

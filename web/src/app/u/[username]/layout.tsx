@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api";
+// Server-side fetch: needs an absolute address. In production INTERNAL_API_URL points at the API in the same
+// container (NEXT_PUBLIC_API_URL is the browser's relative "/api", which Node can't fetch).
+const API_URL = process.env.INTERNAL_API_URL || process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api";
 
 type Props = { params: Promise<{ username: string }> };
 
@@ -42,7 +44,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       title,
       description,
       type: "profile",
-      url: `${process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"}/u/${username}`,
+      url: `${process.env.NEXT_PUBLIC_APP_URL || "https://overlayai.dev"}/u/${username}`,
       siteName: "Overlay",
     },
     twitter: {

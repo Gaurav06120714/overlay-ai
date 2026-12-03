@@ -44,6 +44,7 @@ const envSchema = z.object({
   // One-service deploy: the Next.js website's internal address; every non-API request is proxied there.
   WEB_INTERNAL_URL: z.string().optional(),
   KEEP_AWAKE_URL: z.string().url().optional(),
+  EMAIL_LOGIN_ENABLED: z.string().optional(), // "true" turns on email sign-in links (off in production)
   // Optional error-reporting DSN. When unset, Sentry stays a no-op.
   SENTRY_DSN: z.string().optional(),
 

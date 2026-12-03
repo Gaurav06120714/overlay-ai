@@ -14,15 +14,34 @@ export function webPath(host: string, url: string): string {
   return url === '/' ? '/admin' : `/admin${url}`;
 }
 
+/** Security headers for every page (the API gets helmet's). No full CSP: the pages load Google sign-in and fonts;
+ *  frame-ancestors still stops other sites from embedding /admin or /settings to trick clicks. */
+export const PAGE_HEADERS: Record<string, string> = {
+  'strict-transport-security': 'max-age=31536000; includeSubDomains',
+  'content-security-policy': "frame-ancestors 'self'",
+  'x-frame-options': 'SAMEORIGIN',
+  'x-content-type-options': 'nosniff',
+  'referrer-policy': 'strict-origin-when-cross-origin',
+  'permissions-policy': 'camera=(), geolocation=(), payment=()',
+};
+
 export function webProxy(target: string) {
   const t = new URL(target);
   return (req: Request, res: Response, next: NextFunction): void => {
     if (OWN.test(req.url)) return next();
-    const headers = { ...req.headers, 'x-forwarded-host': req.headers.host ?? '', 'x-forwarded-proto': 'https' };
+    const host = String(req.headers.host ?? '');
+    // The admin console must never be indexed.
+    if (/^admin\./i.test(host) && req.url === '/robots.txt') {
+      res.set(PAGE_HEADERS).type('text/plain').send('User-agent: *\nDisallow: /\n');
+      return;
+    }
+    const headers = { ...req.headers, 'x-forwarded-host': host, 'x-forwarded-proto': 'https' };
     const up = http.request(
-      { hostname: t.hostname, port: t.port, method: req.method, path: webPath(String(req.headers.host ?? ''), req.url), headers },
+      { hostname: t.hostname, port: t.port, method: req.method, path: webPath(host, req.url), headers },
       (r) => {
-        res.writeHead(r.statusCode ?? 502, r.headers);
+        const out = { ...r.headers, ...PAGE_HEADERS };
+        delete out['x-powered-by'];
+        res.writeHead(r.statusCode ?? 502, out);
         r.pipe(res);
       },
     );
