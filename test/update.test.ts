@@ -28,7 +28,6 @@ test("live: GitHub reports the latest release with its DMG", async t => {
   assert.match(rel.version, /^\d+\.\d+\.\d+$/);
   assert.match(rel.dmg, /^https:\/\/github\.com\/.+\/Overlay\.dmg$/);
   assert.ok(rel.size > 50_000_000, "the DMG is the real app, not a stub");
-  assert.equal(rel.whatsNew, `https://overlayai.dev/whats-new#v${rel.version}`, "What's new opens the website at that version");
 });
 
 // Installs the freshly built DMG over a fake "installed" app in a temp folder: never touches /Applications.

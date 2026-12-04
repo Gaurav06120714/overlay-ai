@@ -1,6 +1,5 @@
 // Shared by every overlayai.dev page. Each part runs only when its elements are on the page.
 (() => {
-  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const $ = id => document.getElementById(id);
 
   // Header gets a hairline once you scroll; the current page's nav link is marked.
@@ -31,76 +30,4 @@
       e.preventDefault(); const n = tabs[(j + tabs.length) % tabs.length]; pick(n); n.focus();
     });
   });
-
-  // Split demo (home page): the same call twice, the left copy with the popup.
-  if ($("callScene") && $("stage")) {
-    const scene = $("callScene").content;
-    const mine = $("mine"), theirs = $("theirs");
-    theirs.append(scene.cloneNode(true));
-    mine.append(scene.cloneNode(true), $("popScene").content.cloneNode(true));
-
-    const split = $("split"), stage = $("stage"), range = $("pos");
-    let touched = false;
-    const setPos = v => { v = Math.max(4, Math.min(96, v)); split.style.setProperty("--pos", v + "%"); range.value = Math.round(v); };
-    range.addEventListener("input", () => { touched = true; setPos(+range.value); });
-    let dragging = false;
-    const fromEvent = e => { const r = stage.getBoundingClientRect(); setPos(((e.clientX - r.left) / r.width) * 100); };
-    range.addEventListener("pointerdown", e => { touched = true; dragging = true; range.setPointerCapture(e.pointerId); fromEvent(e); });
-    range.addEventListener("pointermove", e => { if (dragging) fromEvent(e); });
-    range.addEventListener("pointerup", () => (dragging = false));
-    range.addEventListener("pointercancel", () => (dragging = false));
-
-    // One orchestrated moment: the divider sweeps once when the demo first comes into view.
-    const sweep = () => {
-      if (reduce || touched) return;
-      const keys = [[0, 50], [700, 74], [1500, 26], [2300, 50]], t0 = performance.now();
-      const ease = t => 1 - Math.pow(1 - t, 4);
-      const step = now => {
-        if (touched) return;
-        const t = Math.max(0, now - t0), i = keys.findIndex(k => k[0] > t);
-        if (i === -1) return setPos(50);
-        const [ta, va] = keys[i - 1], [tb, vb] = keys[i];
-        setPos(va + (vb - va) * ease((t - ta) / (tb - ta)));
-        requestAnimationFrame(step);
-      };
-      requestAnimationFrame(step);
-    };
-
-    // The popup: interviewer asks, auto-answer streams.
-    const DEMO = [
-      { q: "How would you design a rate limiter for an API?", a: ["Token bucket per user, stored in Redis", "Atomic <code>INCR</code> with a TTL for each window", "Return <code>429</code> with a <code>Retry-After</code> header", "Key by user so it works across many servers"] },
-      { q: "What's the difference between a process and a thread?", a: ["A process has its own memory space", "Threads share memory inside one process", "Threads are cheaper to create and switch", "Shared memory needs locks to stay safe"] },
-      { q: "Tell me about a project you're proud of.", a: ["Built an exam-proctoring app with OpenCV and FastAPI", "Detected faces and tab switches in real time", "Hard part: false alarms in low light", "Fixed it with adaptive thresholds"] },
-    ];
-    const heard = mine.querySelector("[data-heard]"), ans = mine.querySelector("[data-ans]"), talk = mine.querySelector(".tile.talk"), timer = mine.querySelector("[data-timer]");
-    const theirTalk = theirs.querySelector(".tile.talk");
-    const sleep = ms => new Promise(r => setTimeout(r, ms));
-    let visible = false;
-    const whenVisible = async () => { while (!visible) await sleep(300); };
-    const render = (d, n) => { ans.innerHTML = `<ul>${d.a.map((x, i) => `<li class="${i < n ? "in" : ""}">${x}</li>`).join("")}</ul>`; };
-
-    (async function run() {
-      if (reduce) { heard.textContent = "Them: " + DEMO[0].q; render(DEMO[0], 4); return; }
-      for (let i = 0; ; i = (i + 1) % DEMO.length) {
-        const d = DEMO[i];
-        await whenVisible();
-        ans.innerHTML = ""; heard.textContent = "Them: "; talk.classList.add("talk"); theirTalk.classList.add("talk");
-        for (const ch of d.q) { heard.textContent += ch; await sleep(26); }
-        talk.classList.remove("talk"); theirTalk.classList.remove("talk");
-        ans.innerHTML = `<span class="wait">Answering<span class="caret"></span></span>`;
-        await sleep(700);
-        render(d, 0);
-        for (const li of ans.querySelectorAll("li")) { await sleep(300); li.classList.add("in"); }
-        await sleep(3800);
-      }
-    })();
-
-    let secs = 12 * 60 + 4, swept = false;
-    setInterval(() => { if (!visible || reduce) return; secs++; timer.textContent = `● ${String(Math.floor(secs / 60)).padStart(2, "0")}:${String(secs % 60).padStart(2, "0")}`; }, 1000);
-    // Pause the demo while it's off screen.
-    new IntersectionObserver(([e]) => {
-      visible = e.isIntersecting;
-      if (visible && !swept) { swept = true; setTimeout(sweep, 500); }
-    }, { threshold: 0.35 }).observe(stage);
-  }
 })();

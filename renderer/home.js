@@ -503,11 +503,9 @@ function showUpdate(u) {
   $("updateBtn").hidden = !u;
   $("updateClose").hidden = !done;
   if (u) $("updateText").innerHTML = `<b>Overlay ${esc(u.version)}</b> is available. You have ${esc(info?.version ?? "")}.`;
-  else if (done) $("updateText").innerHTML = `<b>Updated to ${esc(done.version)}.</b> See what this version added.`;
+  else if (done) $("updateText").innerHTML = `<b>Updated to ${esc(done.version)}.</b>`;
 }
 overlay.on("update", showUpdate);
-// Opens overlayai.dev/whats-new at that version, in the browser.
-$("updateNotes").onclick = e => { e.preventDefault(); const t = pendingUpdate ?? justUpdated; if (t) overlay.openUrl(t.whatsNew ?? t.url); };
 $("updateClose").onclick = () => { justUpdated = null; overlay.updateSeen(); showUpdate(pendingUpdate); };
 $("updateBtn").onclick = async () => {
   $("updateBtn").disabled = true; $("updateBtn").textContent = "Downloading…"; $("updateProgress").hidden = false;

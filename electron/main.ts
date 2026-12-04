@@ -7,7 +7,7 @@ import { streamAnswer, ollamaModels, cloudModels, cloudKeyName, warmOllama, unlo
 import { startLocalStt, stopLocalStt, pushFrame, flushLocalStt, localSttStatus, modelDir, downloadSpeechModel, installWhisper, modelToDownload } from "./stt";
 import { readResume, RESUME_TYPES } from "./resume";
 import { keepOnScreen } from "./geometry";
-import { latestRelease, isNewer, downloadDmg, installFromDmg, currentBundle, removeOldBundle, whatsNewUrl, type Release } from "./update";
+import { latestRelease, isNewer, downloadDmg, installFromDmg, currentBundle, removeOldBundle, type Release } from "./update";
 import { initTelemetry, track, trackAi } from "./telemetry";
 import { startBridge, BRIDGE_PORT } from "./bridge";
 import { loadLibrary, type Library } from "./library";
@@ -691,11 +691,11 @@ function notifyUpdate() {
   n.show();
 }
 /** Set at launch when this version differs from the last one that ran: the main window says "Updated to X". */
-let justUpdated: { version: string; whatsNew: string } | null = null;
+let justUpdated: { version: string } | null = null;
 function noteVersion() {
   const s = getSettings(), v = appVersion();
   if (s.lastRunVersion === v) return;
-  if (s.lastRunVersion) justUpdated = { version: v, whatsNew: whatsNewUrl(v) };
+  if (s.lastRunVersion) justUpdated = { version: v };
   if (s.lastRunVersion) track("update_installed", { from: s.lastRunVersion.slice(0, 20), to: v });
   updateSettings({ lastRunVersion: v });
 }
