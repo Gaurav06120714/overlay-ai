@@ -1,643 +1,434 @@
 "use client";
 
-// admin.overlayai.dev: the owner console. Overview KPIs and live users, people (search, filters, actions),
-// sign-in activity, sync runs, logs (sync errors + audit trail) and platform health. The server allows only
-// the owner accounts (ADMIN_EMAILS); this page just shows what it returns and sends the owner's actions.
-import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
+// admin.overlayai.dev — the Overlay control centre. A shell (sidebar, sign-in + 2FA gates, theme) around
+// sections that each call permission-checked /api/admin endpoints. Nothing here grants access: the server
+// decides who can see and change what (RBAC in server/src/console/rbac.ts); the sidebar only hides what
+// your role can't open.
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { Legacy } from "./legacy";
+import { UiProvider, call, ROLE_LABEL, type Me } from "./ui";
+import { Account, Audit, Flags, Security, Team, TwoFactorSetup, TwoFactorVerify } from "./sections/security";
+import { Ai, Analytics, Usage, Versions } from "./sections/insights";
+import { Exports, Infra, Maintenance, SyncMonitor } from "./sections/ops";
+import { Announcements, FeedbackView, Growth, Support } from "./sections/people";
 
-const API = "/api/admin";
-const TABS = ["overview", "users", "activity", "syncs", "logs", "health"] as const;
-type Tab = (typeof TABS)[number];
+type Item = { id: string; label: string; icon: string; perm?: string; group: string; legacy?: "overview" | "users" | "activity" | "syncs" | "logs" | "health"; sub?: string };
+const NAV: Item[] = [
+  { id: "overview", label: "Overview", icon: "◧", perm: "overview.read", group: "Dashboard", legacy: "overview", sub: "Live users, sign-ups and the latest activity" },
+  { id: "analytics", label: "Analytics", icon: "↗", perm: "analytics.read", group: "Dashboard", sub: "Active people, growth, retention, revenue and conversion" },
+  { id: "usage", label: "Product usage", icon: "▦", perm: "usage.read", group: "Dashboard", sub: "What people do in the Mac app, web app and extension" },
+  { id: "ai", label: "AI", icon: "✦", perm: "ai.read", group: "Dashboard", sub: "Requests, latency, errors, tokens and estimated cost" },
+  { id: "users", label: "People", icon: "◉", perm: "users.read", group: "Customers", legacy: "users", sub: "Search, gift plans and coins, ban, beta access" },
+  { id: "activity", label: "Sign-ins", icon: "⇄", perm: "users.read", group: "Customers", legacy: "activity", sub: "Sign-ins and sign-outs, last 30 days" },
+  { id: "support", label: "Support", icon: "✉", perm: "support.read", group: "Customers", sub: "Tickets, replies, internal notes and assignment" },
+  { id: "feedback", label: "Feedback", icon: "☺", perm: "feedback.read", group: "Customers", sub: "Ideas, bug reports and ratings" },
+  { id: "announcements", label: "Announcements", icon: "📣", perm: "announce.read", group: "Customers", sub: "In-app notifications to everyone, a plan or specific people" },
+  { id: "growth", label: "Referrals & coupons", icon: "%", perm: "growth.read", group: "Customers", sub: "Invites, conversions, abuse flags and coupon codes" },
+  { id: "flags", label: "Feature flags", icon: "⚑", perm: "flags.read", group: "Product", sub: "Remote config, gradual rollouts and kill switches" },
+  { id: "versions", label: "App versions", icon: "⬡", perm: "versions.read", group: "Product", sub: "Versions in use, crashes, update failures and releases" },
+  { id: "maintenance", label: "Maintenance", icon: "⚠", perm: "overview.read", group: "Product", sub: "Read-only or offline mode with a message" },
+  { id: "infra", label: "Infrastructure", icon: "▤", perm: "infra.read", group: "Operations", sub: "API, database, cache, jobs, uptime and incidents" },
+  { id: "syncmon", label: "Sync monitoring", icon: "⟳", perm: "syncs.read", group: "Operations", sub: "Success rates, failure reasons, duplicates and outages" },
+  { id: "syncs", label: "Sync runs", icon: "≡", perm: "syncs.read", group: "Operations", legacy: "syncs", sub: "Every sync run, with retry" },
+  { id: "health", label: "Platform health", icon: "♥", perm: "infra.read", group: "Operations", legacy: "health", sub: "Can Overlay reach each coding platform right now?" },
+  { id: "exports", label: "Exports", icon: "⇩", perm: "export.run", group: "Operations", sub: "CSV, JSON and PDF exports" },
+  { id: "team", label: "Team & roles", icon: "⚇", perm: "admins.manage", group: "Security", sub: "Who can open the console and what each role allows" },
+  { id: "security", label: "Security", icon: "⛨", perm: "security.read", group: "Security", sub: "Suspicious sign-ins, 2FA policy and admin sessions" },
+  { id: "audit", label: "Audit log", icon: "☰", perm: "audit.read", group: "Security", sub: "Every admin action, with before and after" },
+  { id: "logs", label: "Sync errors", icon: "!", perm: "audit.read", group: "Security", legacy: "logs", sub: "Failed syncs and the older audit trail" },
+  { id: "account", label: "My account", icon: "☻", group: "Security", sub: "Your role, permissions and two-factor authentication" },
+];
 
-type Who = { id: string; handle: string; displayName: string | null; email: string | null; avatarUrl: string | null };
-type Sync = {
-  id: string; status: string; trigger: string; itemsFetched?: number; itemsPushed?: number; errorCode: string | null;
-  startedAt?: string | null; finishedAt?: string | null; createdAt: string; user: Who; connection: { platform: string; username?: string } | null;
-};
-type Overview = {
-  users: number; newDay: number; newWeek: number; activeNow: number; activeDay: number; signInsDay: number; signOutsDay: number;
-  providers: { google: number; github: number }; platforms: Record<string, number>; signupsPerDay: { day: string; count: number }[];
-  admins: number; activeSubscriptions: number; payments: number; revenueMinor: number; problemsSynced: number; syncRuns: number;
-  failedSyncs: number; everLoggedIn: number;
-  liveUsers: (Who & { lastSeenAt: string })[]; recentSignups: (Who & { createdAt: string })[];
-  recentSubscribers: { id: string; plan: string; provider: string; currentPeriodEnd: string | null; createdAt: string; user: Who }[];
-  recentSyncs: Sync[];
-};
-type Row = Who & {
-  plan: string; coins: number; role: string; deletedAt: string | null; createdAt: string; lastSeenAt: string | null;
-  providers: string[]; connections: { platform: string; username: string }[]; sessions: number;
-};
-type Session = { id: string; createdAt: string; revokedAt: string | null; expiresAt: string; device: string; ip: string | null };
-type Detail = Omit<Row, "connections" | "providers" | "sessions"> & {
-  rating: number; githubLogin: string | null; updatedAt: string; publicProfileEnabled: boolean; oauthIdentities: { provider: string }[];
-  connections: { platform: string; username: string; solvedCount: number; verified: boolean; syncEnabled: boolean; tokenStatus: string; createdAt: string; lastSyncedAt: string | null }[];
-  authSessions: Session[];
-  subscription: { plan: string; status: string; provider: string; currentPeriodEnd: string | null; canceledAt: string | null; createdAt: string } | null;
-  payments: { id: string; amount: number; currency: string; status: string; plan: string | null; provider: string; refundedAmt: number; createdAt: string }[];
-  syncRuns: Sync[];
-  statsSnapshots: { platform: string; payload: { total?: number } | null; fetchedAt: string }[];
-  _count: { followers: number; following: number; notifications: number; problems: number; syncRuns: number };
-};
-type DetailRes = { user: Detail; problemsByPlatform: Record<string, number>; owner: boolean };
-type Event = { kind: "sign-in" | "sign-out"; at: string; device: string; ip: string | null; user: Who };
-type Audit = { id: string; action: string; targetType: string | null; targetId: string | null; ip: string | null; metadata: Record<string, unknown>; createdAt: string; user: Who | null };
-type Health = { results: { name: string; status: "up" | "down"; responseMs: number; endpoint: string }[]; checkedAt: string };
-type Page<T> = { items: T[]; total: number; skip: number; take: number };
+type Gate = "loading" | "signin" | "denied" | "2fa" | "2fa-setup" | "offline" | "ok";
 
-const fmt = (s?: string | null) => (s ? new Date(s).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) : "—");
-function ago(s?: string | null) {
-  if (!s) return "never";
-  const m = Math.round((Date.now() - +new Date(s)) / 60000);
-  if (m < 1) return "just now";
-  if (m < 60) return `${m} min ago`;
-  const h = Math.round(m / 60);
-  if (h < 48) return `${h} h ago`;
-  return `${Math.round(h / 24)} days ago`;
-}
-const PLAT: Record<string, string> = { leetcode: "LeetCode", codeforces: "Codeforces", codechef: "CodeChef", hackerrank: "HackerRank" };
-const name = (u?: Who | null) => (u ? u.displayName || u.handle : "—");
-const money = (minor: number, cur = "INR") => `${cur === "INR" ? "₹" : cur + " "}${(minor / 100).toLocaleString()}`;
+function readHash() { return typeof window === "undefined" ? "" : decodeURIComponent(location.hash.slice(1)); }
 
-/** Fetch with one silent session renewal on 401 (the access cookie is short-lived; the refresh cookie is shared). */
-async function call<T>(path: string, init?: RequestInit): Promise<{ status: number; data?: T }> {
-  const csrf = decodeURIComponent(document.cookie.match(/(?:^|; )csrf-token=([^;]*)/)?.[1] ?? "");
-  const go = () => fetch(API + path, {
-    credentials: "include", cache: "no-store", ...init,
-    headers: { ...(init?.body ? { "Content-Type": "application/json" } : {}), ...(csrf ? { "x-csrf-token": csrf } : {}), ...init?.headers },
-  });
-  let r = await go();
-  if (r.status === 401) {
-    const ok = await fetch("/api/auth/refresh", { method: "POST", credentials: "include" }).then((x) => x.ok, () => false);
-    if (ok) r = await go();
-  }
-  return { status: r.status, data: await r.json().catch(() => undefined) };
+export default function ControlCentre() {
+  return <Shell />;
 }
 
-function Avatar({ u, big }: { u: Who; big?: boolean }) {
-  return (
-    <div className={`adm-who${big ? " big" : ""}`}>
-      {u.avatarUrl ? <img src={u.avatarUrl} alt="" referrerPolicy="no-referrer" /> : <span>{name(u)[0]?.toUpperCase()}</span>}
-      <div><b>{name(u)}</b><small>{u.email || "@" + u.handle}</small></div>
-    </div>
-  );
-}
+function Shell() {
+  const [gate, setGate] = useState<Gate>("loading");
+  const [me, setMe] = useState<Me | null>(null);
+  const [section, setSection] = useState("overview");
+  const [collapsed, setCollapsed] = useState(false);
+  const [mobileNav, setMobileNav] = useState(false);
+  const [theme, setTheme] = useState<"dark" | "light">("dark");
+  const [openUser, setOpenUser] = useState<string | null>(null);
+  const [maint, setMaint] = useState<{ enabled: boolean; mode: string } | null>(null);
+  const [search, setSearch] = useState("");
 
-function Pager({ p, onPage }: { p: { total: number; skip: number; take: number }; onPage: (skip: number) => void }) {
-  if (p.total <= p.take) return <p className="adm-muted adm-pager">{p.total} total</p>;
-  return (
-    <div className="adm-pager">
-      <span className="adm-muted">Showing {p.skip + 1}–{Math.min(p.skip + p.take, p.total)} of {p.total}</span>
-      <button className="adm-ghost" disabled={p.skip === 0} onClick={() => onPage(Math.max(0, p.skip - p.take))}>← Prev</button>
-      <button className="adm-ghost" disabled={p.skip + p.take >= p.total} onClick={() => onPage(p.skip + p.take)}>Next →</button>
-    </div>
-  );
-}
-
-function Chips<T extends string>({ value, options, onChange }: { value: T; options: [T, string][]; onChange: (v: T) => void }) {
-  return (
-    <div className="adm-chips" role="group">
-      {options.map(([v, label]) => <button key={v || "all"} aria-pressed={value === v} onClick={() => onChange(v)}>{label}</button>)}
-    </div>
-  );
-}
-
-const STATUS_PILL: Record<string, string> = { success: "ok", partial: "warn", failed: "bad", expired: "bad", running: "info", queued: "info", skipped: "" };
-const SyncStatus = ({ s }: { s: string }) => <span className={`adm-pill ${STATUS_PILL[s] ?? ""}`}>{s}</span>;
-
-export default function Admin() {
-  const [state, setState] = useState<"loading" | "signin" | "denied" | "ok">("loading");
-  const [tab, setTab] = useState<Tab>("overview");
-  const [ov, setOv] = useState<Overview | null>(null);
-  const [users, setUsers] = useState<(Page<Row>) | null>(null);
-  const [q, setQ] = useState("");
-  const [filter, setFilter] = useState<"" | "active" | "admins" | "pro" | "banned">("");
-  const [events, setEvents] = useState<Event[] | null>(null);
-  const [syncs, setSyncs] = useState<Page<Sync> | null>(null);
-  const [syncStatus, setSyncStatus] = useState<"" | "success" | "partial" | "failed" | "running" | "queued" | "expired">("");
-  const [logType, setLogType] = useState<"errors" | "audit">("errors");
-  const [logs, setLogs] = useState<Page<Sync | Audit> | null>(null);
-  const [health, setHealth] = useState<Health | null>(null);
-  const [checking, setChecking] = useState(false);
-  const [autoHealth, setAutoHealth] = useState(false);
-  const [open, setOpen] = useState<DetailRes | null>(null);
-  const [gift, setGift] = useState("");
-  const [giftPlan, setGiftPlan] = useState<"pro" | "max">("pro");
-  const [giftMonths, setGiftMonths] = useState("1");
-  const [busy, setBusy] = useState(false);
-  const [note, setNote] = useState("");
-
-  // Overview refreshes every 15 s so live users stay current.
-  const load = useCallback(async () => {
-    const o = await call<Overview>("/overview");
-    if (o.status === 401) return setState("signin");
-    if (o.status === 403) return setState("denied");
-    if (o.data) { setOv(o.data); setState("ok"); }
-  }, []);
-  useEffect(() => { load(); const t = setInterval(load, 15000); return () => clearInterval(t); }, [load]);
-
-  const loadUsers = useCallback((skip = 0) => {
-    call<Page<Row> & { users: Row[] }>(`/users?q=${encodeURIComponent(q)}&filter=${filter}&skip=${skip}`)
-      .then((r) => r.data && setUsers({ ...r.data, items: r.data.users }));
-  }, [q, filter]);
-  const loadSyncs = useCallback((skip = 0) => {
-    call<Page<Sync>>(`/syncs?status=${syncStatus}&skip=${skip}`).then((r) => r.data && setSyncs(r.data));
-  }, [syncStatus]);
-  const loadLogs = useCallback((skip = 0) => {
-    call<Page<Sync | Audit>>(`/logs?type=${logType}&skip=${skip}`).then((r) => r.data && setLogs(r.data));
-  }, [logType]);
-  const checkHealth = useCallback(async () => {
-    setChecking(true);
-    const r = await call<Health>("/health");
-    if (r.data) setHealth(r.data);
-    setChecking(false);
+  const loadMe = useCallback(async () => {
+    const r = await call<Me>("/me");
+    if (r.status === 0) return setGate("offline");
+    if (r.status === 401 && !r.data?.need2fa) return setGate("signin");
+    if (r.status === 403) return setGate("denied");
+    if (r.status !== 200 || !r.data) return setGate("offline");
+    setMe(r.data);
+    const tf = r.data.twoFactor;
+    if (tf.required && !tf.enabled) return setGate("2fa-setup");
+    if (tf.enabled && !tf.verified) return setGate("2fa");
+    setGate("ok");
   }, []);
 
   useEffect(() => {
-    if (state !== "ok") return;
-    if (tab === "users") { const t = setTimeout(() => loadUsers(0), 250); return () => clearTimeout(t); }
-    if (tab === "activity") call<{ events: Event[] }>("/activity").then((r) => r.data && setEvents(r.data.events));
-    if (tab === "syncs") loadSyncs(0);
-    if (tab === "logs") { setLogs(null); loadLogs(0); }
-    if (tab === "health" && !health) checkHealth();
-  }, [state, tab, loadUsers, loadSyncs, loadLogs, checkHealth, health]);
-  useEffect(() => {
-    if (tab !== "health" || !autoHealth) return;
-    const t = setInterval(checkHealth, 30000);
-    return () => clearInterval(t);
-  }, [tab, autoHealth, checkHealth]);
+    loadMe();
+    try {
+      const t = localStorage.getItem("cc-theme"); if (t === "light" || t === "dark") setTheme(t);
+      setCollapsed(localStorage.getItem("cc-collapsed") === "1");
+    } catch { /* private mode */ }
+    const onHash = () => { const h = readHash(); if (h) setSection(h.split("/")[0]); };
+    onHash();
+    addEventListener("hashchange", onHash);
+    const on2fa = () => loadMe();
+    addEventListener("adm:2fa", on2fa);
+    return () => { removeEventListener("hashchange", onHash); removeEventListener("adm:2fa", on2fa); };
+  }, [loadMe]);
 
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(null); };
-    addEventListener("keydown", onKey);
-    return () => removeEventListener("keydown", onKey);
-  }, [open]);
+  const loadMaint = useCallback(() => { call<{ maintenance: { enabled: boolean; mode: string } }>("/maintenance").then((r) => r.status === 200 && r.data && setMaint(r.data.maintenance)); }, []);
+  useEffect(() => { if (gate === "ok") loadMaint(); }, [gate, loadMaint]);
 
-  const openUser = async (id: string) => {
-    setNote(""); setGift("");
-    const r = await call<DetailRes>(`/users/${id}`);
-    if (r.data?.user) setOpen(r.data);
-  };
+  const nav = useMemo(() => NAV.filter((n) => !n.perm || me?.permissions.includes(n.perm)), [me]);
+  const current = nav.find((n) => n.id === section) ?? nav[0];
+  useEffect(() => { if (me && current && current.id !== section) setSection(current.id); }, [me, current, section]);
 
-  /** Owner action on the open person, then reload them (and the list). */
-  const act = async (body: Record<string, unknown>, confirmText?: string) => {
-    if (!open || (confirmText && !confirm(confirmText))) return;
-    setBusy(true); setNote("");
-    const r = await call<{ error?: string }>(`/users/${open.user.id}`, { method: "PATCH", body: JSON.stringify(body) });
-    setBusy(false);
-    if (r.status !== 200) { setNote(r.data?.error || "That didn’t work. Try again."); return; }
-    setNote("Saved."); setGift("");
-    await openUser(open.user.id);
-    if (users) loadUsers(users.skip);
-  };
+  const go = (id: string) => { setSection(id); setMobileNav(false); history.replaceState(null, "", `#${id}`); window.scrollTo({ top: 0 }); };
+  const onUser = useCallback((id: string) => setOpenUser(id), []);
+  const toggleTheme = () => { const t = theme === "dark" ? "light" : "dark"; setTheme(t); try { localStorage.setItem("cc-theme", t); } catch { /* */ } };
+  const toggleCollapse = () => { setCollapsed(!collapsed); try { localStorage.setItem("cc-collapsed", collapsed ? "0" : "1"); } catch { /* */ } };
 
-  const max = useMemo(() => Math.max(1, ...(ov?.signupsPerDay.map((d) => d.count) ?? [1])), [ov]);
   const loginHref = typeof window !== "undefined" && location.hostname.startsWith("admin.")
     ? `https://${location.hostname.replace(/^admin\./, "")}/login?next=${encodeURIComponent(location.href)}`
     : `/login?next=${encodeURIComponent("/admin")}`;
-  const d = open?.user;
+
+  const groups = [...new Set(nav.map((n) => n.group))];
+  const filtered = search ? nav.filter((n) => (n.label + " " + (n.sub ?? "")).toLowerCase().includes(search.toLowerCase())) : null;
+
+  let body: ReactNode = null;
+  if (gate !== "ok") {
+    body = (
+      <div className="cc-gate">
+        <div className="c-card cc-gate-card">
+          <img src="/overlay-icon.png" alt="" width={40} height={40} />
+          {gate === "loading" && <><h1>Overlay control centre</h1><p className="c-muted">Checking your access…</p></>}
+          {gate === "offline" && <><h1>Can’t reach the server</h1><p className="c-muted">Check your connection and try again.</p><button className="c-btn" onClick={loadMe}>Try again</button></>}
+          {gate === "signin" && <><h1>Sign in to continue</h1><p className="c-muted">The control centre is for the Overlay team.</p><a className="c-btn" href={loginHref}>Sign in with your Overlay account</a></>}
+          {gate === "denied" && <><h1>No access</h1><p className="c-muted">This account isn’t on the Overlay team. Ask an owner to add you under Team &amp; roles.</p><a className="c-btn ghost" href={loginHref}>Use another account</a></>}
+          {gate === "2fa" && <><h1>Two-factor check</h1><p className="c-muted">Signed in as {me?.email}. Enter the code from your authenticator app.</p><TwoFactorVerify onDone={loadMe} /></>}
+          {gate === "2fa-setup" && <><h1>Set up two-factor</h1><p className="c-muted">The team requires two-factor authentication for the control centre.</p><TwoFactorSetup onDone={loadMe} /></>}
+        </div>
+      </div>
+    );
+  } else if (me && current) {
+    const S = current.id;
+    body = (
+      <>
+        {S === "analytics" && <Analytics />}
+        {S === "usage" && <Usage />}
+        {S === "ai" && <Ai />}
+        {S === "support" && <Support me={me} onUser={onUser} />}
+        {S === "feedback" && <FeedbackView me={me} onUser={onUser} />}
+        {S === "announcements" && <Announcements me={me} />}
+        {S === "growth" && <Growth me={me} onUser={onUser} />}
+        {S === "flags" && <Flags me={me} />}
+        {S === "versions" && <Versions me={me} />}
+        {S === "maintenance" && <Maintenance me={me} onChange={loadMaint} />}
+        {S === "infra" && <Infra me={me} />}
+        {S === "syncmon" && <SyncMonitor me={me} onUser={onUser} />}
+        {S === "exports" && <Exports />}
+        {S === "team" && <Team me={me} />}
+        {S === "security" && <Security me={me} />}
+        {S === "audit" && <Audit onUser={onUser} />}
+        {S === "account" && <Account me={me} reloadMe={loadMe} />}
+        <Legacy tab={current.legacy ?? "none"} perms={me.permissions} openUserId={openUser} onOpened={() => setOpenUser(null)} />
+      </>
+    );
+  }
 
   return (
-    <div className="adm">
-      <header className="adm-top">
-        <a className="adm-brand" href="/"><img src="/overlay-icon.png" alt="" width={28} height={28} />Overlay <span>admin</span></a>
-        {state === "ok" && (
-          <nav className="adm-tabs" role="tablist">
-            {TABS.map((t) => (
-              <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)}>{t === "health" ? "Platform health" : t[0].toUpperCase() + t.slice(1)}</button>
-            ))}
-          </nav>
-        )}
-      </header>
-
-      <main className="adm-main">
-        {state === "loading" && <p className="adm-muted">Loading…</p>}
-        {state === "signin" && (
-          <div className="adm-card adm-gate"><h1>Sign in to continue</h1><p>The admin console is for the Overlay owner accounts.</p><a className="adm-btn" href={loginHref}>Sign in with your Overlay account</a></div>
-        )}
-        {state === "denied" && (
-          <div className="adm-card adm-gate"><h1>No access</h1><p>This account isn&apos;t an owner account. Sign in with an owner account to use the admin console.</p><a className="adm-btn" href={loginHref}>Use another account</a></div>
-        )}
-
-        {state === "ok" && tab === "overview" && ov && (
-          <>
-            <section className="adm-stats">
-              {[
-                ["Live now", ov.liveUsers.length, "active in the last 2 min", "live"],
-                ["People", ov.users, `${ov.newWeek} new this week`],
-                ["New today", ov.newDay, "sign-ups in 24 h"],
-                ["Active today", ov.activeDay, "seen in 24 h"],
-                ["Sign-ins", ov.signInsDay, "in the last 24 h"],
-                ["Sign-outs", ov.signOutsDay, "in the last 24 h"],
-                ["Ever signed in", ov.everLoggedIn, "have used the site"],
-                ["Admins", ov.admins, "admin role"],
-                ["Subscriptions", ov.activeSubscriptions, "active"],
-                ["Payments", ov.payments, "all time"],
-                ["Revenue", money(ov.revenueMinor), "after refunds"],
-                ["Problems synced", ov.problemsSynced, "across all accounts"],
-                ["Syncs", ov.syncRuns, "all time"],
-                ["Failed syncs", ov.failedSyncs, "all time", ov.failedSyncs ? "bad" : ""],
-              ].map(([k, v, s, tone]) => (
-                <div className={`adm-stat ${tone || ""}`} key={String(k)}><span>{k}</span><b>{typeof v === "number" ? v.toLocaleString() : v}</b><small>{s}</small></div>
-              ))}
-            </section>
-
-            <div className="adm-grid">
-              <section className="adm-card">
-                <h2>Sign-ups, last 14 days</h2>
-                <div className="adm-bars" role="img" aria-label={`Sign-ups per day: ${ov.signupsPerDay.map((x) => `${x.day} ${x.count}`).join(", ")}`}>
-                  {ov.signupsPerDay.map((x) => (
-                    <div className="adm-bar" key={x.day} title={`${new Date(x.day).toLocaleDateString(undefined, { month: "short", day: "numeric" })}: ${x.count}`}>
-                      <i style={{ height: `${(x.count / max) * 100}%` }} />
-                      <span>{new Date(x.day).getDate()}</span>
-                    </div>
+    <div className={`cc ${collapsed ? "collapsed" : ""} ${gate !== "ok" ? "gated" : ""}`} data-theme={theme}>
+      <UiProvider>
+      {gate === "ok" && me && (
+        <>
+          <aside className={`cc-side ${mobileNav ? "open" : ""}`} aria-label="Sections">
+            <div className="cc-brand">
+              <img src="/overlay-icon.png" alt="" width={26} height={26} />
+              <span className="cc-hide">Overlay <em>control</em></span>
+              <button className="cc-collapse" onClick={toggleCollapse} aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"} title={collapsed ? "Expand" : "Collapse"}>{collapsed ? "»" : "«"}</button>
+            </div>
+            <div className="cc-search cc-hide"><input className="c-input sm" placeholder="Jump to…  ( / )" value={search} onChange={(e) => setSearch(e.target.value)} id="cc-jump"
+              onKeyDown={(e) => { if (e.key === "Enter" && filtered?.[0]) { go(filtered[0].id); setSearch(""); } if (e.key === "Escape") setSearch(""); }} /></div>
+            <nav>
+              {(filtered ? [""] : groups).map((g) => (
+                <div key={g || "results"} className="cc-group">
+                  {g && <p className="cc-hide">{g}</p>}
+                  {(filtered ?? nav.filter((n) => n.group === g)).map((n) => (
+                    <button key={n.id} className="cc-link" aria-current={n.id === current?.id ? "page" : undefined} onClick={() => { go(n.id); setSearch(""); }} title={n.label}>
+                      <i aria-hidden="true">{n.icon}</i><span className="cc-hide">{n.label}</span>
+                    </button>
                   ))}
                 </div>
-              </section>
-              <section className="adm-card">
-                <h2>Live users <small className="adm-muted">· {ov.liveUsers.length} online now</small></h2>
-                {ov.liveUsers.length === 0 ? <p className="adm-muted">No one is online right now.</p> : (
-                  <ul className="adm-list tight">{ov.liveUsers.map((u) => (
-                    <li key={u.id} onClick={() => openUser(u.id)} className="click"><Avatar u={u} /><small><i className="adm-dot" /> {ago(u.lastSeenAt)}</small></li>
-                  ))}</ul>
-                )}
-              </section>
-            </div>
-
-            <div className="adm-grid three">
-              <section className="adm-card">
-                <h2>Recent sign-ups</h2>
-                {ov.recentSignups.length === 0 ? <p className="adm-muted">None yet.</p> : (
-                  <ul className="adm-list tight">{ov.recentSignups.map((u) => (
-                    <li key={u.id} onClick={() => openUser(u.id)} className="click"><Avatar u={u} /><small>{ago(u.createdAt)}</small></li>
-                  ))}</ul>
-                )}
-              </section>
-              <section className="adm-card">
-                <h2>Active subscribers</h2>
-                {ov.recentSubscribers.length === 0 ? <p className="adm-muted">No active subscriptions.</p> : (
-                  <ul className="adm-list tight">{ov.recentSubscribers.map((s) => (
-                    <li key={s.id} onClick={() => openUser(s.user.id)} className="click"><Avatar u={s.user} /><small>{s.plan} · {s.provider}{s.currentPeriodEnd ? ` · renews ${fmt(s.currentPeriodEnd)}` : ""}</small></li>
-                  ))}</ul>
-                )}
-              </section>
-              <section className="adm-card">
-                <h2>Recent syncs</h2>
-                {ov.recentSyncs.length === 0 ? <p className="adm-muted">No syncs yet.</p> : (
-                  <ul className="adm-list tight">{ov.recentSyncs.map((s) => (
-                    <li key={s.id} onClick={() => openUser(s.user.id)} className="click">
-                      <div><b>{name(s.user)}</b><small> · {PLAT[s.connection?.platform ?? ""] ?? s.connection?.platform ?? "—"}</small></div>
-                      <small><SyncStatus s={s.status} /> {ago(s.createdAt)}</small>
-                    </li>
-                  ))}</ul>
-                )}
-              </section>
-            </div>
-
-            <section className="adm-card">
-              <h2>How people sign in · connected platforms</h2>
-              <dl className="adm-dl wide">
-                <dt>Google</dt><dd>{ov.providers.google}</dd><dt>GitHub</dt><dd>{ov.providers.github}</dd>
-                {Object.keys(PLAT).map((p) => (<Fragment key={p}><dt>{PLAT[p]}</dt><dd>{ov.platforms[p] ?? 0}</dd></Fragment>))}
-              </dl>
-            </section>
-          </>
-        )}
-
-        {state === "ok" && tab === "users" && (
-          <section className="adm-card">
-            <div className="adm-head">
-              <h2>People</h2>
-              <input className="adm-search" placeholder="Search name, email, handle or GitHub login" value={q} onChange={(e) => setQ(e.target.value)} />
-            </div>
-            <Chips value={filter} onChange={setFilter} options={[["", "All"], ["active", "Active"], ["admins", "Admins"], ["pro", "Pro & Max"], ["banned", "Banned"]]} />
-            {!users ? <p className="adm-muted">Loading…</p> : users.items.length === 0 ? <p className="adm-muted">No one matches.</p> : (
-              <>
-                <div className="adm-table-wrap">
-                  <table className="adm-table">
-                    <thead><tr><th>Person</th><th>Status</th><th>Role · plan</th><th>Joined</th><th>Last seen</th><th>Signs in with</th><th>Platforms</th><th>Sessions</th></tr></thead>
-                    <tbody>
-                      {users.items.map((u) => (
-                        <tr key={u.id} onClick={() => openUser(u.id)} tabIndex={0} onKeyDown={(e) => e.key === "Enter" && openUser(u.id)}>
-                          <td><Avatar u={u} /></td>
-                          <td><span className={`adm-pill ${u.deletedAt ? "bad" : "ok"}`}>{u.deletedAt ? "Banned" : "Active"}</span></td>
-                          <td>{u.role} · {u.plan}</td>
-                          <td>{fmt(u.createdAt)}</td>
-                          <td>{ago(u.lastSeenAt)}</td>
-                          <td>{u.providers.length ? u.providers.join(", ") : "email link"}</td>
-                          <td>{u.connections.map((c) => PLAT[c.platform] ?? c.platform).join(", ") || "—"}</td>
-                          <td>{u.sessions}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-                <Pager p={users} onPage={loadUsers} />
-              </>
-            )}
-          </section>
-        )}
-
-        {state === "ok" && tab === "activity" && (
-          <section className="adm-card">
-            <h2>Sign-ins and sign-outs, last 30 days</h2>
-            {!events ? <p className="adm-muted">Loading…</p> : events.length === 0 ? <p className="adm-muted">Nothing yet.</p> : (
-              <ul className="adm-feed">
-                {events.map((e, i) => (
-                  <li key={i} onClick={() => openUser(e.user.id)}>
-                    <span className={`adm-pill ${e.kind === "sign-in" ? "ok" : ""}`}>{e.kind === "sign-in" ? "Signed in" : "Signed out"}</span>
-                    <b>{name(e.user)}</b>
-                    <small>{e.user.email}</small>
-                    <span className="adm-muted">{e.device}{e.ip ? ` · ${e.ip}` : ""}</span>
-                    <time dateTime={e.at}>{fmt(e.at)}</time>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-        )}
-
-        {state === "ok" && tab === "syncs" && (
-          <section className="adm-card">
-            <div className="adm-head"><h2>Sync runs, all accounts</h2></div>
-            <Chips value={syncStatus} onChange={setSyncStatus} options={[["", "All"], ["success", "Success"], ["partial", "Partial"], ["failed", "Failed"], ["running", "Running"], ["queued", "Queued"], ["expired", "Expired"]]} />
-            {!syncs ? <p className="adm-muted">Loading…</p> : syncs.items.length === 0 ? <p className="adm-muted">No sync runs{syncStatus ? ` with status “${syncStatus}”` : ""}.</p> : (
-              <>
-                <div className="adm-table-wrap">
-                  <table className="adm-table">
-                    <thead><tr><th>Person</th><th>Platform</th><th>Status</th><th>Trigger</th><th>Fetched</th><th>Pushed</th><th>Error</th><th>When</th></tr></thead>
-                    <tbody>
-                      {syncs.items.map((s) => (
-                        <tr key={s.id} onClick={() => openUser(s.user.id)}>
-                          <td><Avatar u={s.user} /></td>
-                          <td>{PLAT[s.connection?.platform ?? ""] ?? s.connection?.platform ?? "—"}{s.connection?.username ? ` @${s.connection.username}` : ""}</td>
-                          <td><SyncStatus s={s.status} /></td><td>{s.trigger}</td><td>{s.itemsFetched ?? 0}</td><td>{s.itemsPushed ?? 0}</td>
-                          <td>{s.errorCode || "—"}</td><td>{fmt(s.createdAt)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-                <Pager p={syncs} onPage={loadSyncs} />
-              </>
-            )}
-          </section>
-        )}
-
-        {state === "ok" && tab === "logs" && (
-          <section className="adm-card">
-            <div className="adm-head"><h2>Logs</h2></div>
-            <Chips value={logType} onChange={setLogType} options={[["errors", "Sync errors"], ["audit", "Audit trail"]]} />
-            {!logs ? <p className="adm-muted">Loading…</p> : logs.items.length === 0 ? <p className="adm-muted">{logType === "errors" ? "No sync errors. 🎉" : "No audit entries yet."}</p> : (
-              <>
-                <div className="adm-table-wrap">
-                  {logType === "errors" ? (
-                    <table className="adm-table">
-                      <thead><tr><th>Person</th><th>Platform</th><th>Error</th><th>Trigger</th><th>Started</th><th>Finished</th></tr></thead>
-                      <tbody>{(logs.items as Sync[]).map((s) => (
-                        <tr key={s.id} onClick={() => openUser(s.user.id)}>
-                          <td><Avatar u={s.user} /></td>
-                          <td>{PLAT[s.connection?.platform ?? ""] ?? s.connection?.platform ?? "—"}{s.connection?.username ? ` @${s.connection.username}` : ""}</td>
-                          <td><span className="adm-pill bad">{s.errorCode || "failed"}</span></td><td>{s.trigger}</td><td>{fmt(s.startedAt || s.createdAt)}</td><td>{fmt(s.finishedAt)}</td>
-                        </tr>
-                      ))}</tbody>
-                    </table>
-                  ) : (
-                    <table className="adm-table">
-                      <thead><tr><th>Who</th><th>Action</th><th>Target</th><th>Details</th><th>IP</th><th>When</th></tr></thead>
-                      <tbody>{(logs.items as Audit[]).map((a) => (
-                        <tr key={a.id} onClick={() => a.targetType === "user" && a.targetId && openUser(a.targetId)}>
-                          <td>{a.user ? <Avatar u={a.user} /> : <span className="adm-muted">system</span>}</td>
-                          <td><span className="adm-pill info">{a.action}</span></td>
-                          <td>{a.targetType ? `${a.targetType}${a.targetId ? ` · ${a.targetId.slice(0, 10)}…` : ""}` : "—"}</td>
-                          <td className="adm-mono">{Object.keys(a.metadata || {}).length ? JSON.stringify(a.metadata) : "—"}</td>
-                          <td>{a.ip || "—"}</td><td>{fmt(a.createdAt)}</td>
-                        </tr>
-                      ))}</tbody>
-                    </table>
-                  )}
-                </div>
-                <Pager p={logs} onPage={loadLogs} />
-              </>
-            )}
-          </section>
-        )}
-
-        {state === "ok" && tab === "health" && (
-          <section className="adm-card">
-            <div className="adm-head">
-              <h2>Platform health</h2>
-              <div className="adm-row">
-                <label className="adm-toggle"><input type="checkbox" checked={autoHealth} onChange={(e) => setAutoHealth(e.target.checked)} /> Auto-refresh every 30 s</label>
-                <button className="adm-btn" onClick={checkHealth} disabled={checking}>{checking ? "Checking…" : "Check now"}</button>
-              </div>
-            </div>
-            <p className="adm-muted" style={{ margin: "0 0 14px" }}>Can Overlay reach each coding platform right now? Slow or down platforms delay stats and syncs.</p>
-            {!health ? <p className="adm-muted">Checking…</p> : (
-              <>
-                <div className="adm-health">
-                  {health.results.map((h) => (
-                    <div key={h.name} className={`adm-hcard ${h.status}`}>
-                      <div className="adm-row"><b>{h.name}</b><span className={`adm-pill ${h.status === "up" ? "ok" : "bad"}`}>{h.status === "up" ? "Up" : "Down"}</span></div>
-                      <strong>{h.responseMs.toLocaleString()} ms</strong>
-                      <small className="adm-mono">{h.endpoint}</small>
-                    </div>
-                  ))}
-                </div>
-                <p className="adm-muted" style={{ marginTop: 12 }}>Last checked {fmt(health.checkedAt)}</p>
-              </>
-            )}
-          </section>
-        )}
-      </main>
-
-      {open && d && (
-        <div className="adm-drawer" role="dialog" aria-modal="true" aria-label={name(d)} onClick={() => setOpen(null)}>
-          <aside onClick={(e) => e.stopPropagation()}>
-            <button className="adm-x" onClick={() => setOpen(null)} aria-label="Close">✕</button>
-            <Avatar u={d} big />
-            <div className="adm-badges">
-              <span className={`adm-pill ${d.deletedAt ? "bad" : "ok"}`}>{d.deletedAt ? "Banned" : "Active"}</span>
-              <span className="adm-pill info">{d.role}</span>
-              <span className={`adm-pill ${d.plan === "free" ? "" : "warn"}`}>{d.plan === "max" ? "Max" : d.plan === "pro" ? "Pro" : "Free"}</span>
-              {open.owner && <span className="adm-pill warn">owner</span>}
-            </div>
-
-            <div className="adm-mini">
-              {[["Coins", d.coins], ["Problems synced", d._count.problems], ["Total solved", d.statsSnapshots.reduce((s, x) => s + (x.payload?.total || 0), 0)], ["Syncs", d._count.syncRuns], ["Followers", d._count.followers], ["Following", d._count.following]].map(([k, v]) => (
-                <div key={String(k)}><b>{Number(v).toLocaleString()}</b><small>{k}</small></div>
               ))}
+            </nav>
+            <div className="cc-me">
+              <button className="cc-link" onClick={toggleTheme} title="Theme"><i aria-hidden="true">{theme === "dark" ? "☾" : "☀"}</i><span className="cc-hide">{theme === "dark" ? "Dark" : "Light"} theme</span></button>
+              <div className="cc-hide cc-who"><b>{me.email}</b><small>{ROLE_LABEL[me.role] ?? me.role}{me.twoFactor.enabled ? " · 2FA on" : ""}</small></div>
             </div>
-
-            <h3>Actions</h3>
-            <div className="adm-actions">
-              <form className="adm-row" onSubmit={(e) => { e.preventDefault(); act({ action: "gift", amount: Number(gift) }); }}>
-                <input className="adm-search small" type="number" min={1} max={10000000} placeholder="Coins" value={gift} onChange={(e) => setGift(e.target.value)} aria-label="Coins to gift" />
-                <button className="adm-btn" disabled={busy || !gift}>🎁 Gift coins</button>
-              </form>
-              <form className="adm-row" onSubmit={(e) => { e.preventDefault(); act({ action: "plan", plan: giftPlan, months: Number(giftMonths) }, `Give ${name(d)} Overlay ${giftPlan === "max" ? "Max" : "Pro"} ${giftMonths === "0" ? "forever" : `for ${giftMonths} month${giftMonths === "1" ? "" : "s"}`}?`); }}>
-                <select className="adm-search small" value={giftPlan} onChange={(e) => setGiftPlan(e.target.value as "pro" | "max")} aria-label="Plan to gift">
-                  <option value="pro">Pro</option>
-                  <option value="max">Max</option>
-                </select>
-                <select className="adm-search small" value={giftMonths} onChange={(e) => setGiftMonths(e.target.value)} aria-label="For how long">
-                  <option value="1">1 month</option>
-                  <option value="3">3 months</option>
-                  <option value="6">6 months</option>
-                  <option value="12">1 year</option>
-                  <option value="0">Forever</option>
-                </select>
-                <button className="adm-btn" disabled={busy}>🎁 Gift plan</button>
-              </form>
-              {d.plan !== "free" && (
-                <p className="adm-muted" style={{ margin: 0 }}>
-                  On <b>{d.plan === "max" ? "Max" : "Pro"}</b>
-                  {d.subscription?.status === "active" ? (d.subscription.currentPeriodEnd ? ` until ${fmt(d.subscription.currentPeriodEnd)}` : " with no end date") : ""}
-                  {d.subscription?.provider === "gift" ? " (gifted)" : d.subscription ? ` (${d.subscription.provider})` : ""}
-                  {" · "}<button type="button" className="adm-link" disabled={busy} onClick={() => act({ action: "plan", plan: "free" }, `Move ${name(d)} back to Free now?`)}>Move back to Free</button>
-                </p>
-              )}
-              <div className="adm-row">
-                <button className="adm-ghost" disabled={busy} onClick={() => act({ role: d.role === "admin" ? "user" : "admin" })}>{d.role === "admin" ? "Remove admin role" : "Make admin"}</button>
-                {d.deletedAt
-                  ? <button className="adm-ghost" disabled={busy} onClick={() => act({ action: "unban" }, `Unban ${name(d)}? They can sign in again.`)}>Unban</button>
-                  : !open.owner && <button className="adm-danger" disabled={busy} onClick={() => act({ action: "ban" }, `Ban ${name(d)}? They are signed out everywhere and can't sign in until you unban them.`)}>Ban</button>}
-              </div>
-              {note && <p className={note === "Saved." ? "adm-ok" : "adm-err"}>{note}</p>}
-              <small className="adm-muted">The admin role is a label; the console itself stays limited to the owner accounts.</small>
-            </div>
-
-            <h3>Account</h3>
-            <dl className="adm-dl">
-              <dt>Profile</dt><dd><a href={`/u/${d.handle}`} target="_blank" rel="noreferrer">@{d.handle}</a> · {d.publicProfileEnabled ? "public" : "private"}</dd>
-              {d.githubLogin && (<><dt>GitHub</dt><dd>{d.githubLogin}</dd></>)}
-              <dt>Joined</dt><dd>{fmt(d.createdAt)}</dd>
-              <dt>Last updated</dt><dd>{fmt(d.updatedAt)}</dd>
-              <dt>Last seen</dt><dd>{ago(d.lastSeenAt)}</dd>
-              {d.deletedAt && (<><dt>Banned at</dt><dd>{fmt(d.deletedAt)}</dd></>)}
-              <dt>Signs in with</dt><dd>{[...new Set(d.oauthIdentities.map((o) => o.provider))].join(", ") || "email link"}</dd>
-              <dt>Rating · notifications</dt><dd>{d.rating} · {d._count.notifications}</dd>
-            </dl>
-
-            <h3>Connected platforms</h3>
-            {d.connections.length === 0 ? <p className="adm-muted">None connected.</p> : (
-              <ul className="adm-list">{d.connections.map((c) => {
-                const snap = d.statsSnapshots.find((s) => s.platform === c.platform);
-                return (
-                  <li key={c.platform}>
-                    <b>{PLAT[c.platform] ?? c.platform}</b> @{c.username} · {(snap?.payload?.total || c.solvedCount || 0).toLocaleString()} solved
-                    {c.verified ? " · verified" : ""} · {open.problemsByPlatform[c.platform] ?? 0} synced
-                    <br /><small>Sync {c.syncEnabled ? "on" : "off"} · token {c.tokenStatus} · last synced {ago(c.lastSyncedAt)}{snap ? ` · stats ${ago(snap.fetchedAt)}` : ""}</small>
-                  </li>
-                );
-              })}</ul>
-            )}
-
-            <h3>Subscription</h3>
-            {!d.subscription ? <p className="adm-muted">No subscription (free plan).</p> : (
-              <dl className="adm-dl">
-                <dt>Plan</dt><dd>{d.subscription.plan}</dd><dt>Status</dt><dd>{d.subscription.status}</dd><dt>Provider</dt><dd>{d.subscription.provider}</dd>
-                <dt>Renews / ends</dt><dd>{fmt(d.subscription.currentPeriodEnd)}</dd>
-                {d.subscription.canceledAt && (<><dt>Canceled</dt><dd>{fmt(d.subscription.canceledAt)}</dd></>)}
-              </dl>
-            )}
-
-            <h3>Payments</h3>
-            {d.payments.length === 0 ? <p className="adm-muted">No payments.</p> : (
-              <ul className="adm-list">{d.payments.map((p) => (
-                <li key={p.id}><b>{money(p.amount, p.currency)}</b> · {p.status}{p.refundedAmt ? ` · refunded ${money(p.refundedAmt, p.currency)}` : ""} · {p.plan || "—"} · {p.provider}<br /><small>{fmt(p.createdAt)}</small></li>
-              ))}</ul>
-            )}
-
-            <h3>Recent syncs</h3>
-            {d.syncRuns.length === 0 ? <p className="adm-muted">No syncs.</p> : (
-              <ul className="adm-list">{d.syncRuns.map((s) => (
-                <li key={s.id}><SyncStatus s={s.status} /> <b>{PLAT[s.connection?.platform ?? ""] ?? s.connection?.platform ?? "—"}</b> · {s.trigger} · fetched {s.itemsFetched ?? 0}, pushed {s.itemsPushed ?? 0}{s.errorCode ? ` · ${s.errorCode}` : ""}<br /><small>{fmt(s.createdAt)}</small></li>
-              ))}</ul>
-            )}
-
-            <h3>Sign-ins</h3>
-            {d.authSessions.length === 0 ? <p className="adm-muted">No sessions.</p> : (
-              <ul className="adm-list">
-                {d.authSessions.map((s) => (
-                  <li key={s.id}><b>{fmt(s.createdAt)}</b> · {s.device}{s.ip ? ` · ${s.ip}` : ""}<br /><small>{s.revokedAt ? `Signed out ${fmt(s.revokedAt)}` : new Date(s.expiresAt) < new Date() ? "Expired" : "Still signed in"}</small></li>
-                ))}
-              </ul>
-            )}
           </aside>
-        </div>
+          {mobileNav && <div className="cc-scrim" onClick={() => setMobileNav(false)} />}
+        </>
       )}
-
-      <style>{`
-        .adm { min-height: 100dvh; background: var(--paper); color: var(--ink); }
-        .adm-top { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 24px; padding: 14px clamp(16px, 4vw, 40px); background: rgba(245,246,248,.9); backdrop-filter: blur(10px); border-bottom: 1px solid var(--border); }
-        .adm-brand { display: inline-flex; align-items: center; gap: 10px; font: 700 18px var(--font-display, inherit); color: var(--ink); text-decoration: none; flex: none; }
-        .adm-brand img { border-radius: 7px; } .adm-brand span { color: var(--brand); font-weight: 600; }
-        .adm-link { border: 0; background: none; padding: 0; font: inherit; color: #2B45D4; text-decoration: underline; cursor: pointer; }
-        .adm-tabs { display: flex; gap: 4px; padding: 4px; background: #ECEEF2; border-radius: 12px; overflow-x: auto; max-width: 100%; }
-        .adm-tabs button { border: 0; background: transparent; padding: 8px 14px; border-radius: 9px; font: 600 14px inherit; color: var(--ink-2); cursor: pointer; white-space: nowrap; }
-        .adm-tabs button[aria-selected="true"] { background: #fff; color: var(--ink); box-shadow: 0 1px 2px rgba(18,21,28,.08); }
-        .adm-main { max-width: 1440px; margin: 0 auto; padding: 24px clamp(16px, 4vw, 40px) 64px; display: grid; gap: 16px; }
-        .adm-card { background: #fff; border: 1px solid var(--border); border-radius: 14px; padding: 20px 22px; min-width: 0; }
-        .adm-card h2 { font-size: 16px; margin: 0 0 12px; } .adm-card h2 small { font-weight: 500; font-size: 13px; }
-        .adm-gate { max-width: 520px; margin: 10vh auto; text-align: center; } .adm-gate h1 { font-size: 26px; margin: 0 0 6px; } .adm-gate p { color: var(--muted); margin: 0 0 18px; }
-        .adm-btn { display: inline-flex; align-items: center; gap: 6px; padding: 10px 16px; border: 0; border-radius: 10px; background: var(--brand); color: #fff; font: 600 14px inherit; text-decoration: none; cursor: pointer; white-space: nowrap; }
-        .adm-ghost, .adm-danger { padding: 9px 14px; border-radius: 10px; font: 600 14px inherit; cursor: pointer; background: #fff; border: 1px solid var(--border-2); color: var(--ink); }
-        .adm-danger { color: #B42318; border-color: #F3C5C0; } .adm-danger:hover { background: #FEF3F2; }
-        .adm-btn:disabled, .adm-ghost:disabled, .adm-danger:disabled { opacity: .5; cursor: default; }
-        .adm-stats { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 12px; }
-        .adm-stat { background: #fff; border: 1px solid var(--border); border-radius: 14px; padding: 14px 16px; display: grid; gap: 2px; min-width: 0; }
-        .adm-stat span { color: var(--muted); font-size: 13px; font-weight: 600; } .adm-stat b { font: 800 26px/1.1 var(--font-display, inherit); overflow: hidden; text-overflow: ellipsis; } .adm-stat small { color: var(--faint); font-size: 12px; }
-        .adm-stat.live b { color: #137A49; } .adm-stat.bad b { color: #B42318; }
-        .adm-grid { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; } .adm-grid.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-        .adm-bars { display: grid; grid-template-columns: repeat(14, 1fr); gap: 6px; height: 180px; align-items: end; }
-        .adm-bar { height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 6px; }
-        .adm-bar i { display: block; width: 100%; min-height: 2px; background: var(--brand); border-radius: 4px 4px 0 0; }
-        .adm-bar span { font-size: 11px; color: var(--muted); }
-        .adm-dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; margin: 0; } .adm-dl dt { color: var(--muted); } .adm-dl dd { margin: 0; font-weight: 600; text-align: right; }
-        .adm-dl.wide { grid-template-columns: repeat(6, auto 1fr); } .adm-dl.wide dd { text-align: left; }
-        .adm-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px; flex-wrap: wrap; } .adm-head h2 { margin: 0; }
-        .adm-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: space-between; }
-        .adm-search { width: min(380px, 100%); padding: 9px 12px; border: 1px solid var(--border-2); border-radius: 10px; font: inherit; } .adm-search.small { width: 130px; }
-        .adm-chips { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
-        .adm-chips button { border: 1px solid var(--border-2); background: #fff; padding: 6px 12px; border-radius: 99px; font: 600 13px inherit; color: var(--ink-2); cursor: pointer; }
-        .adm-chips button[aria-pressed="true"] { background: var(--brand); border-color: var(--brand); color: #fff; }
-        .adm-pager { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 12px; } .adm-pager span { margin-right: auto; }
-        .adm-table-wrap { overflow-x: auto; }
-        .adm-table { width: 100%; border-collapse: collapse; font-size: 14px; }
-        .adm-table th { text-align: left; font-size: 12.5px; color: var(--muted); font-weight: 600; padding: 8px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; }
-        .adm-table td { padding: 10px; border-bottom: 1px solid var(--border); white-space: nowrap; }
-        .adm-table tbody tr { cursor: pointer; } .adm-table tbody tr:hover, .adm-table tbody tr:focus { background: var(--paper); outline: none; }
-        .adm-mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; white-space: normal !important; word-break: break-all; max-width: 360px; }
-        .adm-who { display: flex; align-items: center; gap: 10px; min-width: 0; } .adm-who img, .adm-who > span { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; flex: none; }
-        .adm-who > span { display: grid; place-items: center; background: #E8EBFB; color: #1D2F9C; font-weight: 700; }
-        .adm-who b, .adm-who small { display: block; overflow: hidden; text-overflow: ellipsis; } .adm-who small { color: var(--muted); }
-        .adm-who.big img, .adm-who.big > span { width: 52px; height: 52px; } .adm-who.big b { font-size: 18px; }
-        .adm-feed { list-style: none; margin: 0; padding: 0; }
-        .adm-feed li { display: grid; grid-template-columns: 110px minmax(120px, 1fr) minmax(140px, 1.2fr) minmax(140px, 1.4fr) 170px; gap: 12px; align-items: center; padding: 10px 4px; border-bottom: 1px solid var(--border); font-size: 14px; cursor: pointer; }
-        .adm-feed li:hover { background: var(--paper); } .adm-feed small { color: var(--muted); } .adm-feed time { color: var(--muted); text-align: right; }
-        .adm-pill { display: inline-block; font-size: 12px; font-weight: 700; padding: 3px 9px; border-radius: 99px; justify-self: start; background: #ECEEF2; color: #353B49; text-transform: capitalize; }
-        .adm-pill.ok { background: #E3F3EA; color: #137A49; } .adm-pill.bad { background: #FDECEA; color: #B42318; }
-        .adm-pill.warn { background: #FEF4E6; color: #93520B; } .adm-pill.info { background: #E8EBFB; color: #1D2F9C; }
-        .adm-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #1F9D57; box-shadow: 0 0 0 3px #E3F3EA; margin-right: 4px; }
-        .adm-muted { color: var(--muted); } .adm-ok { color: #137A49; margin: 0; font-weight: 600; } .adm-err { color: #B42318; margin: 0; font-weight: 600; }
-        .adm-toggle { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; color: var(--ink-2); cursor: pointer; }
-        .adm-health { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
-        .adm-hcard { border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; display: grid; gap: 6px; border-top: 3px solid #1F9D57; min-width: 0; }
-        .adm-hcard.down { border-top-color: #D92D20; } .adm-hcard strong { font: 800 24px var(--font-display, inherit); } .adm-hcard small { color: var(--muted); }
-        .adm-drawer { position: fixed; inset: 0; background: rgba(18,21,28,.28); display: flex; justify-content: flex-end; z-index: 20; }
-        .adm-drawer aside { width: min(560px, 100%); height: 100%; overflow-y: auto; background: #fff; padding: 24px; box-shadow: -20px 0 50px -20px rgba(18,21,28,.4); position: relative; }
-        .adm-drawer h3 { font-size: 15px; margin: 22px 0 8px; }
-        .adm-badges { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 12px; }
-        .adm-mini { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 16px; }
-        .adm-mini div { background: var(--paper); border-radius: 10px; padding: 10px 12px; } .adm-mini b { display: block; font-size: 18px; } .adm-mini small { color: var(--muted); }
-        .adm-actions { display: grid; gap: 10px; padding: 14px; border: 1px solid var(--border); border-radius: 12px; } .adm-actions .adm-row { justify-content: flex-start; }
-        .adm-x { position: absolute; top: 14px; right: 14px; border: 0; background: #ECEEF2; width: 34px; height: 34px; border-radius: 50%; cursor: pointer; }
-        .adm-list { list-style: none; margin: 0; padding: 0; } .adm-list li { padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 14px; } .adm-list small { color: var(--muted); }
-        .adm-list.tight li { display: flex; justify-content: space-between; align-items: center; gap: 10px; } .adm-list li.click { cursor: pointer; } .adm-list li.click:hover { background: var(--paper); }
-        @media (max-width: 1200px) { .adm-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); } .adm-grid, .adm-grid.three { grid-template-columns: 1fr; } .adm-dl.wide { grid-template-columns: repeat(3, auto 1fr); } .adm-health { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-        @media (max-width: 640px) { .adm-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } .adm-feed li { grid-template-columns: 1fr; gap: 2px; } .adm-feed time { text-align: left; } .adm-top { flex-wrap: wrap; } .adm-dl.wide { grid-template-columns: auto 1fr; } .adm-health { grid-template-columns: 1fr; } .adm-mini { grid-template-columns: repeat(2, 1fr); } }
-      `}</style>
+      <div className="cc-main">
+        {gate === "ok" && current && (
+          <header className="cc-top">
+            <button className="cc-burger" onClick={() => setMobileNav(true)} aria-label="Open menu">☰</button>
+            <div><h1>{current.label}</h1>{current.sub && <p>{current.sub}</p>}</div>
+            <span className="c-grow" />
+            {me && !me.twoFactor.enabled && <button className="c-pill warn cc-nudge" onClick={() => go("account")}>▲ Turn on 2FA</button>}
+          </header>
+        )}
+        {maint?.enabled && gate === "ok" && (
+          <div className="cc-banner" role="status">⚠ Maintenance mode is on ({maint.mode === "full" ? "offline" : "read-only"}) for everyone but the team. <button className="c-link" onClick={() => go("maintenance")}>Manage</button></div>
+        )}
+        <div className="cc-content">{body}</div>
+      </div>
+      <KeyNav onSlash={() => document.getElementById("cc-jump")?.focus()} />
+      </UiProvider>
+      <style>{CSS}</style>
     </div>
   );
 }
+
+function KeyNav({ onSlash }: { onSlash: () => void }) {
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement;
+      if (e.key === "/" && !/input|textarea|select/i.test(t.tagName) && !t.isContentEditable) { e.preventDefault(); onSlash(); }
+    };
+    addEventListener("keydown", k);
+    return () => removeEventListener("keydown", k);
+  }, [onSlash]);
+  return null;
+}
+
+const CSS = `
+.cc {
+  --bg: #0B0D12; --side: #0E1117; --card: #13161D; --raised: #1A1E27; --hover: #1F2430; --line: #232835; --line-2: #2E3443;
+  --ink: #E8EAF0; --ink-2: #B4BAC7; --muted: #8B93A3; --faint: #646C7C; --accent: #6E8BFF; --on-accent: #0B0D12;
+  --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b; --s6: #0aac23; --s7: #9887ef; --s8: #eb6263; --neutral: #4A5163;
+  --good: #3DD68C; --good-bg: rgba(61,214,140,.12); --warn: #F5B544; --warn-bg: rgba(245,181,68,.12); --bad: #F2666A; --bad-bg: rgba(242,102,106,.13);
+  --info: #8EA4FF; --info-bg: rgba(110,139,255,.14);
+  --border: var(--line); --border-2: var(--line-2); --paper: var(--bg); --brand: var(--accent);
+  color-scheme: dark;
+}
+.cc[data-theme="light"] {
+  --bg: #F6F7F9; --side: #FFFFFF; --card: #FFFFFF; --raised: #F0F2F5; --hover: #EBEEF3; --line: #E3E6EC; --line-2: #D3D8E0;
+  --ink: #12151C; --ink-2: #3A4150; --muted: #5B6170; --faint: #808797; --accent: #2B45D4; --on-accent: #fff;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s5: #ee7fac; --s6: #008a17; --s7: #6a4ce2; --s8: #ec4647; --neutral: #C5CAD3;
+  --good: #137A49; --good-bg: #E3F3EA; --warn: #93520B; --warn-bg: #FEF4E6; --bad: #B42318; --bad-bg: #FDECEA; --info: #1D2F9C; --info-bg: #E8EBFB;
+  color-scheme: light;
+}
+.cc { min-height: 100dvh; background: var(--bg); color: var(--ink); display: grid; grid-template-columns: 232px minmax(0, 1fr); font: 14px/1.45 var(--font-sans, system-ui); }
+.cc.collapsed { grid-template-columns: 60px minmax(0, 1fr); }
+.cc.gated { grid-template-columns: 1fr; }
+.cc *, .cc *::before, .cc *::after { box-sizing: border-box; }
+.cc h1, .cc h2, .cc h3 { color: var(--ink); }
+.cc a { color: var(--accent); }
+
+.cc-side { position: sticky; top: 0; height: 100dvh; background: var(--side); border-right: 1px solid var(--line); display: flex; flex-direction: column; overflow: hidden; z-index: 30; }
+.cc-brand { display: flex; align-items: center; gap: 10px; padding: 16px 14px 12px; font: 700 15px var(--font-display, inherit); white-space: nowrap; }
+.cc-brand img { border-radius: 7px; flex: none; } .cc-brand em { font-style: normal; color: var(--accent); font-weight: 600; }
+.cc-collapse { margin-left: auto; border: 0; background: transparent; color: var(--muted); cursor: pointer; font-size: 16px; padding: 4px 6px; border-radius: 6px; }
+.cc-collapse:hover { background: var(--hover); color: var(--ink); }
+.cc.collapsed .cc-hide { display: none; } .cc.collapsed .cc-brand { flex-direction: column; gap: 6px; } .cc.collapsed .cc-collapse { margin: 0; }
+.cc-search { padding: 0 12px 8px; }
+.cc-side nav { flex: 1; overflow-y: auto; padding: 4px 8px 12px; scrollbar-width: thin; }
+.cc-group { margin-bottom: 10px; } .cc-group p { margin: 10px 10px 4px; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--faint); }
+.cc-link { display: flex; align-items: center; gap: 10px; width: 100%; border: 0; background: transparent; color: var(--ink-2); padding: 7px 10px; border-radius: 8px; font: 500 13.5px inherit; cursor: pointer; text-align: left; white-space: nowrap; }
+.cc-link i { font-style: normal; width: 18px; text-align: center; color: var(--muted); flex: none; }
+.cc-link:hover { background: var(--hover); color: var(--ink); }
+.cc-link[aria-current="page"] { background: var(--raised); color: var(--ink); box-shadow: inset 2px 0 0 var(--accent); } .cc-link[aria-current="page"] i { color: var(--accent); }
+.cc.collapsed .cc-link { justify-content: center; padding: 9px 0; }
+.cc-me { border-top: 1px solid var(--line); padding: 8px; } .cc-who { padding: 6px 10px; display: grid; } .cc-who b { font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; } .cc-who small { color: var(--muted); }
+
+.cc-main { min-width: 0; }
+.cc-top { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; gap: 14px; padding: 16px clamp(16px, 3vw, 32px); background: color-mix(in oklab, var(--bg) 88%, transparent); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+.cc-top h1 { margin: 0; font: 700 20px/1.2 var(--font-display, inherit); letter-spacing: -.01em; } .cc-top p { margin: 2px 0 0; color: var(--muted); font-size: 13px; }
+.cc-burger { display: none; border: 1px solid var(--line-2); background: var(--card); color: var(--ink); border-radius: 8px; width: 36px; height: 36px; cursor: pointer; }
+.cc-nudge { cursor: pointer; border: 0; text-transform: none; }
+.cc-banner { margin: 12px clamp(16px, 3vw, 32px) 0; padding: 10px 14px; border-radius: 10px; background: var(--warn-bg); color: var(--warn); font-weight: 600; }
+.cc-content { padding: 20px clamp(16px, 3vw, 32px) 64px; display: grid; gap: 16px; max-width: 1560px; }
+.cc-gate { min-height: 100dvh; display: grid; place-items: center; padding: 16px; }
+.cc-gate-card { width: min(440px, 100%); text-align: center; display: grid; gap: 10px; justify-items: center; padding: 32px 28px; }
+.cc-gate-card h1 { margin: 6px 0 0; font: 700 22px var(--font-display, inherit); } .cc-gate-card p { margin: 0; }
+.cc-gate-card .c-stack, .cc-gate-card form { width: 100%; text-align: left; }
+.cc-scrim { display: none; }
+
+/* components */
+.c-card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px; min-width: 0; position: relative; }
+.c-card.nopad > .c-table-wrap { margin: 0 -20px -18px; } .c-card.nopad .c-table th:first-child, .c-card.nopad .c-table td:first-child { padding-left: 20px; }
+.c-card-h { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 14px; flex-wrap: wrap; }
+.c-card-h h2 { margin: 0; font: 650 15px/1.3 var(--font-sans, inherit); } .c-card-h p { margin: 3px 0 0; color: var(--muted); font-size: 12.5px; max-width: 70ch; }
+.c-h3 { margin: 18px 0 8px; font-size: 13px; color: var(--ink-2); }
+.c-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+.c-card .c-stats { margin-bottom: 14px; }
+.c-stat { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 13px 15px; display: grid; gap: 3px; min-width: 0; }
+.c-card .c-stat { background: var(--raised); border: 0; }
+.c-stat > span { color: var(--muted); font-size: 12px; font-weight: 600; }
+.c-stat > b { font: 700 24px/1.15 var(--font-display, inherit); letter-spacing: -.01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); }
+.c-stat > small { color: var(--faint); font-size: 12px; } .c-stat i { font-style: normal; font-weight: 700; margin-right: 4px; } .c-stat i.up { color: var(--good); } .c-stat i.down { color: var(--bad); }
+.c-stat.good > b { color: var(--good); } .c-stat.bad > b { color: var(--bad); } .c-stat.warn > b { color: var(--warn); }
+.c-grid { display: grid; gap: 16px; } .c-grid.g2 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .c-grid.g3 { grid-template-columns: repeat(3, minmax(0, 1fr)); } .c-grid.g2-1 { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+.c-toolbar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.c-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; } .c-row.end { justify-content: flex-end; } .c-row.start { justify-content: flex-start; }
+.c-grow { flex: 1; }
+.c-stack { display: grid; gap: 12px; }
+.c-muted { color: var(--muted); } .c-block { display: block; } .c-bad { color: var(--bad); font-weight: 600; } .c-err { color: var(--bad); margin: 0; font-weight: 600; }
+.c-mono, .cc code { font-family: var(--font-mono, ui-monospace); font-size: 12px; } .cc code { background: var(--raised); padding: 1px 5px; border-radius: 4px; color: var(--ink-2); }
+.c-key { color: var(--ink) !important; font-weight: 600; }
+.c-clip { display: inline-block; max-width: 42ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
+.c-foot { margin: 12px 0 0; font-size: 12.5px; }
+.c-big { font: 700 32px var(--font-display, inherit); margin: 0 0 10px; }
+.c-pre { margin: 0; white-space: pre-wrap; font: 12px var(--font-mono, monospace); color: var(--ink-2); } .c-pre-wrap { white-space: pre-wrap; }
+.c-link { border: 0; background: none; padding: 0; font: inherit; color: var(--accent); cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+.c-plain { border: 0; background: none; padding: 0; font: inherit; color: inherit; cursor: pointer; text-align: left; }
+
+.c-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 8px 14px; border: 1px solid transparent; border-radius: 8px; background: var(--accent); color: var(--on-accent); font: 600 13px inherit; cursor: pointer; white-space: nowrap; text-decoration: none; }
+.c-btn:hover { filter: brightness(1.08); } .c-btn:disabled { opacity: .45; cursor: default; filter: none; }
+.c-btn.ghost { background: transparent; border-color: var(--line-2); color: var(--ink); } .c-btn.ghost:hover { background: var(--hover); }
+.c-btn.danger { background: transparent; border-color: color-mix(in oklab, var(--bad) 50%, transparent); color: var(--bad); } .c-btn.danger:hover { background: var(--bad-bg); }
+.c-btn.sm { padding: 4px 10px; font-size: 12px; }
+.c-input { width: 100%; background: var(--bg); border: 1px solid var(--line-2); color: var(--ink); border-radius: 8px; padding: 8px 10px; font: 13.5px inherit; }
+.c-input:focus { outline: 2px solid color-mix(in oklab, var(--accent) 55%, transparent); outline-offset: 0; border-color: var(--accent); }
+.c-input.sm { width: auto; min-width: 180px; padding: 5px 9px; font-size: 12.5px; } select.c-input.sm { min-width: 0; }
+.c-input.otp { font: 600 20px var(--font-mono, monospace); letter-spacing: .25em; max-width: 220px; }
+.c-input:disabled { opacity: .6; }
+.c-field { display: grid; gap: 5px; } .c-field > span { font-size: 12px; font-weight: 600; color: var(--ink-2); } .c-field > small { color: var(--faint); font-size: 11.5px; }
+.c-form { display: grid; gap: 12px; padding: 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--raised); margin-bottom: 14px; }
+.c-form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; } .c-form-grid.four { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.c-checks { display: flex; gap: 6px 14px; flex-wrap: wrap; padding: 4px 0; } .c-checks label, .c-check { display: inline-flex; gap: 6px; align-items: center; font-size: 13px; color: var(--ink-2); cursor: pointer; }
+.c-switch { display: flex; gap: 10px; align-items: center; cursor: pointer; font-weight: 600; } .c-switch input { width: 18px; height: 18px; accent-color: var(--accent); }
+.cc input[type="range"] { accent-color: var(--accent); width: 100%; }
+.c-file { position: relative; overflow: hidden; } .c-file input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.c-steps { margin: 0; padding-left: 18px; display: grid; gap: 10px; color: var(--ink-2); } .c-code { display: block; margin: 8px 0 4px; padding: 10px !important; font-size: 15px !important; letter-spacing: .08em; word-break: break-all; }
+.c-perms { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; }
+
+.c-pill { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 650; padding: 2px 8px; border-radius: 99px; background: var(--raised); color: var(--ink-2); text-transform: capitalize; white-space: nowrap; }
+.c-pill i { font-style: normal; font-size: 8px; }
+.c-pill.good { background: var(--good-bg); color: var(--good); } .c-pill.bad { background: var(--bad-bg); color: var(--bad); }
+.c-pill.warn { background: var(--warn-bg); color: var(--warn); } .c-pill.info { background: var(--info-bg); color: var(--info); }
+.c-chips { display: inline-flex; gap: 2px; padding: 3px; background: var(--raised); border-radius: 9px; flex-wrap: wrap; }
+.c-chips button { border: 0; background: transparent; color: var(--muted); padding: 5px 10px; border-radius: 7px; font: 600 12.5px inherit; cursor: pointer; }
+.c-chips button:hover { color: var(--ink); } .c-chips button[aria-pressed="true"] { background: var(--card); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.25); }
+.c-filters { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+
+.c-table-wrap { overflow-x: auto; }
+.c-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.c-table th { text-align: left; font-size: 11.5px; font-weight: 650; color: var(--muted); padding: 8px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; text-transform: uppercase; letter-spacing: .03em; }
+.c-table td { padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.c-table tr:last-child td { border-bottom: 0; }
+.c-table tr.click { cursor: pointer; } .c-table tr.click:hover td { background: var(--hover); }
+.c-table .num { text-align: right; font-variant-numeric: tabular-nums; }
+.c-subrow td { background: var(--raised); }
+.c-matrix td:not(:first-child), .c-matrix th:not(:first-child) { text-align: center; color: var(--good); }
+.c-cohort td { font-variant-numeric: tabular-nums; } .c-heatcell { text-align: center; color: var(--ink); font-weight: 600; }
+.c-pager { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin: 12px 0 0; font-size: 12.5px; }
+.c-who { display: flex; align-items: center; gap: 9px; min-width: 0; }
+.c-who img, .c-who > span { width: 28px; height: 28px; border-radius: 50%; flex: none; object-fit: cover; }
+.c-who > span { display: grid; place-items: center; background: var(--info-bg); color: var(--info); font-weight: 700; font-size: 12px; }
+.c-who div { display: grid; min-width: 0; } .c-who b { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .c-who small { color: var(--muted); font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.c-dl { display: grid; grid-template-columns: auto 1fr; gap: 7px 16px; margin: 0; } .c-dl dt { color: var(--muted); } .c-dl dd { margin: 0; text-align: right; font-weight: 600; }
+.c-list { list-style: none; margin: 0; padding: 0; } .c-list li { padding: 7px 0; border-bottom: 1px solid var(--line); font-size: 13px; } .c-list li:last-child { border: 0; }
+.c-timeline { list-style: none; margin: 0; padding: 0 0 0 14px; border-left: 2px solid var(--line); display: grid; gap: 12px; } .c-notes { margin: 4px 0 0; white-space: pre-wrap; color: var(--ink-2); font-size: 12.5px; }
+.c-meter { display: flex; align-items: center; gap: 8px; min-width: 110px; } .c-meter i { display: block; height: 6px; border-radius: 3px; background: var(--s1); } .c-meter span { font-size: 12px; color: var(--muted); }
+.c-exports { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; }
+.c-export { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--raised); }
+
+.c-empty { display: grid; justify-items: center; gap: 4px; padding: 28px 12px; text-align: center; color: var(--muted); }
+.c-empty > span { font-size: 22px; opacity: .6; } .c-empty b { color: var(--ink-2); font-weight: 600; } .c-empty p { margin: 0; max-width: 52ch; font-size: 12.5px; }
+.c-errbox { padding: 16px; border-radius: 10px; background: var(--bad-bg); color: var(--bad); display: grid; gap: 6px; justify-items: start; } .c-errbox p { margin: 0; color: var(--ink-2); }
+.c-skel { border-radius: 10px; background: linear-gradient(90deg, var(--raised) 0%, var(--hover) 50%, var(--raised) 100%); background-size: 200% 100%; animation: c-shim 1.2s linear infinite; }
+.c-skel-rows { display: grid; gap: 8px; }
+@keyframes c-shim { to { background-position: -200% 0; } }
+
+/* charts */
+.c-chart { position: relative; min-width: 0; }
+.c-chart svg { display: block; overflow: visible; }
+.c-grid-l { stroke: var(--line); stroke-width: 1; } .c-axis { fill: var(--faint); color: var(--faint); font-size: 10.5px; font-variant-numeric: tabular-nums; }
+.c-cross { stroke: var(--ink-2); stroke-width: 1; stroke-dasharray: 3 3; }
+.c-tip { position: absolute; z-index: 5; pointer-events: none; background: var(--raised); border: 1px solid var(--line-2); border-radius: 8px; padding: 8px 10px; font-size: 12px; min-width: 150px; box-shadow: 0 8px 24px rgba(0,0,0,.35); }
+.c-tip b { display: block; margin-bottom: 4px; } .c-tip div { display: flex; align-items: center; gap: 6px; color: var(--ink-2); } .c-tip div span { margin-left: auto; color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+.c-tip i { width: 8px; height: 8px; border-radius: 2px; display: inline-block; }
+.c-tip.mini { bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%); white-space: nowrap; }
+.c-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-bottom: 8px; font-size: 12px; color: var(--ink-2); }
+.c-legend span { display: inline-flex; align-items: center; gap: 6px; } .c-legend i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; } .c-legend small { color: var(--muted); }
+.c-bars { display: flex; align-items: flex-end; gap: 2px; position: relative; padding-top: 14px; }
+.c-bars-max { position: absolute; top: 0; left: 0; }
+.c-bar { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: stretch; gap: 4px; position: relative; min-width: 0; outline: none; }
+.c-bar-col { display: flex; flex-direction: column-reverse; gap: 2px; min-height: 2px; }
+.c-bar-col i { display: block; min-height: 2px; } .c-bar-col i:last-child { border-radius: 4px 4px 0 0; }
+.c-bar:hover .c-bar-col, .c-bar:focus .c-bar-col { filter: brightness(1.2); }
+.c-bar small { text-align: center; height: 14px; overflow: visible; white-space: nowrap; }
+.c-barlist { list-style: none; margin: 0; padding: 0; display: grid; gap: 7px; }
+.c-barlist li { display: grid; grid-template-columns: minmax(90px, 1.2fr) minmax(60px, 2fr) auto; align-items: center; gap: 10px; font-size: 12.5px; }
+.c-bl-l { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .c-bl-l small { color: var(--muted); }
+.c-bl-b { height: 8px; background: var(--raised); border-radius: 4px; overflow: hidden; } .c-bl-b i { display: block; height: 100%; border-radius: 4px; }
+.c-barlist b { font-variant-numeric: tabular-nums; font-weight: 600; text-align: right; min-width: 3ch; }
+.c-split-bar { display: flex; gap: 2px; height: 12px; border-radius: 6px; overflow: hidden; margin-bottom: 10px; } .c-split-bar i { display: block; min-width: 3px; }
+.c-heat-grid { display: grid; grid-template-columns: 30px repeat(24, minmax(0, 1fr)); gap: 2px; align-items: center; }
+.c-heat-grid i { aspect-ratio: 1; border-radius: 3px; min-height: 8px; } .c-heat-grid i:hover { outline: 2px solid var(--ink); }
+.c-heat-cap { margin: 8px 0 0; font-size: 12px; }
+.c-uptime { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+.c-up { padding: 12px; border: 1px solid var(--line); border-radius: 10px; display: grid; gap: 8px; } .c-up.down { border-color: color-mix(in oklab, var(--bad) 60%, transparent); }
+.c-up .c-row { justify-content: space-between; }
+.c-up-bars { display: flex; gap: 2px; height: 22px; } .c-up-bars i { flex: 1; border-radius: 2px; background: var(--good); } .c-up-bars i.part { background: var(--warn); } .c-up-bars i.bad { background: var(--bad); }
+.c-diff { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .c-diff small { display: block; color: var(--muted); }
+.c-difft { width: 100%; border-collapse: collapse; font: 12px var(--font-mono, monospace); } .c-difft th { text-align: left; color: var(--muted); padding: 4px 8px; }
+.c-difft td { padding: 4px 8px; border-top: 1px solid var(--line); word-break: break-all; } .c-difft .was { color: var(--bad); } .c-difft .now { color: var(--good); }
+
+/* ticket */
+.c-ticket { display: grid; gap: 14px; } .c-ticket h2 { margin: 0; font-size: 18px; } .c-ticket > p { margin: 0; }
+.c-thread { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.c-thread li { padding: 12px 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--raised); }
+.c-thread li.staff { border-color: color-mix(in oklab, var(--accent) 40%, transparent); } .c-thread li.note { background: var(--warn-bg); border-color: color-mix(in oklab, var(--warn) 40%, transparent); }
+.c-thread header { display: flex; gap: 8px; align-items: center; font-size: 12.5px; } .c-thread time { margin-left: auto; color: var(--muted); font-size: 12px; }
+.c-thread p { margin: 6px 0 0; white-space: pre-wrap; }
+.c-reply { border-top: 1px solid var(--line); padding-top: 14px; }
+
+/* drawer, modal, toasts */
+.c-drawer { position: fixed; inset: 0; background: rgba(0,0,0,.5); display: flex; justify-content: flex-end; z-index: 60; }
+.c-drawer aside { width: min(560px, 100%); height: 100%; overflow-y: auto; background: var(--card); border-left: 1px solid var(--line); padding: 24px; position: relative; animation: c-slide .18s ease-out; }
+.c-drawer aside.wide { width: min(760px, 100%); }
+@keyframes c-slide { from { transform: translateX(24px); opacity: 0; } }
+.c-x { position: absolute; top: 14px; right: 14px; border: 0; background: var(--raised); color: var(--ink); width: 32px; height: 32px; border-radius: 50%; cursor: pointer; }
+.c-modal { position: fixed; inset: 0; z-index: 90; background: rgba(0,0,0,.55); display: grid; place-items: center; padding: 16px; }
+.c-modal-box { width: min(460px, 100%); background: var(--card); border: 1px solid var(--line-2); border-radius: 14px; padding: 20px; display: grid; gap: 14px; box-shadow: 0 24px 60px rgba(0,0,0,.5); }
+.c-modal-box h3 { margin: 0; font-size: 16px; }
+.c-toasts { position: fixed; bottom: 18px; right: 18px; z-index: 100; display: grid; gap: 8px; }
+.c-toast { background: var(--raised); color: var(--ink); border: 1px solid var(--line-2); border-left: 3px solid var(--good); padding: 10px 14px; border-radius: 10px; font-weight: 600; box-shadow: 0 10px 30px rgba(0,0,0,.4); max-width: 380px; }
+.c-toast.bad { border-left-color: var(--bad); }
+
+/* the original panels inside the shell */
+.cc .adm-card { border-radius: 12px; }
+.cc .adm-search, .cc .adm-drawer input, .cc .adm-drawer select { background: var(--bg); color: var(--ink); border: 1px solid var(--line-2); }
+.cc .adm-drawer aside { border-left: 1px solid var(--line); }
+.cc .adm-bar i { background: var(--s1); }
+
+@media (max-width: 1100px) { .c-grid.g2, .c-grid.g3, .c-grid.g2-1 { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 820px) {
+  .cc, .cc.collapsed { grid-template-columns: minmax(0, 1fr); }
+  .cc-side { position: fixed; left: 0; top: 0; width: 260px; transform: translateX(-100%); transition: transform .2s; }
+  .cc-side.open { transform: none; box-shadow: 0 0 40px rgba(0,0,0,.6); }
+  .cc.collapsed .cc-hide { display: initial; } .cc.collapsed .cc-link { justify-content: flex-start; padding: 7px 10px; }
+  .cc-collapse { display: none; }
+  .cc-scrim { display: block; position: fixed; inset: 0; z-index: 25; background: rgba(0,0,0,.45); }
+  .cc-burger { display: inline-grid; place-items: center; }
+  .cc-top { padding: 12px 16px; } .cc-top p { display: none; }
+  .cc-content { padding: 16px 16px 48px; }
+  .c-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .c-card { padding: 14px; }
+  .c-clip { max-width: 22ch; }
+  .c-barlist li { grid-template-columns: minmax(70px, 1fr) minmax(40px, 1fr) auto; }
+}
+@media (prefers-reduced-motion: reduce) { .c-skel, .c-drawer aside, .cc-side { animation: none; transition: none; } }
+`;

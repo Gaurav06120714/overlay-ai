@@ -143,7 +143,7 @@ router.get('/users/:id', requirePerm('users.read'), async (req: Request, res: Re
     where: { id: String(req.params.id) },
     select: {
       id: true, handle: true, displayName: true, email: true, avatarUrl: true, plan: true, role: true, coins: true,
-      rating: true, createdAt: true, updatedAt: true, deletedAt: true, lastSeenAt: true, githubLogin: true, publicProfileEnabled: true,
+      rating: true, createdAt: true, updatedAt: true, deletedAt: true, lastSeenAt: true, githubLogin: true, publicProfileEnabled: true, betaTester: true, country: true,
       oauthIdentities: { select: { provider: true, createdAt: true } },
       connections: { where: { deletedAt: null }, select: { platform: true, username: true, solvedCount: true, verified: true, syncEnabled: true, tokenStatus: true, createdAt: true, lastSyncedAt: true } },
       authSessions: { orderBy: { createdAt: 'desc' }, take: 50, select: { id: true, createdAt: true, revokedAt: true, expiresAt: true, userAgent: true, ip: true } },

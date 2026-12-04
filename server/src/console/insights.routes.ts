@@ -343,7 +343,7 @@ router.get('/infra', requirePerm('infra.read'), async (req, res) => {
     checks: checks.map((c) => ({ target: c.target, hour: c.hour, ok: n(c.ok), total: n(c.total), avgMs: Math.round(c.avg_ms || 0) })),
     uptime: uptime.map((u) => ({ target: u.target, up24: u.up24, up7d: u.up7d, lastOk: u.last_ok, lastMs: u.last_ms, lastAt: u.last_at })),
     jobs: jobs.map((j) => ({ job: j.job, runs: n(j.runs), failed: n(j.failed), avgMs: Math.round(j.avg_ms || 0), lastAt: j.last_at, lastOk: j.last_ok })),
-    jobFailures, incidents,
+    jobFailures: jobFailures.map((j) => ({ ...j, id: String(j.id) })), incidents,
   });
 });
 

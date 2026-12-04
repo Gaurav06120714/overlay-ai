@@ -172,7 +172,8 @@ router.delete('/sessions/:id', requirePerm('admins.manage'), async (req, res) =>
 // ── Audit (admin action history with before/after) ─────────────────────────────
 router.get('/audit', requirePerm('audit.read'), async (req, res) => {
   const skip = skipOf(req);
-  const action = str(req.query.action, 20);
+  const rawAction = str(req.query.action, 20);
+  const action = ['login', 'logout', 'security', 'connect', 'disconnect', 'authorize', 'token_refresh', 'delete', 'admin'].includes(rawAction) ? rawAction : '';
   const actor = str(req.query.actor, 40);
   const q = str(req.query.q, 60);
   const where = {

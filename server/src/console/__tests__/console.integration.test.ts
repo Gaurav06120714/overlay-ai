@@ -259,6 +259,8 @@ describe('referrals + coupons', () => {
 
 describe('insights + exports', () => {
   it_('every insights page answers', async () => {
+    // A failed job (BigInt id) must not break the infrastructure page.
+    await prisma.jobRun.create({ data: { job: `test_${tag}`, ok: false, durationMs: 5, info: { error: 'boom' } } });
     for (const p of ['/analytics?days=30', '/usage', '/ai', '/versions', '/infra', '/syncs/insights', '/security', '/audit', '/flags', '/growth', '/feedback', '/support', '/admins']) {
       const r = await request(app).get(`/api/admin${p}`).set(auth(owner));
       expect([p, r.status]).toEqual([p, 200]);
