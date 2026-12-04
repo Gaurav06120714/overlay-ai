@@ -2,6 +2,20 @@
 
 ## overlayai.dev (2026-12-04)
 
+- **Help & feedback** in the sidebar (replaces the email link). Open a support ticket with screenshots and
+  follow our replies, post ideas and bug reports and vote on others, rate Overlay, copy your invite link (you
+  get coins when a friend joins) and redeem promo codes for free Pro or Max days.
+- A banner tells you when Overlay is in maintenance mode.
+
+## Mac app, next version
+
+- **Share anonymous usage stats** (General, on by default) sends counts and labels only (an interview
+  started, how long it lasted, which model answered and how fast, the app and macOS version) plus crash
+  reports with paths and personal details removed. Never what was said, the answers, screenshots, your resume
+  or keys. Turn it off any time. See the privacy policy.
+
+## overlayai.dev (2026-12-04)
+
 - **Gift Pro or Max from admin.overlayai.dev.** Open a person → Actions → pick Pro or Max and how long (1, 3 or
   6 months, a year, or forever) → Gift plan. They get a notification, the sidebar shows "Pro Plan" / "Max Plan",
   and it goes back to Free by itself when the time is up (checked hourly and whenever they open the site). "Move
