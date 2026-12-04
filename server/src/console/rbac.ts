@@ -49,20 +49,31 @@ declare global {
 const memVerified = new Map<string, number>(); // fallback when Redis is down
 const TWO_FA_TTL_SEC = 12 * 3600;
 
-/** Identifies this browser session (not the person) so a 2FA check covers one session only. */
-export function sessionKey(req: Request): string {
-  const raw = req.cookies?.cv_refresh || req.cookies?.cv_access || req.headers.authorization || req.ip || '';
+/**
+ * Identifies this browser sign-in (not the person) so a 2FA check covers one sign-in only. Uses the session
+ * family, which survives refresh-token rotation, so admins aren't asked again every time the token renews.
+ */
+export async function sessionKey(req: Request): Promise<string> {
+  const refresh = req.cookies?.cv_refresh;
+  if (refresh) {
+    try {
+      const hash = crypto.createHash('sha256').update(String(refresh)).digest('hex');
+      const s = await adminPrisma.authSession.findUnique({ where: { refreshTokenHash: hash }, select: { familyId: true } });
+      if (s?.familyId) return `f:${s.familyId}`;
+    } catch { /* fall through */ }
+  }
+  const raw = refresh || req.headers.authorization || req.cookies?.cv_access || req.ip || '';
   return crypto.createHash('sha256').update(String(raw)).digest('hex').slice(0, 32);
 }
 
 export async function markTwoFactorVerified(req: Request, userId: string): Promise<void> {
-  const k = `adm2fa:${userId}:${sessionKey(req)}`;
+  const k = `adm2fa:${userId}:${await sessionKey(req)}`;
   memVerified.set(k, Date.now() + TWO_FA_TTL_SEC * 1000);
   try { await redis.set(k, '1', 'EX', TWO_FA_TTL_SEC); } catch { /* memory fallback */ }
 }
 
 async function isTwoFactorVerified(req: Request, userId: string): Promise<boolean> {
-  const k = `adm2fa:${userId}:${sessionKey(req)}`;
+  const k = `adm2fa:${userId}:${await sessionKey(req)}`;
   if ((memVerified.get(k) ?? 0) > Date.now()) return true;
   try { return (await redis.exists(k)) === 1; } catch { return false; }
 }

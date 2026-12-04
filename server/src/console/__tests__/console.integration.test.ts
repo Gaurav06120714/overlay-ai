@@ -5,7 +5,6 @@
  */
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import net from 'net';
-import type { Express } from 'express';
 import type { PrismaClient } from '@prisma/client';
 
 const DB = process.env.CONSOLE_TEST_DATABASE_URL || 'postgresql://postgres@localhost:5433/overlay';
@@ -23,7 +22,7 @@ function reachable(p: number): Promise<boolean> {
 }
 
 let ready = false;
-let app: Express;
+let app: import('express').Application;
 let prisma: PrismaClient;
 let request: typeof import('supertest');
 let sign: (p: { userId: string }) => string;
@@ -123,6 +122,27 @@ describe('2FA', () => {
     expect(blocked.body.need2fa).toBe(true);
     expect((await request(app).post('/api/admin/2fa/verify').set(other2).send({ code: totpCode(s.body.secret) })).status).toBe(200);
     expect((await request(app).get('/api/admin/analytics').set(other2)).status).toBe(200);
+  });
+
+  it_('a verified sign-in stays verified after the refresh token rotates', async () => {
+    const crypto = await import('crypto');
+    const staff = await mkUser(`staff-${tag}@example.com`);
+    await prisma.adminMember.create({ data: { userId: staff, role: 'support' } });
+    const { totpCode } = await import('../totp');
+    const secret = (await request(app).post('/api/admin/2fa/setup').set(auth(staff))).body.secret;
+    expect((await request(app).post('/api/admin/2fa/enable').set(auth(staff)).send({ code: totpCode(secret) })).status).toBe(200);
+    const familyId = `fam-${tag}`;
+    const mk = async (tok: string) => prisma.authSession.create({ data: { userId: staff, familyId, refreshTokenHash: crypto.createHash('sha256').update(tok).digest('hex'), expiresAt: new Date(Date.now() + 86400_000) } });
+    await mk(`r1-${tag}`); await mk(`r2-${tag}`);
+    const bearer = { Authorization: `Bearer ${signRaw({ userId: staff, tokenKind: 'session', jti: 'rot' }, '2h')}` };
+    const first = { ...bearer, Cookie: `cv_refresh=r1-${tag}` };
+    const rotated = { ...bearer, Cookie: `cv_refresh=r2-${tag}` };
+    expect((await request(app).get('/api/admin/support').set(first)).status).toBe(401);
+    expect((await request(app).post('/api/admin/2fa/verify').set(first).send({ code: totpCode(secret) })).status).toBe(200);
+    expect((await request(app).get('/api/admin/support').set(rotated)).status).toBe(200);
+    // A different sign-in (another family) still has to verify.
+    await prisma.authSession.create({ data: { userId: staff, familyId: `fam2-${tag}`, refreshTokenHash: crypto.createHash('sha256').update(`r3-${tag}`).digest('hex'), expiresAt: new Date(Date.now() + 86400_000) } });
+    expect((await request(app).get('/api/admin/support').set({ ...bearer, Cookie: `cv_refresh=r3-${tag}` })).status).toBe(401);
   });
 });
 
