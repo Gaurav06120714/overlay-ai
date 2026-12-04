@@ -55,6 +55,8 @@ export interface Settings {
   checkUpdates: boolean;
   /** Signed in: send practice scores and interview recaps (not transcripts) to the overlayai.dev account. */
   syncSessions: boolean;
+  /** Anonymous usage stats (counts, timings, model names; never content). See electron/telemetry.ts. */
+  shareUsage: boolean;
   /** Spoken language for transcription: "en", "auto" (detect) or a whisper language code such as "hi" or "te". */
   language: string;
   /** Answer in the language the interviewer used, instead of English. */
@@ -114,6 +116,7 @@ const DEFAULTS: Settings = {
   speakQuestions: false, // a voice starting on its own surprised people; one click turns it on
   checkUpdates: true,
   syncSessions: true,
+  shareUsage: true,
   language: "en",
   answerInTheirLanguage: false,
   speechQuality: "better",

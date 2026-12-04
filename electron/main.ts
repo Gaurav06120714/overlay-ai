@@ -9,6 +9,7 @@ import { knownShortcuts, canonical } from "./conflicts";
 import { readResume, RESUME_TYPES } from "./resume";
 import { keepOnScreen, clampPopupSize } from "./geometry";
 import { latestRelease, isNewer, downloadDmg, installFromDmg, currentBundle, removeOldBundle, whatsNewUrl, type Release } from "./update";
+import { initTelemetry, track, trackAi } from "./telemetry";
 import { startBridge, problemContext, BRIDGE_PORT, type Problem } from "./bridge";
 import { loadLibrary, matchSolved, solutionContext, type Library } from "./library";
 import { SITE, signInUrl, takeState, exchange, whoAmI, revoke } from "./account";
@@ -143,10 +144,28 @@ function sessionFileName(kind = "") {
   return name;
 }
 
+let answersThisInterview = 0;
+/** Provider and model names for usage stats (labels only). */
+function aiLabel(vision = false): { provider: string; model: string } {
+  const s = getSettings();
+  if (s.provider === "ollama") return { provider: "ollama", model: vision ? s.ollamaVisionModel : s.ollamaModel };
+  if (s.provider === "claude") return { provider: "claude", model: s.claudeModel };
+  return { provider: s.cloudPreset, model: s.cloudModel || s.cloudPreset };
+}
+function noteAi(feature: string, started: number, ok: boolean, chars: number, vision = false, errorCode?: string) {
+  const l = aiLabel(vision);
+  const latencyMs = Date.now() - started;
+  track("ai_answer", { ...l, latencyMs, ok, feature });
+  // Overlay cloud answers are counted on the server already; don't count them twice.
+  if (l.provider !== "overlay") trackAi({ ...l, ok, latencyMs, tokensOut: Math.ceil(chars / 4), feature, errorCode });
+}
+
 function startInterview() {
   if (interview) { overlay?.showInactive(); return; }
   clearTimeout(unloadTimer);
   interview = { started: Date.now(), file: sessionFileName() };
+  answersThisInterview = 0;
+  { const s = getSettings(); track("interview_started", { ...aiLabel(), mode: s.mode, stt: s.stt, language: s.language }); }
   home?.hide();
   app.dock?.hide();
   createOverlay();
@@ -175,6 +194,7 @@ function scheduleUnload() {
 function endInterview() {
   if (!interview) return;
   const file = interview.file;
+  track("interview_completed", { durationSec: Math.round((Date.now() - interview.started) / 1000), answers: answersThisInterview, mode: getSettings().mode });
   interview = undefined;
   answering?.abort();
   stopLocalStt();
@@ -392,14 +412,19 @@ async function loadResume(file: string) {
 ipcMain.handle("resume:pick", async () => {
   const r = await dialog.showOpenDialog(home!, { title: "Choose your resume", properties: ["openFile"], filters: [{ name: "Resume", extensions: RESUME_TYPES }] });
   if (r.canceled || !r.filePaths[0]) return { ok: false, cancelled: true };
-  return wrap(() => loadResume(r.filePaths[0]));
+  const out = await wrap(() => loadResume(r.filePaths[0]));
+  if (out.ok) trackResume(r.filePaths[0]);
+  return out;
 });
 ipcMain.handle("resume:read", (_e, file: string) => wrap(() => loadResume(file)));
+// Resume uploads: only the fact and the size band, never the text or the file name.
+const trackResume = (file: string) => { try { track("resume_uploaded", { sizeKb: Math.round(fs.statSync(file).size / 1024), kind: path.extname(file).slice(1).toLowerCase().slice(0, 5) }); } catch { /* gone */ } };
 
 // ================= IPC: AI models =================
 
 ipcMain.handle("models:ollama", async () => { try { return { ok: true, models: await ollamaModels() }; } catch { return { ok: false, models: [] }; } });
-ipcMain.handle("models:pull", (_e, model: string) => wrap(async () => { await pullOllama(model, (f, status) => toHome("progress", "ollama", f, status)); return {}; }));
+ipcMain.handle("models:pull", (_e, model: string) => wrap(async () => {
+  track("feature_used", { feature: "model_download", model: model.slice(0, 60) }); await pullOllama(model, (f, status) => toHome("progress", "ollama", f, status)); return {}; }));
 ipcMain.handle("models:delete", (_e, model: string) => wrap(async () => { await deleteOllama(model); return {}; }));
 ipcMain.handle("models:cloud", async (_e, preset: CloudPreset) => {
   try { return { ok: true, models: await cloudModels(preset, getKey(cloudKeyName(preset))) }; } catch (e) { return { ok: false, models: [], error: (e as Error).message }; }
@@ -415,13 +440,18 @@ ipcMain.handle("ollama:start", async () => ({ ok: await startOllama() }));
 ipcMain.handle("ask", async (_e, req: AskRequest) => {
   answering?.abort(); // a new question cancels the one still streaming
   const ac = (answering = new AbortController());
+  const t0 = Date.now(); let chars = 0;
+  const feature = req.prompt ? "recap" : req.typed ? "ask_bar" : req.screenshot ? "screenshot_answer" : "answer";
   try {
     const { context, used } = answerContext(req);
-    const by = await streamAnswer({ ...req, context }, { settings: aiSettings(), key: getKey }, t => { if (!ac.signal.aborted) toOverlay("answer:chunk", t); }, ac.signal);
+    const by = await streamAnswer({ ...req, context }, { settings: aiSettings(), key: getKey }, t => { chars += t.length; if (!ac.signal.aborted) toOverlay("answer:chunk", t); }, ac.signal);
     if (req.screenshot) warmUp(true); // bring the text model (and resume) back so the next spoken answer is fast
+    if (interview) answersThisInterview++;
+    noteAi(feature, t0, true, chars, !!req.screenshot);
     return { ok: true, by, used };
   } catch (e) {
     if (ac.signal.aborted) return { ok: false, cancelled: true };
+    noteAi(feature, t0, false, chars, !!req.screenshot, "error");
     return { ok: false, error: (e as Error).message };
   }
 });
@@ -432,12 +462,15 @@ ipcMain.handle("ai:task", async (e, task: Task) => {
   tasking?.abort();
   const ac = (tasking = new AbortController());
   let text = "";
+  const t0 = Date.now();
   try {
     const by = await streamAnswer({ transcript: [], prompt: taskPrompt(task, aiSettings()) }, { settings: aiSettings(), key: getKey },
       t => { text += t; if (!ac.signal.aborted && !e.sender.isDestroyed()) e.sender.send("task:chunk", t); }, ac.signal);
     if (task.kind === "prep") updateSettings({ prep: text.trim() });
+    noteAi(`practice_${task.kind}`, t0, true, text.length);
     return { ok: true, by, text: text.trim() };
   } catch (err) {
+    if (!ac.signal.aborted) noteAi(`practice_${task.kind}`, t0, false, text.length, false, "error");
     return ac.signal.aborted ? { ok: false, cancelled: true } : { ok: false, error: (err as Error).message };
   }
 });
@@ -492,6 +525,8 @@ function cleanRun(r: PracticeRun): PracticeRun | null {
 ipcMain.handle("practice:record", (_e, run: PracticeRun) => {
   const clean = cleanRun(run);
   if (!clean) return false;
+  { const scored = clean.rounds.filter(r => typeof r.score === "number"); track("practice_completed", { questions: clean.rounds.length, mode: clean.mode,
+    ...(scored.length ? { score: Math.round((scored.reduce((a, r) => a + (r.score as number), 0) / scored.length) * 10) / 10 } : {}) }); }
   const all = readHistory().filter(x => x.id !== clean.id);
   all.push(clean);
   fs.mkdirSync(path.dirname(historyFile()), { recursive: true });
@@ -510,6 +545,7 @@ ipcMain.handle("practice:save", (_e, markdown: string, name?: string) => {
 });
 /** Saves a session as a PDF next to it (the page renders the Markdown; this prints it) and shows it in Finder. */
 ipcMain.handle("sessions:pdf", (_e, name: string, html: string) => wrap(async () => {
+  track("feature_used", { feature: "pdf_export" });
   const out = safeName(name).replace(/\.md$/, "") + ".pdf";
   const w = new BrowserWindow({ show: false, webPreferences: { javascript: false } });
   try {
@@ -704,11 +740,17 @@ function noteVersion() {
   const s = getSettings(), v = appVersion();
   if (s.lastRunVersion === v) return;
   if (s.lastRunVersion) justUpdated = { version: v, whatsNew: whatsNewUrl(v) };
+  if (s.lastRunVersion) track("update_installed", { from: s.lastRunVersion.slice(0, 20), to: v });
   updateSettings({ lastRunVersion: v });
 }
 ipcMain.handle("update:seen", () => { justUpdated = null; });
 ipcMain.handle("update:check", () => checkUpdates(true));
-ipcMain.handle("update:install", () => wrap(async () => {
+ipcMain.handle("update:install", async () => {
+  const out = await installUpdate();
+  if (!out.ok) track("update_failed", { to: update?.version ?? "?", reason: /permission|EACCES|EPERM/i.test(out.error) ? "permission" : /download|network|fetch|ENOTFOUND|timeout/i.test(out.error) ? "download" : /verify|signature|version/i.test(out.error) ? "verify" : "other" });
+  return out;
+});
+const installUpdate = () => wrap(async () => {
   if (!update) throw new Error("There's no update to install.");
   if (interview) throw new Error("Finish the interview first, then update.");
   const rel = update;
@@ -722,7 +764,7 @@ ipcMain.handle("update:install", () => wrap(async () => {
   const execPath = path.join(bundle, "Contents", "MacOS", path.basename(app.getPath("exe")));
   setTimeout(() => { app.relaunch({ execPath }); app.exit(0); }, 800);
   return { installed: rel.version };
-}));
+});
 
 ipcMain.handle("screenshot", async () => {
   const d = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
@@ -734,6 +776,7 @@ ipcMain.handle("screenshot", async () => {
     .finally(() => { if (fadeSelf && alive(overlay)) overlay.setOpacity(getSettings().opacity); });
   const src = srcs.find(s => s.display_id === String(d.id)) ?? srcs[0];
   if (!src) return null;
+  track("screenshot_taken", { provider: aiLabel(true).provider });
   // You'll ask about it next: load the vision model now. On most Macs it pushes the text model out of memory.
   if (getSettings().provider === "ollama") { warmed = ""; warmVision(getSettings()); }
   // 1600 px wide is plenty to read code, and smaller images make vision models answer faster.
@@ -749,6 +792,8 @@ app.whenReady().then(() => {
     const [src] = await desktopCapturer.getSources({ types: ["screen"] });
     cb(src ? { video: src, audio: "loopback" } : {});
   });
+  initTelemetry({ enabled: () => getSettings().shareUsage !== false, token: () => (getSettings().account ? getKey("library") : ""), version: appVersion() });
+  { const s = getSettings(); track("app_open", { arch: process.arch, ...aiLabel(), stt: s.stt, mode: s.mode }); }
   noteVersion();
   showHome();
   applyShortcuts();
