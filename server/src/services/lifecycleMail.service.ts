@@ -22,7 +22,7 @@ const transport = createMailTransport();
 export const RELEASE = {
   id: '1.7.0',
   // Not before this day (UTC), so a release that follows the last one closely doesn't mean two mails in a day.
-  sendFrom: '2026-12-05',
+  sendFrom: '2026-12-04',
   subject: 'New in Overlay: practise on the web for free, your readiness score, a weekly progress mail',
   items: [
     '<b>Practise on the web with free AI.</b> Signed in, the Practise page on overlayai.dev grades your answers with no key to set up, and they show up on your <b>Interviews</b> page next to your Mac practice.',
