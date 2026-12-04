@@ -121,6 +121,8 @@ export default function Admin() {
   const [autoHealth, setAutoHealth] = useState(false);
   const [open, setOpen] = useState<DetailRes | null>(null);
   const [gift, setGift] = useState("");
+  const [giftPlan, setGiftPlan] = useState<"pro" | "max">("pro");
+  const [giftMonths, setGiftMonths] = useState("1");
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
 
@@ -308,7 +310,7 @@ export default function Admin() {
               <h2>People</h2>
               <input className="adm-search" placeholder="Search name, email, handle or GitHub login" value={q} onChange={(e) => setQ(e.target.value)} />
             </div>
-            <Chips value={filter} onChange={setFilter} options={[["", "All"], ["active", "Active"], ["admins", "Admins"], ["pro", "Pro"], ["banned", "Banned"]]} />
+            <Chips value={filter} onChange={setFilter} options={[["", "All"], ["active", "Active"], ["admins", "Admins"], ["pro", "Pro & Max"], ["banned", "Banned"]]} />
             {!users ? <p className="adm-muted">Loading…</p> : users.items.length === 0 ? <p className="adm-muted">No one matches.</p> : (
               <>
                 <div className="adm-table-wrap">
@@ -457,7 +459,7 @@ export default function Admin() {
             <div className="adm-badges">
               <span className={`adm-pill ${d.deletedAt ? "bad" : "ok"}`}>{d.deletedAt ? "Banned" : "Active"}</span>
               <span className="adm-pill info">{d.role}</span>
-              <span className="adm-pill">{d.plan}</span>
+              <span className={`adm-pill ${d.plan === "free" ? "" : "warn"}`}>{d.plan === "max" ? "Max" : d.plan === "pro" ? "Pro" : "Free"}</span>
               {open.owner && <span className="adm-pill warn">owner</span>}
             </div>
 
@@ -473,6 +475,28 @@ export default function Admin() {
                 <input className="adm-search small" type="number" min={1} max={10000000} placeholder="Coins" value={gift} onChange={(e) => setGift(e.target.value)} aria-label="Coins to gift" />
                 <button className="adm-btn" disabled={busy || !gift}>🎁 Gift coins</button>
               </form>
+              <form className="adm-row" onSubmit={(e) => { e.preventDefault(); act({ action: "plan", plan: giftPlan, months: Number(giftMonths) }, `Give ${name(d)} Overlay ${giftPlan === "max" ? "Max" : "Pro"} ${giftMonths === "0" ? "forever" : `for ${giftMonths} month${giftMonths === "1" ? "" : "s"}`}?`); }}>
+                <select className="adm-search small" value={giftPlan} onChange={(e) => setGiftPlan(e.target.value as "pro" | "max")} aria-label="Plan to gift">
+                  <option value="pro">Pro</option>
+                  <option value="max">Max</option>
+                </select>
+                <select className="adm-search small" value={giftMonths} onChange={(e) => setGiftMonths(e.target.value)} aria-label="For how long">
+                  <option value="1">1 month</option>
+                  <option value="3">3 months</option>
+                  <option value="6">6 months</option>
+                  <option value="12">1 year</option>
+                  <option value="0">Forever</option>
+                </select>
+                <button className="adm-btn" disabled={busy}>🎁 Gift plan</button>
+              </form>
+              {d.plan !== "free" && (
+                <p className="adm-muted" style={{ margin: 0 }}>
+                  On <b>{d.plan === "max" ? "Max" : "Pro"}</b>
+                  {d.subscription?.status === "active" ? (d.subscription.currentPeriodEnd ? ` until ${fmt(d.subscription.currentPeriodEnd)}` : " with no end date") : ""}
+                  {d.subscription?.provider === "gift" ? " (gifted)" : d.subscription ? ` (${d.subscription.provider})` : ""}
+                  {" · "}<button type="button" className="adm-link" disabled={busy} onClick={() => act({ action: "plan", plan: "free" }, `Move ${name(d)} back to Free now?`)}>Move back to Free</button>
+                </p>
+              )}
               <div className="adm-row">
                 <button className="adm-ghost" disabled={busy} onClick={() => act({ role: d.role === "admin" ? "user" : "admin" })}>{d.role === "admin" ? "Remove admin role" : "Make admin"}</button>
                 {d.deletedAt
@@ -549,6 +573,7 @@ export default function Admin() {
         .adm-top { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 24px; padding: 14px clamp(16px, 4vw, 40px); background: rgba(245,246,248,.9); backdrop-filter: blur(10px); border-bottom: 1px solid var(--border); }
         .adm-brand { display: inline-flex; align-items: center; gap: 10px; font: 700 18px var(--font-display, inherit); color: var(--ink); text-decoration: none; flex: none; }
         .adm-brand img { border-radius: 7px; } .adm-brand span { color: var(--brand); font-weight: 600; }
+        .adm-link { border: 0; background: none; padding: 0; font: inherit; color: #2B45D4; text-decoration: underline; cursor: pointer; }
         .adm-tabs { display: flex; gap: 4px; padding: 4px; background: #ECEEF2; border-radius: 12px; overflow-x: auto; max-width: 100%; }
         .adm-tabs button { border: 0; background: transparent; padding: 8px 14px; border-radius: 9px; font: 600 14px inherit; color: var(--ink-2); cursor: pointer; white-space: nowrap; }
         .adm-tabs button[aria-selected="true"] { background: #fff; color: var(--ink); box-shadow: 0 1px 2px rgba(18,21,28,.08); }

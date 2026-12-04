@@ -167,7 +167,7 @@ export default function AppLayout({
           )}
           <div className="who">
             <b>{user.displayName || user.githubLogin}</b>
-            <span>Free Plan</span>
+            <span>{(me as { plan?: string } | null)?.plan === "max" ? "Max Plan" : (me as { plan?: string } | null)?.plan === "pro" ? "Pro Plan" : "Free Plan"}</span>
           </div>
           <button className="out" title="Sign out" onClick={handleLogout}>
             <svg className="ico sm" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>

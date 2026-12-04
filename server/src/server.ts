@@ -7,6 +7,7 @@ import { redis } from './lib/redis';
 import { runRetentionJob } from './jobs/retention.job';
 import { sendReviewRequests, sendReleaseMails, sendWeeklySummaries } from './services/lifecycleMail.service';
 import { runStatsRefreshJob } from './jobs/stats-refresh.job';
+import { expireDueGifts } from './services/plan.service';
 import { initRealtime } from './realtime/io';
 import { startContestWorkers, stopContestWorkers } from './jobs/contest.worker';
 import { ContestOpsService } from './services/contest/contest-ops.service';
@@ -24,6 +25,13 @@ export const startServer = async (app: Application) => {
 
   // Attach Socket.IO (live CodeContest rooms: presence, chat, leaderboard).
   initRealtime(server);
+
+  // ── Gifted plans: hourly, move anyone whose gift ran out back to Free ──
+  cron.schedule('7 * * * *', () => {
+    expireDueGifts()
+      .then((n) => n && logger.info(`[GiftExpiry] ${n} gifted plan(s) ended`))
+      .catch((err) => logger.error({ err }, '[GiftExpiry] failed'));
+  }, { timezone: 'UTC' });
 
   // ── Data-retention cron: daily at 02:00 UTC ──────────────────────────────
   // Purges notifications >90d, stale sessions, audit logs >180d,

@@ -1,5 +1,13 @@
 # Changelog
 
+## overlayai.dev (2026-12-04)
+
+- **Gift Pro or Max from admin.overlayai.dev.** Open a person → Actions → pick Pro or Max and how long (1, 3 or
+  6 months, a year, or forever) → Gift plan. They get a notification, the sidebar shows "Pro Plan" / "Max Plan",
+  and it goes back to Free by itself when the time is up (checked hourly and whenever they open the site). "Move
+  back to Free" takes it back early. Every change is in the audit trail.
+- New **Max** plan (includes everything in Pro). The Users filter "Pro & Max" lists both.
+
 ## 1.7.0 (2026-12-04)
 
 - **Auto-answer catches more questions.** It now finds the question at the end of a longer line ("That's great.

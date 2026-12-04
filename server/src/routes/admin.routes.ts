@@ -8,6 +8,7 @@ import { adminPrisma } from '../lib/prisma';
 import logger from '../lib/logger';
 import { setBanned } from '../lib/bans';
 import { revokeAllExtensionSessions } from '../services/extension-session.service';
+import { GIFT_PROVIDER } from '../services/plan.service';
 
 const router = Router();
 
@@ -111,7 +112,7 @@ router.get('/users', async (req: Request, res: Response) => {
   const search = q
     ? { OR: [{ email: { contains: q, mode: 'insensitive' as const } }, { handle: { contains: q, mode: 'insensitive' as const } }, { displayName: { contains: q, mode: 'insensitive' as const } }, { githubLogin: { contains: q, mode: 'insensitive' as const } }] }
     : {};
-  const segment = filter === 'admins' ? { role: 'admin' as const } : filter === 'pro' ? { plan: 'pro' as const }
+  const segment = filter === 'admins' ? { role: 'admin' as const } : filter === 'pro' ? { plan: { in: ['pro' as const, 'max' as const] } }
     : filter === 'banned' ? { deletedAt: { not: null } } : filter === 'active' ? { deletedAt: null } : {};
   const where = { ...segment, ...search };
   const [rows, total] = await Promise.all([adminPrisma.user.findMany({
@@ -175,6 +176,34 @@ router.patch('/users/:id', async (req: Request, res: Response) => {
     ]);
     audit(req, id, { gift: amount });
     res.json({ ok: true, coins: updated.coins }); return;
+  }
+
+  if (body.action === 'plan') {
+    const plan = String((body as { plan?: unknown }).plan);
+    const months = Math.floor(Number((body as { months?: unknown }).months ?? 0)); // 0 = forever
+    if (!['free', 'pro', 'max'].includes(plan)) { res.status(400).json({ error: 'Pick Free, Pro or Max.' }); return; }
+    if (!Number.isFinite(months) || months < 0 || months > 60) { res.status(400).json({ error: 'Pick a length of 0–60 months.' }); return; }
+    const now = new Date();
+    if (plan === 'free') {
+      // Take a gifted plan back. A paid subscription (if there ever is one) is left to its provider.
+      await adminPrisma.$transaction([
+        adminPrisma.user.update({ where: { id }, data: { plan: 'free' } }),
+        adminPrisma.subscription.updateMany({ where: { userId: id, provider: GIFT_PROVIDER, status: 'active' }, data: { status: 'canceled', canceledAt: now } }),
+      ]);
+      audit(req, id, { plan: 'free' });
+      res.json({ ok: true, plan: 'free' }); return;
+    }
+    const end = months > 0 ? new Date(now.getFullYear(), now.getMonth() + months, now.getDate(), now.getHours(), now.getMinutes()) : null;
+    const label = plan === 'max' ? 'Max' : 'Pro';
+    const length = months === 0 ? 'forever' : months === 1 ? 'for 1 month' : months === 12 ? 'for 1 year' : `for ${months} months`;
+    const sub = { provider: GIFT_PROVIDER, providerRef: `admin:${req.user!.userId}`, plan, status: 'active' as const, currentPeriodEnd: end, canceledAt: null, metadata: { giftedBy: req.user!.userId, months } };
+    await adminPrisma.$transaction([
+      adminPrisma.user.update({ where: { id }, data: { plan: plan as 'pro' | 'max' } }),
+      adminPrisma.subscription.upsert({ where: { userId: id }, create: { userId: id, ...sub }, update: sub }),
+      adminPrisma.notification.create({ data: { userId: id, type: 'system', title: `🎁 Overlay ${label} ${length}, from the Overlay team`, body: end ? `Enjoy every ${label} feature until ${end.toDateString()}.` : `Enjoy every ${label} feature. It doesn't expire.` } }),
+    ]);
+    audit(req, id, { plan, months, until: end?.toISOString() ?? 'forever' });
+    res.json({ ok: true, plan, until: end }); return;
   }
 
   if (body.action === 'ban' || body.action === 'unban') {
