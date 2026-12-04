@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.0.1 (2026-12-04)
+
+- **Week plans name the question.** Tasks say which question to redo by its words, such as "the question
+  'How did you make sure messages reached everyone…'", instead of "question 4".
+- Day titles in the week plan drop the stray full stop, and the pace stat in the review no longer wraps.
+
 ## 2.0.0 (2026-12-04)
 
 - **A two-person panel.** Choose **Panel** as the interviewer: Maya from HR opens and asks the behavioral
