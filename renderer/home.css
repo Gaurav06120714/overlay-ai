@@ -185,7 +185,7 @@ details summary { color: var(--text-2); cursor: pointer; }
 .verdict.good { background: var(--ok-tint); color: var(--ok); } .verdict.bad { background: var(--bad-tint); color: var(--bad); }
 .rstats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 16px 0 8px; }
 .rstat { background: var(--sunk); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; font-size: 12.5px; }
-.rstat b { font-size: 18px; }
+.rstat b { font-size: 18px; white-space: nowrap; }
 .rstar { color: var(--text-2); margin: 8px 0 12px; }
 .rq .rqhead { display: flex; gap: 12px; justify-content: space-between; align-items: baseline; }
 .rqscore { flex: 0 0 auto; font-weight: 700; font-variant-numeric: tabular-nums; padding: 1px 9px; border-radius: 99px; font-size: 12.5px; }

@@ -75,11 +75,19 @@ code, kbd, pre { font-family: var(--mono); font-variant-ligatures: none; }
 .text-link { font-weight: 600; font-size: 16px; display: inline-flex; align-items: center; gap: 8px; min-height: 48px; }
 
 /* ================= hero ================= */
-.hero { padding: var(--s8) 0 var(--s7); }
-.hero-grid { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 4fr); gap: var(--s7); align-items: end; }
-.hero h1 { font-size: clamp(44px, 6.6vw, 108px); line-height: 1.0; letter-spacing: -.035em; font-weight: 800; padding-bottom: .04em; }
+.hero { padding: var(--s7) 0 var(--s8); }
+.hero-grid { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: var(--s7); align-items: start; margin-top: var(--s6); }
+/* The headline spans the page so "Rehearse the interview." stays on one line on a laptop. */
+.hero h1 { font-size: clamp(42px, 6.4vw, 100px); line-height: 1.0; letter-spacing: -.035em; font-weight: 800; padding-bottom: .04em; }
 .hero h1 span { display: block; color: var(--muted); }
-.hero .lead { font-size: clamp(18px, 1.6vw, 20px); color: var(--ink-2); max-width: 34em; margin-top: var(--s5); }
+.hero .lead { font-size: clamp(18px, 1.6vw, 20px); color: var(--ink-2); max-width: 34em; }
+.hero-shot { margin-top: var(--s8); }
+.new-pill { display: inline-flex; align-items: center; gap: var(--s2); margin-bottom: var(--s5); padding: 5px 14px 5px 5px; border-radius: 999px; background: var(--sheet); border: 1px solid var(--line-2); color: var(--ink-2); font-size: 14px; text-decoration: none; }
+.new-pill b { padding: 3px 10px; border-radius: 999px; background: var(--accent-tint); color: var(--accent-deep); font-size: 13px; font-weight: 600; }
+.new-pill:hover { border-color: var(--accent); color: var(--ink); text-decoration: none; }
+.step-n { display: grid; place-items: center; width: 32px; height: 32px; margin-bottom: var(--s3); border-radius: 50%; background: var(--accent); color: #fff; font: 700 15px/1 var(--display); }
+.frame.flat { margin-top: 0; }
+.open-steps.tight { margin-top: var(--s6); }
 .hero .actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3) var(--s5); margin-top: var(--s6); }
 .facts { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line-2); }
 .facts li { padding: var(--s3) 0; border-bottom: 1px solid var(--line); font-size: 15px; color: var(--ink-2); display: flex; justify-content: space-between; gap: var(--s4); }

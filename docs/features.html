@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Features — Overlay</title>
-<meta name="description" content="Everything Overlay does: full-screen mock interviews with a spoken AI interviewer, practice rounds with scores, likely questions, and saved sessions with recaps, with offline or cloud AI.">
+<meta name="description" content="Everything Overlay does: full-screen mock interviews with a two-person panel that talks, an honest review with a stronger answer for every question, a 7-day plan, and practice rounds with scores, with offline or cloud AI.">
 <link rel="canonical" href="https://overlayai.dev/features">
 <meta property="og:url" content="https://overlayai.dev/features">
 <meta property="og:title" content="Features · Overlay">
-<meta property="og:description" content="Everything Overlay does: full-screen mock interviews with a spoken AI interviewer, practice rounds with scores, likely questions, and saved sessions with recaps, with offline or cloud AI.">
+<meta property="og:description" content="Everything Overlay does: full-screen mock interviews with a two-person panel that talks, an honest review with a stronger answer for every question, a 7-day plan, and practice rounds with scores, with offline or cloud AI.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Overlay">
 <meta property="og:image" content="https://overlayai.dev/og.png">
@@ -19,7 +19,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700;12..96,800&family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/site.css?v=4">
+<link rel="stylesheet" href="/site.css?v=5">
 <script src="/phone-gate.js"></script>
 <script src="/account.js?v=5" defer></script>
 <script src="/site.js?v=3" defer></script>
@@ -59,7 +59,7 @@
 <section class="section" id="use">
   <div class="wrap">
     <h2>A mock interview that feels like the real one.</h2>
-    <p class="lead">An AI interviewer talks to you, full screen, for 15, 30 or 45 minutes. It asks one question at a time, follows up on what you said, and keeps to the job you pasted.</p>
+    <p class="lead">A two-person panel talks to you, full screen, for 15, 30 or 45 minutes. They ask one question at a time, follow up on what you said, and keep to the job you pasted.</p>
 
     <div class="open-steps">
       <div>
@@ -72,17 +72,65 @@
       </div>
       <div>
         <h3>See how it went</h3>
-        <p>When the interviewer wraps up, the session opens with a summary: how long it ran, the questions you were asked, stronger answers and what to work on.</p>
+        <p>When the panel wraps up, your review writes itself: a score, hire or no hire, feedback on every answer and a plan for the week.</p>
       </div>
     </div>
 
+    <div class="frame"><img src="screenshots/6-panel-room.png" width="2400" height="1040" alt="The full-screen interview room: Daniel, the engineer, takes over from Maya and asks about the candidate's chat app while her answer is transcribed live" loading="lazy" decoding="async"></div>
+
     <ol class="timeline">
-      <li><span class="t">1</span><h3>Introduction</h3><p>"Tell me a bit about yourself."</p></li>
-      <li><span class="t">2</span><h3>Your experience</h3><p>Your resume and projects, with follow-ups on what you just said.</p></li>
-      <li><span class="t">3</span><h3>The role</h3><p>Questions on the skills the job description asks for.</p></li>
-      <li><span class="t">4</span><h3>Behavioral, then your questions</h3><p>How you work with people, then "Any questions for me?" and a proper close.</p></li>
+      <li><span class="t">1</span><h3>Introduction</h3><p>Maya from HR introduces the panel: "Tell us a bit about yourself."</p></li>
+      <li><span class="t">2</span><h3>Your experience</h3><p>Daniel, an engineer, takes over: your resume and projects, with follow-ups on what you just said.</p></li>
+      <li><span class="t">3</span><h3>The role</h3><p>Daniel asks about the skills the job description wants.</p></li>
+      <li><span class="t">4</span><h3>Behavioral, then your questions</h3><p>Maya asks how you work with people, then "Any questions for us?" and a proper close.</p></li>
     </ol>
-    <div class="timeline-sum"><b>The voices run on your Mac.</b><span>A natural voice model (about 160 MB, downloaded once) speaks each sentence as soon as it's written, and local whisper turns your answers into text. Leaving the window is noted in the session.</span></div>
+    <div class="timeline-sum"><b>The voices run on your Mac.</b><span>A natural voice model (about 160 MB, downloaded once) gives Maya and Daniel their own voices and speaks each sentence as soon as it's written; local whisper turns your answers into text. Prefer one interviewer? Pick Maya or Daniel alone.</span></div>
+  </div>
+</section>
+
+<!-- ================= the review ================= -->
+<section class="section" id="review">
+  <div class="wrap two">
+    <div>
+      <h2>An honest review of every answer.</h2>
+      <p class="lead">The moment the interview ends, the AI you chose reads every question and answer and writes your review. It's saved with the session, and any session exports as a PDF.</p>
+      <ul class="points">
+        <li>A score out of 100 and the panel's call, from strong hire to strong no hire, with the reason.</li>
+        <li>How you spoke, counted on your Mac: pace in words a minute, filler words, average answer length and very short answers.</li>
+        <li>How well your stories follow Situation, Task, Action, Result.</li>
+        <li><b>Retake weak questions</b> turns every answer scored 6 or lower into a practice run.</li>
+      </ul>
+    </div>
+    <div class="frame flat"><img src="screenshots/7-review.png" width="980" height="860" alt="A review: 65 out of 100, Hire, the reason, pace 167 words a minute, 2 filler words, 10 second average answer, 3 very short answers, and a Retake 3 weak questions button" loading="lazy" decoding="async"></div>
+  </div>
+</section>
+
+<section class="section" id="answers">
+  <div class="wrap two flip">
+    <div>
+      <h2>A stronger answer, in your own words.</h2>
+      <p class="lead">Every question gets a score out of 10, one thing you did well, the most important thing that was missing, and a stronger answer you could say in about 40 seconds.</p>
+      <ul class="points">
+        <li>Stronger answers use only what's in your resume and what you said. Where a detail would help but isn't known, you'll see a [placeholder] to fill in, never an invented project or number.</li>
+        <li>Each card says who asked, how long you spoke, and keeps what you actually said one click away.</li>
+      </ul>
+    </div>
+    <div class="frame flat"><img src="screenshots/8-answer-feedback.png" width="980" height="800" alt="Feedback on one answer: 6 out of 10, asked by Daniel, what went well, what was missing, and a stronger answer about Socket.IO and Redis pub/sub" loading="lazy" decoding="async"></div>
+  </div>
+</section>
+
+<section class="section" id="week">
+  <div class="wrap two">
+    <div>
+      <h2>A plan for the week after.</h2>
+      <p class="lead">Seven days of small tasks built on your weakest answers and the job description, ending with a full mock interview on day 7.</p>
+      <ul class="points">
+        <li>Tick tasks off in the session; Overlay remembers where you are.</li>
+        <li>Signed in, your latest score and plan show on <a href="/interviews">your Interviews page</a> on overlayai.dev.</li>
+        <li>A short Sunday email reminds you what's next while a plan is open. Turn it off in Settings.</li>
+      </ul>
+    </div>
+    <div class="frame flat"><img src="screenshots/9-week-plan.png" width="980" height="960" alt="Your week, 3 of 14 done: four days of tasks with checkboxes, some ticked and struck through" loading="lazy" decoding="async"></div>
   </div>
 </section>
 
@@ -132,22 +180,11 @@
   </div>
 </section>
 
-<!-- ================= sessions ================= -->
-<section class="section" id="sessions">
-  <div class="wrap">
-    <div class="two" style="align-items:end">
-      <h2>Every interview becomes a lesson.</h2>
-      <p class="lead" style="margin-top:0">When it ends, your review writes itself: a score out of 100 and hire or no hire, then for every answer what you did well, what was missing and a stronger answer built only from your resume. You see your pace and filler words, retake your weakest questions in one click, and get a 7-day plan to tick off. Any session exports as a PDF.</p>
-    </div>
-    <div class="frame"><img src="screenshots/5-session-recap.png" width="2080" height="1440" alt="Overlay's Sessions page showing a saved interview with its AI recap" loading="lazy" decoding="async"></div>
-  </div>
-</section>
-
 <!-- ================= features ================= -->
 <section class="section" id="features">
   <div class="wrap">
     <h2>Everything Overlay does.</h2>
-    <p class="lead">A Mac app for interview practice: a spoken mock interview, single-question drills, and a recap of what to work on.</p>
+    <p class="lead">A Mac app for interview practice: a spoken mock interview with a panel, single-question drills, and an honest review with a plan for the week.</p>
 
     <div class="fgroup">
       <h3>In the mock interview</h3>
@@ -166,7 +203,7 @@
       <div class="fcards three">
         <div class="fcard"><h4>Your profile</h4><p>Name, role, company, resume (PDF, Word, RTF, text) and the job description shape every answer.</p></div>
         <div class="fcard"><h4>Likely questions</h4><p>The 10 questions you're most likely to get, each with talking points from your resume.</p></div>
-        <div class="fcard"><h4>Mock interviews with scores</h4><p>An AI interviewer asks out loud; answer by speaking or typing and get a score, what to improve and a stronger answer.</p></div>
+        <div class="fcard"><h4>Practice with scores</h4><p>One question at a time, read out loud; answer by speaking or typing and get a score, what to improve and a stronger answer.</p></div>
         <div class="fcard"><h4>Progress over time</h4><p>A chart of your practice scores, your weakest interview type and one click to retry your lowest questions.</p></div>
         <div class="fcard"><h4>A review and a plan <span class="badge">New</span></h4><p>A score, hire or no hire, feedback on every answer, your pace and filler words, and a 7-day plan with checkboxes.</p></div>
         <div class="fcard"><h4>Synced to the web</h4><p>Sign in and your interviews, scores and week plan show on overlayai.dev, with a Sunday reminder of what's next.</p></div>
@@ -178,7 +215,7 @@
       <dl class="alsolist">
       <div><dt>Mic on only when it's needed</dt><dd>Only while it's your turn to answer. The interviewer's voice is never transcribed.</dd></div>
       <div><dt>A built-in Ollama manager</dt><dd>Install Ollama, download and choose models, and free up disk space without the Terminal.</dd></div>
-      <div><dt>Progress you can see</dt><dd>A chart of your practice scores over time, your weakest interview type, an answer timer, and one click to retry your lowest-scoring questions.</dd></div>
+      <div><dt>Sessions and PDFs</dt><dd>Every interview is saved on your Mac with its transcript, answers and review, and exports as a PDF.</dd></div>
       <div><dt>Always up to date</dt><dd>Overlay tells you when a new version is out and installs it in one click.</dd></div>
       <div><dt>Never loses an answer</dt><dd>The session is saved after every answer, so leaving early keeps everything you said.</dd></div>
       </dl>

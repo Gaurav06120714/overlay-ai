@@ -35,6 +35,14 @@ test("review: parseReview pads questions, clamps scores, maps loose verdicts and
   assert.equal(parseReview('{"verdict":"unknown","questions":[{"score":7}]}', meta, "x").verdict, "hire", "70 → hire, not 'no' inside 'unknown'");
   const byN = parseReview('{"questions":[{"n":2,"score":3,"wrong":"Too short."},{"n":3,"score":2}]}', meta, "x");
   assert.deepEqual(byN.questions.map(q => q.score), [null, 3, 2], "numbered entries land on their own answer even when one is skipped");
+  const named = parseReview('{"questions":[{"n":1,"score":5}],"roadmap":[{"focus":"f","tasks":["Redo question 2 out loud","Redo question 9"]}]}', meta, "x");
+  assert.deepEqual(named.roadmap[0].tasks, ['Redo the question "How did you scale it?" out loud', "Redo question 9"], "numbers become the question's words");
+  const greet = parseReview('{"questions":[{"n":1,"score":5}],"roadmap":[{"focus":"f","tasks":["Redo question 1"]}]}',
+    { ...meta, answers: [{ q: "Hi Asha, I'm Maya from HR. Could you start by telling us about yourself?", by: "Maya", a: "x", sec: 1 }] }, "x");
+  assert.equal(greet.roadmap[0].tasks[0], 'Redo the question "Could you start by telling us about yourself?"', "the greeting is dropped");
+  const two = parseReview('{"questions":[{"n":1,"score":5}],"roadmap":[{"focus":"f","tasks":["Redo question 1"]}]}',
+    { ...meta, answers: [{ q: "Tell me about a time you disagreed with a teammate. What happened?", by: "Maya", a: "x", sec: 1 }] }, "x");
+  assert.equal(two.roadmap[0].tasks[0], 'Redo the question "Tell me about a time you disagreed with…"', "a short follow-up keeps the whole question");
   assert.throws(() => parseReview("sorry, I can't", meta, "x"));
   assert.throws(() => parseReview("{}", meta, "x"), /empty/);
 });

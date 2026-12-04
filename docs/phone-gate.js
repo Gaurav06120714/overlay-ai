@@ -33,7 +33,7 @@
     gate.innerHTML = `
       <div class="logo"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="15" fill="#12151C"/><circle cx="32" cy="32" r="16" fill="none" stroke="#F5F6F8" stroke-width="3.5"/><path d="M32 16a16 16 0 0 0 0 32z" fill="#F5F6F8"/></svg>Overlay</div>
       <h1>Overlay is a Mac app.</h1>
-      <p>The interview copilot runs on your computer, next to your interview or call.</p>
+      <p>The mock interview panel runs full screen on your computer, and talks back.</p>
       <p>Open this link on your Mac to download it:</p>
       <div class="url">overlayai.dev</div>
       <div class="row"><button class="go" id="pg-copy">Copy link</button>${navigator.share ? '<button id="pg-share">Send to my Mac</button>' : ""}</div>

@@ -3,21 +3,21 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Overlay — free AI mock interviews for Mac, with an interviewer who talks</title>
-<meta name="description" content="Overlay is a free Mac app for mock interviews: paste the job description and an AI interviewer asks you questions out loud, full screen, from the role and your resume. You answer by speaking, then get a recap and what to work on. Free AI with no setup (Overlay cloud), offline with Ollama, or with your own Gemini, ChatGPT or Claude key.">
+<title>Overlay — free AI mock interviews for Mac, with a panel that talks</title>
+<meta name="description" content="Overlay is a free Mac app for mock interviews: paste the job description and a two-person AI panel asks you questions out loud, full screen, from the role and your resume. Then get a score, hire or no hire, a stronger answer for every question and a 7-day plan. Free AI with no setup (Overlay cloud), offline with Ollama, or with your own Gemini, ChatGPT or Claude key.">
 <meta name="keywords" content="AI mock interview, interview practice, mock interview Mac, AI interviewer voice, interview preparation, free AI, Ollama, whisper, free Mac app">
 <meta name="robots" content="index, follow, max-image-preview:large">
 <link rel="canonical" href="https://overlayai.dev/">
 <meta property="og:url" content="https://overlayai.dev/">
-<meta property="og:title" content="Overlay: rehearse with an interviewer who talks back">
-<meta property="og:description" content="Free Mac app for mock interviews. A spoken AI interviewer, questions from the job description and your resume, and a recap of what to work on.">
+<meta property="og:title" content="Overlay: rehearse with an interview panel that talks back">
+<meta property="og:description" content="Free Mac app for mock interviews. A spoken AI panel, questions from the job description and your resume, then an honest review and a plan for your week.">
 <meta property="og:image" content="https://overlayai.dev/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Overlay: rehearse with an interviewer who talks back">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Overlay: rehearse with an interviewer who talks back">
-<meta name="twitter:description" content="Free Mac app for mock interviews. A spoken AI interviewer, questions from the job description and your resume, and a recap of what to work on.">
+<meta name="twitter:title" content="Overlay: rehearse with an interview panel that talks back">
+<meta name="twitter:description" content="Free Mac app for mock interviews. A spoken AI panel, questions from the job description and your resume, then an honest review and a plan for your week.">
 <meta name="twitter:image" content="https://overlayai.dev/og.png">
 <script type="application/ld+json">
 {
@@ -27,10 +27,10 @@
       "@type": "SoftwareApplication",
       "name": "Overlay",
       "url": "https://overlayai.dev/",
-      "description": "Free AI mock interviews for Mac: a spoken AI interviewer asks questions from the job description and your resume, full screen, then gives a recap and what to work on.",
+      "description": "Free AI mock interviews for Mac: a spoken two-person AI panel asks questions from the job description and your resume, full screen, then gives a score, hire or no hire, feedback on every answer and a 7-day plan.",
       "applicationCategory": "EducationalApplication",
       "operatingSystem": "macOS 13 or later (Apple silicon)",
-      "softwareVersion": "1.9.0",
+      "softwareVersion": "2.0.0",
       "downloadUrl": "https://github.com/Gaurav06120714/overlay-ai/releases/latest/download/Overlay.dmg",
       "license": "https://github.com/Gaurav06120714/overlay-ai/blob/main/LICENSE",
       "copyrightHolder": { "@type": "Person", "name": "Gaurav" },
@@ -59,7 +59,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700;12..96,800&family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/site.css?v=4">
+<link rel="stylesheet" href="/site.css?v=5">
 <script src="/phone-gate.js"></script>
 <script src="/account.js?v=5" defer></script>
 <script src="/site.js?v=3" defer></script>
@@ -97,31 +97,91 @@
 <main id="main">
 <!-- ================= hero ================= -->
 <section class="hero">
-  <div class="wrap hero-grid">
-    <div>
-      <h1>Rehearse the interview. <span>Out loud.</span></h1>
-      <p class="lead">Overlay is a free Mac app for mock interviews. Paste the job description and an AI interviewer asks you questions out loud, full screen: about you, your resume, the role and how you work. You answer by speaking. Afterwards you get a recap and what to work on.</p>
-      <div class="actions">
-        <a class="btn btn-primary" href="/dashboard">Continue on the web <span aria-hidden="true">→</span></a>
-        <a class="text-link" href="/app">Practise interviews with AI</a>
+  <div class="wrap">
+    <a class="new-pill" href="/whats-new"><b>New in 2.0</b> An interview panel and an honest review <span aria-hidden="true">→</span></a>
+    <h1>Rehearse the interview. <span>Out loud.</span></h1>
+    <div class="hero-grid">
+      <div>
+        <p class="lead">Overlay is a free Mac app for mock interviews. Paste the job description and a two-person panel asks you questions out loud, full screen. When it ends you get a score, hire or no hire, a stronger answer for every question and a plan for the week.</p>
+        <div class="actions">
+          <a class="btn btn-primary" href="/download"><svg aria-hidden="true"><use href="#apple"/></svg>Download for Mac</a>
+          <a class="text-link" href="/app">Or practise in your browser</a>
+        </div>
+      </div>
+      <div>
+        <ul class="facts" aria-label="At a glance">
+          <li><b>Price</b><span>Free to use</span></li>
+          <li><b>AI</b><span>Free, no setup: Overlay cloud. Or offline with Ollama</span></li>
+          <li><b>Interviewers</b><span>Maya (HR) and Daniel (engineer)</span></li>
+          <li><b>Your data</b><span>Your answers stay on your Mac</span></li>
+          <li><b>Needs</b><span>macOS 13+, Apple silicon</span></li>
+        </ul>
+        <div class="install">
+          <label for="cmd">Or install from Terminal</label>
+          <div class="box"><code id="cmd">curl -fsSL https://raw.githubusercontent.com/Gaurav06120714/overlay-ai/main/install.sh | bash</code><button class="copy" id="copyCmd" type="button">Copy</button></div>
+        </div>
       </div>
     </div>
-    <div>
-      <ul class="facts" aria-label="At a glance">
-        <li><b>Price</b><span>Free to use</span></li>
-        <li><b>AI</b><span>Free, no setup: Overlay cloud. Or offline with Ollama</span></li>
-        <li><b>Voice</b><span>Natural voices that run on your Mac</span></li>
-        <li><b>Your data</b><span>Your answers stay on your Mac</span></li>
-        <li><b>Needs</b><span>macOS 13+, Apple silicon</span></li>
-      </ul>
-      <div class="install">
-        <label for="cmd">Or install from Terminal</label>
-        <div class="box"><code id="cmd">curl -fsSL https://raw.githubusercontent.com/Gaurav06120714/overlay-ai/main/install.sh | bash</code><button class="copy" id="copyCmd" type="button">Copy</button></div>
+    <div class="frame hero-shot"><img src="screenshots/6-panel-room.png" width="2400" height="1040" alt="Overlay's full-screen mock interview: Daniel, the engineer on the panel, takes over from Maya and asks about the candidate's chat app while her answer is transcribed live" fetchpriority="high" decoding="async"></div>
+  </div>
+</section>
+
+<!-- ================= how it works ================= -->
+<section class="section" aria-labelledby="how-h">
+  <div class="wrap">
+    <h2 id="how-h">Three steps. One honest review.</h2>
+    <div class="open-steps tight">
+      <div>
+        <span class="step-n">1</span>
+        <h3>Paste the job</h3>
+        <p>Add the job description and your resume, then pick 15, 30 or 45 minutes, a Friendly, Normal or Tough interviewer, and who asks: Maya, Daniel or the panel.</p>
+      </div>
+      <div>
+        <span class="step-n">2</span>
+        <h3>Talk to the panel</h3>
+        <p>Maya from HR opens and asks how you work; Daniel, an engineer, digs into your projects and the role. You answer out loud, full screen, like a real call.</p>
+      </div>
+      <div>
+        <span class="step-n">3</span>
+        <h3>Get your review</h3>
+        <p>A score out of 100, hire or no hire, feedback on every answer, how you spoke, and a 7-day plan to fix the weak spots before the real thing.</p>
       </div>
     </div>
   </div>
 </section>
 
+<!-- ================= the review ================= -->
+<section class="section" aria-labelledby="review-h">
+  <div class="wrap two">
+    <div>
+      <h2 id="review-h">An honest review, not a pat on the back.</h2>
+      <p class="lead">The moment the interview ends, Overlay reads every question and answer and tells you how it went.</p>
+      <ul class="points">
+        <li>A score out of 100 and the panel's call: strong hire, hire, no hire or strong no hire, with why.</li>
+        <li>For every answer, what you did well, what was missing and a stronger answer you could say, built only from your resume.</li>
+        <li>How you spoke: pace, filler words, average answer length and very short answers.</li>
+        <li>One click retakes your weakest questions as a practice run.</li>
+      </ul>
+    </div>
+    <div class="frame flat"><img src="screenshots/7-review.png" width="980" height="860" alt="A mock interview review: 65 out of 100, Hire, with pace, filler words, average answer length and a Retake 3 weak questions button" loading="lazy" decoding="async"></div>
+  </div>
+</section>
+
+<!-- ================= the week plan ================= -->
+<section class="section" aria-labelledby="week-h">
+  <div class="wrap two flip">
+    <div>
+      <h2 id="week-h">Then a plan for your week.</h2>
+      <p class="lead">Seven days of small tasks built on your weakest answers and the job, ending with a full mock interview.</p>
+      <ul class="points">
+        <li>Tick tasks off as you go; the plan remembers where you are.</li>
+        <li>Signed in, your score and plan show on <a href="/interviews">your Interviews page</a> on the web too.</li>
+        <li>A short Sunday email says what's next. Turn it off any time.</li>
+      </ul>
+    </div>
+    <div class="frame flat"><img src="screenshots/9-week-plan.png" width="980" height="960" alt="Your week, 3 of 14 done: Day 1 Project presentation, Day 2 Tech stack, Day 3 Database selection and Day 4 Dealing with disagreements, each with tasks to tick off" loading="lazy" decoding="async"></div>
+  </div>
+</section>
 
 <!-- ================= tour: one card per page ================= -->
 <section class="section tour" aria-labelledby="tour-h">
@@ -131,9 +191,15 @@
     <div class="tour-grid">
       <a class="tour-card" href="/features">
         <span class="tour-k">The Mac app</span>
-        <h3>An interviewer who talks back</h3>
-        <p>Full-screen mock interviews with a spoken AI interviewer, built from the job description and your resume, with follow-up questions and a recap.</p>
+        <h3>A panel that talks back</h3>
+        <p>Full-screen mock interviews with two spoken interviewers, built from the job description and your resume, then a review and a week plan.</p>
         <span class="tour-go">See all features →</span>
+      </a>
+      <a class="tour-card" href="/interviews">
+        <span class="tour-k">Your progress</span>
+        <h3>Scores and plans on the web</h3>
+        <p>Every mock interview and practice run from the app, your latest score and your week plan, in one place.</p>
+        <span class="tour-go">See your interviews →</span>
       </a>
       <a class="tour-card" href="/coding-hub">
         <span class="tour-k">On the web</span>
@@ -181,7 +247,7 @@
   <div class="wrap">
     <div class="foot-brand">
       <a class="logo" href="/"><svg aria-hidden="true"><use href="#mark"/></svg>Overlay</a>
-      <p>Mock interviews that talk back. A free Mac app, plus a coding hub on the web.</p>
+      <p>Mock interviews that talk back, then tell you how you did. A free Mac app, plus a coding hub on the web.</p>
     </div>
     <nav class="foot-col" aria-label="Product">
       <h3>Product</h3>

@@ -51,7 +51,7 @@ Rules:
 - "wrong": one sentence on the most important thing that was wrong or missing.
 - "better": the stronger answer itself, word for word as they could say it in about 40 seconds, in the first person (no "For example"). If they said nothing, write it as a template with [placeholders] for the facts only they know. Use only facts from their resume or their own answer; never invent employers, projects, numbers, dates or results. Where a detail would help but isn't known, write a placeholder in square brackets such as [project name] or [result].
 - Judge against the job description and the level of the role. An empty or off-topic answer scores 1-2. Be specific, not generic.
-- "roadmap": exactly 7 days for the coming week, built on this interview's weakest answers and the job description: each day a short focus and 2-3 concrete tasks (redo a named question out loud, study a named topic, prepare a named story). Day 7 is a full mock interview.
+- "roadmap": exactly 7 days for the coming week, built on this interview's weakest answers and the job description: each day a short focus and 2-3 concrete tasks (redo a named question out loud, study a named topic, prepare a named story). Name questions by their topic, such as "the teammate disagreement question", never by number. Day 7 is a full mock interview.
 - The candidate's words come from speech recognition and may contain mistakes; read them charitably.`;
 
 /** The prompt: who they are and the job, how they spoke, then every question with its answer. */
@@ -94,9 +94,17 @@ export function parseReview(text: string, meta: ReviewMeta, by: string, now = Da
   const scored = questions.map(q => q.score).filter((s): s is number => s != null);
   const score = num(j.score, 0, 100) ?? (scored.length ? Math.round((scored.reduce((x, y) => x + y, 0) / scored.length) * 10) : 0);
   const days = Array.isArray(j.roadmap) ? (j.roadmap as Record<string, unknown>[]) : [];
+  // Small models say "redo question 4"; a week later nobody remembers which one that was, so name it.
+  const named = (t: string) => t.replace(/\bquestion\s+(\d+)\b/gi, (m, n) => {
+    const full = meta.answers[Number(n) - 1]?.q;
+    if (!full) return m;
+    const last = full.replace(/^.*?(?:[.!]\s+)(?=\S[^.!]*\?\s*$)/, ""); // drop a greeting before the question…
+    const w = (last.split(/\s+/).length >= 5 ? last : full).split(/\s+/); // …unless that leaves only "What happened?"
+    return `the question "${w.slice(0, 8).join(" ")}${w.length > 8 ? "…" : ""}"`;
+  });
   const roadmap: RoadmapDay[] = days.slice(0, 7).map((d, i) => ({
-    day: i + 1, focus: str(d?.focus, 160) || `Day ${i + 1}`,
-    tasks: (Array.isArray(d?.tasks) ? (d.tasks as unknown[]) : []).map(t => str(t, 300)).filter(Boolean).slice(0, 4),
+    day: i + 1, focus: str(d?.focus, 160).replace(/\.$/, "") || `Day ${i + 1}`,
+    tasks: (Array.isArray(d?.tasks) ? (d.tasks as unknown[]) : []).map(t => named(str(t, 300))).filter(Boolean).slice(0, 4),
   })).filter(d => d.tasks.length);
   if (!scored.length && !roadmap.length) throw new Error("The AI's review came back empty. Try again.");
   return { score, verdict: verdictOf(j.verdict, score), why: str(j.why, 600), star: str(j.star, 600), questions, roadmap,
