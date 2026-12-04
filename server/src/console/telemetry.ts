@@ -77,12 +77,17 @@ export function serverEvent(name: (typeof EVENT_NAMES)[number], userId: string |
 // ── Daily activity (DAU/WAU/MAU, retention) ───────────────────────────────────
 const seenToday = new Map<string, string>(); // userId → yyyy-mm-dd already written by this process
 export function recordActivityDay(userId: string, req?: Request): void {
-  const day = new Date().toISOString().slice(0, 10);
-  if (seenToday.get(userId) === day) return;
-  seenToday.set(userId, day);
-  if (seenToday.size > 50_000) seenToday.clear();
-  const country = req ? countryOf(req) : null;
-  adminPrisma.$executeRaw`INSERT INTO user_activity_days ("userId", day, country) VALUES (${userId}, ${day}::date, ${country})
-    ON CONFLICT ("userId", day) DO NOTHING`.catch(() => seenToday.delete(userId));
-  if (country) adminPrisma.user.updateMany({ where: { id: userId, country: null }, data: { country } }).catch(() => {});
+  // Never throws: analytics must not be able to break the request it rides on (auth middleware calls this).
+  try {
+    const day = new Date().toISOString().slice(0, 10);
+    if (seenToday.get(userId) === day) return;
+    seenToday.set(userId, day);
+    if (seenToday.size > 50_000) seenToday.clear();
+    const country = req ? countryOf(req) : null;
+    Promise.resolve(adminPrisma.$executeRaw`INSERT INTO user_activity_days ("userId", day, country) VALUES (${userId}, ${day}::date, ${country})
+      ON CONFLICT ("userId", day) DO NOTHING`).catch(() => seenToday.delete(userId));
+    if (country) Promise.resolve(adminPrisma.user.updateMany({ where: { id: userId, country: null }, data: { country } })).catch(() => {});
+  } catch (err) {
+    logger.debug({ err }, 'activity day write failed');
+  }
 }

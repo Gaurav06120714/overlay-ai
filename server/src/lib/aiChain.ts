@@ -47,6 +47,14 @@ function noteFailure(id: string, provider: string, res: Response): void {
   if ([401, 402, 403].includes(res.status)) skipUntil.set(provider, now() + 10 * 60_000);
 }
 
+/** One provider attempt, for usage analytics (no message text). Set by the server at start-up. */
+export interface AiAttempt { provider: string; model: string; ok: boolean; latencyMs: number; tokensIn: number; tokensOut: number; errorCode: string | null; feature?: string; userId?: string | null }
+let observer: ((a: AiAttempt) => void) | null = null;
+export function setAiObserver(fn: ((a: AiAttempt) => void) | null): void { observer = fn; }
+function observe(a: AiAttempt): void { try { observer?.(a); } catch { /* analytics never breaks an answer */ } }
+const promptChars = (m: ChatMessage[]) => m.reduce((s, x) => s + x.content.length, 0);
+export interface AiMeta { feature?: string; userId?: string | null }
+
 export class ChainError extends Error {
   constructor(public tried: string[]) { super(`All free AI providers failed (${tried.join('; ')})`); }
 }
@@ -54,13 +62,16 @@ export class ChainError extends Error {
 /** One answer from the first provider that gives one. Never throws for a single provider's failure. */
 export async function chainComplete(
   messages: ChatMessage[],
-  opts: { maxTokens?: number; timeoutMs?: number; env?: Env; fetchFn?: typeof fetch } = {},
+  opts: { maxTokens?: number; timeoutMs?: number; env?: Env; fetchFn?: typeof fetch; meta?: AiMeta } = {},
 ): Promise<{ text: string; by: string }> {
   const f = opts.fetchFn ?? fetch;
   const tried: string[] = [];
   for (const { provider, model, key } of chainFromEnv(opts.env)) {
     const id = `${provider.name}/${model}`;
     if (skipped(id, provider.name)) { tried.push(`${id}: skipped`); continue; }
+    const t0 = Date.now();
+    const base = { provider: provider.name, model, feature: opts.meta?.feature, userId: opts.meta?.userId ?? null };
+    const fail = (code: string) => observe({ ...base, ok: false, latencyMs: Date.now() - t0, tokensIn: Math.ceil(promptChars(messages) / 4), tokensOut: 0, errorCode: code });
     try {
       const res = await f(`${provider.baseURL}/chat/completions`, {
         method: 'POST',
@@ -69,13 +80,17 @@ export async function chainComplete(
         body: JSON.stringify({ ...provider.extra, model, messages, max_tokens: Math.max(opts.maxTokens ?? 800, 1024) }),
         signal: AbortSignal.timeout(opts.timeoutMs ?? 15000),
       });
-      if (!res.ok) { noteFailure(id, provider.name, res); tried.push(`${id}: ${res.status}`); continue; }
-      const data = (await res.json()) as { choices?: { message?: { content?: string } }[] };
+      if (!res.ok) { noteFailure(id, provider.name, res); tried.push(`${id}: ${res.status}`); fail(`http_${res.status}`); continue; }
+      const data = (await res.json()) as { choices?: { message?: { content?: string } }[]; usage?: { prompt_tokens?: number; completion_tokens?: number } };
       const text = (data.choices?.[0]?.message?.content ?? '').trim();
-      if (!text) { tried.push(`${id}: empty`); continue; } // reasoning-only replies etc.
+      if (!text) { tried.push(`${id}: empty`); fail('empty'); continue; } // reasoning-only replies etc.
+      observe({ ...base, ok: true, latencyMs: Date.now() - t0, tokensIn: data.usage?.prompt_tokens ?? Math.ceil(promptChars(messages) / 4),
+        tokensOut: data.usage?.completion_tokens ?? Math.ceil(text.length / 4), errorCode: null });
       return { text, by: id };
     } catch (err) {
-      tried.push(`${id}: ${(err as Error).name === 'TimeoutError' ? 'timeout' : (err as Error).message}`);
+      const timeout = (err as Error).name === 'TimeoutError';
+      tried.push(`${id}: ${timeout ? 'timeout' : (err as Error).message}`);
+      fail(timeout ? 'timeout' : 'network');
     }
   }
   throw new ChainError(tried.length ? tried : ['no AI keys configured']);
@@ -112,7 +127,7 @@ async function* sseDeltas(body: ReadableStream<Uint8Array>): AsyncGenerator<stri
 export async function chainStream(
   messages: ChatMessage[],
   onText: (text: string, by: string) => void,
-  opts: { maxTokens?: number; timeoutMs?: number; env?: Env; fetchFn?: typeof fetch; signal?: AbortSignal } = {},
+  opts: { maxTokens?: number; timeoutMs?: number; env?: Env; fetchFn?: typeof fetch; signal?: AbortSignal; meta?: AiMeta } = {},
 ): Promise<{ by: string; cut?: boolean }> {
   const f = opts.fetchFn ?? fetch;
   const tried: string[] = [];
@@ -125,6 +140,9 @@ export async function chainStream(
     const whole = setTimeout(() => ctl.abort(), 90_000);
     opts.signal?.addEventListener('abort', () => ctl.abort(), { once: true });
     let started = false;
+    const t0 = Date.now(); let outChars = 0;
+    const base = { provider: provider.name, model, feature: opts.meta?.feature, userId: opts.meta?.userId ?? null, tokensIn: Math.ceil(promptChars(messages) / 4) };
+    const done = (ok: boolean, code: string | null) => observe({ ...base, ok, latencyMs: Date.now() - t0, tokensOut: Math.ceil(outChars / 4), errorCode: code });
     try {
       const res = await f(`${provider.baseURL}/chat/completions`, {
         method: 'POST',
@@ -132,16 +150,18 @@ export async function chainStream(
         body: JSON.stringify({ ...provider.extra, model, messages, stream: true, max_tokens: Math.max(opts.maxTokens ?? 800, 1024) }),
         signal: ctl.signal,
       });
-      if (!res.ok || !res.body) { noteFailure(id, provider.name, res); tried.push(`${id}: ${res.status}`); continue; }
+      if (!res.ok || !res.body) { noteFailure(id, provider.name, res); tried.push(`${id}: ${res.status}`); done(false, `http_${res.status}`); continue; }
       for await (const t of sseDeltas(res.body)) {
         if (!started) { started = true; clearTimeout(firstWord); }
+        outChars += t.length;
         onText(t, id);
       }
-      if (started) return { by: id };
-      tried.push(`${id}: empty`);
+      if (started) { done(true, null); return { by: id }; }
+      tried.push(`${id}: empty`); done(false, 'empty');
     } catch (err) {
-      if (started) return { by: id, cut: true };
+      if (started) { done(true, 'cut'); return { by: id, cut: true }; }
       tried.push(`${id}: ${ctl.signal.aborted ? 'timeout' : (err as Error).message}`);
+      done(false, opts.signal?.aborted ? 'cancelled' : ctl.signal.aborted ? 'timeout' : 'network');
     } finally {
       clearTimeout(firstWord); clearTimeout(whole);
     }

@@ -79,7 +79,7 @@ class MockProvider implements AiProvider {
 // ── Free hosted APIs (Groq, Gemini, OpenRouter, …) tried in turn: see lib/aiChain.ts ──
 class FreeChainProvider implements AiProvider {
   async complete(system: string, user: string, maxTokens: number): Promise<string> {
-    const { text, by } = await chainComplete([{ role: 'system', content: system }, { role: 'user', content: user }], { maxTokens });
+    const { text, by } = await chainComplete([{ role: 'system', content: system }, { role: 'user', content: user }], { maxTokens, meta: { feature: 'coach' } });
     logger.debug({ by }, 'AI answered');
     return text;
   }

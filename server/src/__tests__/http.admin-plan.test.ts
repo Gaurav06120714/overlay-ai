@@ -11,6 +11,8 @@ const db = vi.hoisted(() => ({
   },
   notification: { create: vi.fn((a: unknown) => ({ op: 'notif', a })) },
   auditLog: { create: vi.fn().mockResolvedValue({}) },
+  adminMember: { findUnique: vi.fn().mockResolvedValue(null) },
+  appSetting: { findUnique: vi.fn().mockResolvedValue(null) },
   $transaction: vi.fn().mockResolvedValue([]),
 }));
 vi.mock('../lib/prisma', () => ({ default: db, adminPrisma: db }));

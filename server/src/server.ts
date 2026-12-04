@@ -8,6 +8,10 @@ import { runRetentionJob } from './jobs/retention.job';
 import { sendReviewRequests, sendReleaseMails, sendWeeklySummaries } from './services/lifecycleMail.service';
 import { runStatsRefreshJob } from './jobs/stats-refresh.job';
 import { expireDueGifts } from './services/plan.service';
+import { trackJob, runHealthChecks, pruneMonitoring } from './console/monitor';
+import { deliverDueAnnouncements } from './console/announce';
+import { recordAiUsage } from './console/aiUsage';
+import { setAiObserver } from './lib/aiChain';
 import { initRealtime } from './realtime/io';
 import { startContestWorkers, stopContestWorkers } from './jobs/contest.worker';
 import { ContestOpsService } from './services/contest/contest-ops.service';
@@ -26,9 +30,27 @@ export const startServer = async (app: Application) => {
   // Attach Socket.IO (live CodeContest rooms: presence, chat, leaderboard).
   initRealtime(server);
 
+  // ── Admin control centre ──────────────────────────────────────────────────
+  // Every free-chain AI request → AI analytics (provider, model, timing, tokens; never the text).
+  setAiObserver((a) => recordAiUsage({ ...a, source: 'server' }));
+  // Scheduled announcements, every minute.
+  cron.schedule('* * * * *', () => {
+    trackJob('announcements', deliverDueAnnouncements).catch((err) => logger.error({ err }, '[Announcements] failed'));
+  }, { timezone: 'UTC' });
+  // Health monitor (database, Redis, API, coding platforms) + automatic incidents, every 5 minutes.
+  cron.schedule('*/5 * * * *', () => {
+    trackJob('health_checks', async () => { const r = await runHealthChecks(); return { checked: r.length, down: r.filter((x) => !x.ok).length }; })
+      .catch((err) => logger.error({ err }, '[HealthChecks] failed'));
+  }, { timezone: 'UTC' });
+  setTimeout(() => { runHealthChecks().catch(() => {}); }, 30_000).unref();
+  // Keep monitoring tables small, daily at 02:30 UTC.
+  cron.schedule('30 2 * * *', () => {
+    trackJob('prune_monitoring', pruneMonitoring).catch((err) => logger.error({ err }, '[PruneMonitoring] failed'));
+  }, { timezone: 'UTC' });
+
   // ── Gifted plans: hourly, move anyone whose gift ran out back to Free ──
   cron.schedule('7 * * * *', () => {
-    expireDueGifts()
+    trackJob('gift_expiry', expireDueGifts)
       .then((n) => n && logger.info(`[GiftExpiry] ${n} gifted plan(s) ended`))
       .catch((err) => logger.error({ err }, '[GiftExpiry] failed'));
   }, { timezone: 'UTC' });
@@ -37,7 +59,7 @@ export const startServer = async (app: Application) => {
   // Purges notifications >90d, stale sessions, audit logs >180d,
   // inactive-user stats snapshots, and GDPR hard-deletes (see jobs/retention.job.ts).
   cron.schedule('0 2 * * *', () => {
-    runRetentionJob().catch((err) =>
+    trackJob('retention', runRetentionJob).catch((err) =>
       logger.error({ err }, '[RetentionJob] Unhandled error in retention job'),
     );
   }, { timezone: 'UTC' });
@@ -47,7 +69,7 @@ export const startServer = async (app: Application) => {
   // Also the "new in Overlay" mail for the current RELEASE, to whoever hasn't had it yet.
   const releaseMails = () => sendReleaseMails().then((n) => n && logger.info({ n }, '[ReleaseMail] sent'));
   cron.schedule('0 15 * * *', () => {
-    sendReviewRequests().then((n) => n && logger.info({ n }, '[ReviewMail] sent'))
+    trackJob('review_mails', sendReviewRequests).then((n) => n && logger.info({ n }, '[ReviewMail] sent'))
       .catch((err) => logger.error({ err }, '[ReviewMail] failed'));
     // Then, on Sundays, "Your week in Overlay" to people who practised this week. One after the other, as both
     // count against the same daily mail budget.
@@ -72,7 +94,7 @@ export const startServer = async (app: Application) => {
   if (env.STATS_REFRESH_ENABLED === 'true') {
     if (cron.validate(env.STATS_REFRESH_CRON)) {
       cron.schedule(env.STATS_REFRESH_CRON, () => {
-        runStatsRefreshJob().catch((err) =>
+        trackJob('stats_refresh', runStatsRefreshJob).catch((err) =>
           logger.error({ err }, '[StatsRefreshJob] Unhandled error in stats-refresh job'),
         );
       }, { timezone: 'UTC' });

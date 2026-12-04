@@ -8,6 +8,8 @@ import { encryptToken } from '../lib/crypto';
 import { MailerService } from './mailer.service';
 import { sendLoginMail } from './lifecycleMail.service';
 import { Request } from 'express';
+import { countryOf } from '../console/telemetry';
+import { inspectLogin } from '../console/security';
 
 interface GitHubUserResponse {
   id: number;
@@ -498,9 +500,11 @@ export class AuthService {
   static recordAuth(userId: string, action: 'login' | 'logout', req: Request, metadata: Record<string, unknown> = {}): void {
     try {
       const ua = String(req.headers['user-agent'] || '').slice(0, 300);
+      const country = countryOf(req);
       Promise.resolve(adminPrisma.auditLog.create({
-        data: { userId, action, targetType: 'session', ip: req.ip || null, metadata: { ...metadata, userAgent: ua } },
-      })).catch((err) => logger.warn({ err, userId, action }, 'audit write failed'));
+        data: { userId, action, targetType: 'session', ip: req.ip || null, metadata: { ...metadata, userAgent: ua, ...(country ? { country } : {}) } },
+      })).then(() => { if (action === 'login') void inspectLogin(userId, req); })
+        .catch((err) => logger.warn({ err, userId, action }, 'audit write failed'));
     } catch (err) {
       logger.warn({ err, userId, action }, 'audit write failed');
     }

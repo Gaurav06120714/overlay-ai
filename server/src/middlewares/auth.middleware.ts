@@ -5,12 +5,14 @@ import { isExtensionTokenRevoked } from '../services/extension-session.service';
 import { isBanned } from '../lib/bans';
 import prisma from '../lib/prisma';
 import logger from '../lib/logger';
+import { recordActivityDay } from '../console/telemetry';
 
 // Throttled "last seen" heartbeat from authenticated API traffic → powers the
 // admin live-users view for users who aren't on a socket-connected page. In-memory
 // throttle (≤ 1 write/user/min) keeps it cheap; fire-and-forget so it never blocks.
 const lastTouch = new Map<string, number>();
-function touchLastSeen(userId: string): void {
+function touchLastSeen(userId: string, req?: Request): void {
+  recordActivityDay(userId, req); // one row per person per day (deduped in memory) → DAU / retention
   const now = Date.now();
   if (now - (lastTouch.get(userId) ?? 0) < 60_000) return;
   lastTouch.set(userId, now);
@@ -57,7 +59,7 @@ export const requireAuth = async (req: Request, res: Response, next: NextFunctio
       return;
     }
     req.user = decoded;
-    touchLastSeen(decoded.userId);
+    touchLastSeen(decoded.userId, req);
     // Run the rest of the request inside an RLS context so every Prisma
     // call automatically sets the PostgreSQL GUC for Row-Level Security.
     withRlsContext(decoded.userId, () => next());

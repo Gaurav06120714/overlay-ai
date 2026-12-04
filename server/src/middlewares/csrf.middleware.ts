@@ -15,7 +15,8 @@ import crypto from 'crypto';
  * impossible (403). These routes still receive the token cookie for later use.
  */
 // /api/analytics/track: page-view beacons (navigator.sendBeacon can't send the header; it only records a visit).
-const CSRF_EXEMPT_PREFIXES = ['/api/auth', '/api/health', '/api/analytics/track'];
+// /api/telemetry: anonymous analytics from the Mac app (no cookie session to protect).
+const CSRF_EXEMPT_PREFIXES = ['/api/auth', '/api/health', '/api/analytics/track', '/api/telemetry'];
 
 export function csrfMiddleware(req: Request, res: Response, next: NextFunction) {
   // 1. Ensure the client has a CSRF token

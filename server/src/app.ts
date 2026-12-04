@@ -27,6 +27,9 @@ import studyroomRoutes from './routes/studyroom.routes';
 import gameRoutes from './routes/game.routes';
 import analyticsRoutes from './routes/analytics.routes';
 import adminRoutes from './routes/admin.routes';
+import communityRoutes from './console/community.routes';
+import { metricsCollector } from './console/requestMetrics';
+import { maintenanceGate } from './console/maintenance';
 import { csrfMiddleware } from './middlewares/csrf.middleware';
 import { globalRateLimit } from './middlewares/rateLimit.middleware';
 import { metricsMiddleware, metricsHandler } from './lib/metrics';
@@ -91,6 +94,7 @@ export const createApp = (): Application => {
 
   // Metrics — record request duration/status, expose Prometheus scrape endpoint.
   app.use(metricsMiddleware);
+  app.use(metricsCollector); // per-minute API metrics for admin → Infrastructure
   app.get('/api/metrics', metricsHandler);
 
   // Health check (keep-alive target for UptimeRobot — prevents Render free-tier sleep).
@@ -119,6 +123,8 @@ export const createApp = (): Application => {
   // tighter caps on sensitive endpoints on top of this.
   app.use(globalRateLimit({ windowSec: 60, max: 300 }));
 
+  app.use(maintenanceGate);
+
   // Routes
   app.use('/api/auth', authRoutes);
   app.use('/api/platforms', platformRoutes);
@@ -140,6 +146,7 @@ export const createApp = (): Application => {
   app.use('/api/games', gameRoutes);
   app.use('/api/analytics', analyticsRoutes);
   app.use('/api/admin', adminRoutes);
+  app.use('/api', communityRoutes); // /telemetry, /config, /support, /feedback, /referrals, /coupons
 
   // Folded-in git-service (GitHub sync, "Path B"): its entire sub-app is mounted
   // under /gitapi so the whole product runs as ONE backend service (leaner free-tier
