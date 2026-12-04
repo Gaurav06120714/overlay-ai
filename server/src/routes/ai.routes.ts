@@ -53,12 +53,12 @@ router.post('/v1/chat/completions', chatMinute, chatDay, async (req: Request, re
           res.flushHeaders();
           res.write(chunk(model, { role: 'assistant', content: text }));
         } else res.write(chunk(model, { content: text }));
-      }, { maxTokens, timeoutMs: 20000, signal: gone.signal });
+      }, { maxTokens, timeoutMs: 20000, signal: gone.signal, meta: { feature: 'overlay_cloud', userId: req.user?.userId } });
       res.write(chunk(by, {}, 'stop'));
       res.end('data: [DONE]\n\n');
       return;
     }
-    const { text, by } = await chainComplete(messages, { maxTokens, timeoutMs: 20000 });
+    const { text, by } = await chainComplete(messages, { maxTokens, timeoutMs: 20000, meta: { feature: 'overlay_cloud', userId: req.user?.userId } });
     res.json({ id, object: 'chat.completion', model: by, choices: [{ index: 0, message: { role: 'assistant', content: text }, finish_reason: 'stop' }] });
   } catch (err) {
     if (res.headersSent) { res.end(); return; }
@@ -103,7 +103,7 @@ router.post('/tutor', tutorMinute, tutorDay, async (req: Request, res: Response)
     .filter(([, n]) => n > 0));
   const who = { name: u?.displayName || u?.handle || 'there', handle: u?.handle || 'you', solved };
   try {
-    const { text, by } = await chainComplete([{ role: 'system', content: tutorSystemPrompt(who) }, ...turns], { maxTokens: 900, timeoutMs: 20000 });
+    const { text, by } = await chainComplete([{ role: 'system', content: tutorSystemPrompt(who) }, ...turns], { maxTokens: 900, timeoutMs: 20000, meta: { feature: 'study_buddy', userId: req.user?.userId } });
     res.json({ reply: text, by });
   } catch {
     res.status(503).json({ error: 'Study Buddy is busy right now (all free AI services are at their limit). Try again in a minute.' });

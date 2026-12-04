@@ -13,6 +13,7 @@ import { signToken } from '../utils/jwt';
 import { sendOnce } from '../services/lifecycleMail.service';
 import { redis } from '../lib/redis';
 import prisma from '../lib/prisma';
+import { expireGiftIfDue } from '../services/plan.service';
 
 // Short-lived, single-use handoff codes for the mobile OAuth flow. The tokens are
 // stashed in Redis under a random code and returned only via an authenticated POST
@@ -209,11 +210,13 @@ export class AuthController {
     // Fetch the fresh user (including `plan`) so the client can gate Pro features.
     // req.user (the JWT payload) is only an id + claims; plan can change server-side.
     try {
+      await expireGiftIfDue(req.user!.userId).catch((err) => logger.warn({ err }, 'gift expiry check failed'));
       const user = await prisma.user.findUnique({
         where: { id: req.user!.userId },
         select: {
           id: true, handle: true, displayName: true, avatarUrl: true, email: true,
           githubLogin: true, role: true, plan: true, coins: true, selectedBadge: true,
+          subscription: { select: { status: true, provider: true, currentPeriodEnd: true } },
         },
       });
       if (!user) { res.status(404).json({ error: 'User not found' }); return; }

@@ -536,6 +536,7 @@ async function renderGeneral() {
   await refreshInfo();
   $("checkUpdates").checked = S.checkUpdates;
   $("syncSessions").checked = S.syncSessions;
+  $("shareUsage").checked = S.shareUsage !== false;
   showSync(await overlay.syncStatus());
   $("hiddenFromCapture").checked = S.hiddenFromCapture;
   $("showTray").checked = S.showTray;
@@ -601,6 +602,7 @@ $("signOut").onclick = async () => {
 $("openHub").onclick = () => overlay.openUrl(`${site}/dashboard`);
 $("openInterviews").onclick = e => { e.preventDefault(); overlay.openUrl(`${site}/interviews`); };
 $("syncSessions").onchange = () => set({ syncSessions: $("syncSessions").checked });
+$("shareUsage").onchange = () => set({ shareUsage: $("shareUsage").checked });
 function showSync(st) {
   $("syncState").textContent = !st ? "" : st.error ? `· Couldn't sync just now (${st.error}); it tries again later.` : `· Synced ${new Date(st.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`;
 }

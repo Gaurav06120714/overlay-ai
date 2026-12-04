@@ -20,6 +20,7 @@ enum UserRole {
 enum PlanType {
   free
   pro
+  max
 }
 
 enum OAuthProvider {
@@ -85,6 +86,7 @@ enum NotificationType {
 enum AuditAction {
   login
   logout
+  security
   connect
   disconnect
   authorize
@@ -102,6 +104,8 @@ model User {
   avatarUrl             String?
   role                  UserRole              @default(user)
   plan                  PlanType              @default(free)
+  betaTester            Boolean               @default(false)
+  country               String? // ISO-3166 alpha-2 from the request (CDN header or browser language), for analytics
   publicProfileEnabled  Boolean               @default(true)
   settings              Json                  @default("{}")
   createdAt             DateTime              @default(now())
@@ -291,17 +295,19 @@ model StatsSnapshot {
 }
 
 model Notification {
-  id        String           @id @default(cuid())
-  userId    String
-  type      NotificationType
-  title     String
-  body      String?
-  readAt    DateTime?
-  createdAt DateTime         @default(now())
-  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id             String           @id @default(cuid())
+  userId         String
+  type           NotificationType
+  title          String
+  body           String?
+  readAt         DateTime?
+  createdAt      DateTime         @default(now())
+  announcementId String? // set when this came from an admin announcement (delivery / read tracking)
+  user           User             @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, createdAt])
   @@index([userId, readAt])
+  @@index([announcementId])
   @@map("notifications")
 }
 
@@ -447,10 +453,20 @@ model Subscription {
 }
 
 model FeatureFlag {
-  key       String   @id // "sync_enabled" | "maintenance" | "ai_enabled" | per-platform toggles
-  enabled   Boolean  @default(true)
-  updatedBy String?
-  updatedAt DateTime @updatedAt
+  key            String    @id // e.g. "web_practice", "overlay_cloud_ai"
+  enabled        Boolean   @default(true)
+  description    String?
+  killSwitch     Boolean   @default(false) // emergency off: wins over every other rule
+  rolloutPercent Int       @default(100) // stable per-user bucket (0–100)
+  plans          String[]  @default([]) // [] = every plan; else "free" | "pro" | "max"
+  userIds        String[]  @default([]) // always on for these people (beta testers, staff)
+  betaOnly       Boolean   @default(false) // only users marked as beta testers (plus userIds)
+  clients        String[]  @default([]) // [] = everywhere; else "web" | "mac" | "extension"
+  startsAt       DateTime? // scheduled release
+  endsAt         DateTime?
+  updatedBy      String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
 
   @@map("feature_flags")
 }
@@ -1065,7 +1081,7 @@ model RoadmapProfile {
   activeSheet    String   @default("gfg_core") // e.g. gfg_core, striver_sde, neetcode_150
   prefLang       String   @default("python")
   level          String   @default("beginner") // beginner | intermediate | pro
-  unlockedLevels String[] @default([])          // levels cleared via gate test, e.g. ["pro"]
+  unlockedLevels String[] @default([]) // levels cleared via gate test, e.g. ["pro"]
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
@@ -1105,4 +1121,285 @@ model RoadmapProgress {
   @@unique([userId, itemKey])
   @@index([userId])
   @@map("roadmap_progress")
+}
+
+// ─── Admin control centre ──────────────────────────────────────────────────────
+// Tables below hold no relations to User on purpose (ids only): they are append-heavy and must never block a
+// user delete. Nothing here stores transcripts, audio, resumes, prompts, answers or API keys.
+
+enum AdminRole {
+  owner
+  super_admin
+  support
+  analyst
+  moderator
+}
+
+/// Staff accounts for admin.overlayai.dev. Owners also come from ADMIN_EMAILS (always owner, can't be removed here).
+model AdminMember {
+  userId      String    @id
+  role        AdminRole
+  totpSecret  String? // AES-GCM encrypted base32 secret ("cipher.iv" base64)
+  totpEnabled Boolean   @default(false)
+  addedBy     String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@map("admin_members")
+}
+
+/// Product usage events from the Mac app, the website and the server. props holds only whitelisted, non-content
+/// values (counts, durations, model names): see services/telemetry.service.ts.
+model ProductEvent {
+  id         BigInt   @id @default(autoincrement())
+  name       String
+  userId     String?
+  deviceId   String? // random per-install id (not a hardware id)
+  source     String // "mac" | "web" | "extension" | "server"
+  appVersion String?
+  osVersion  String?
+  country    String?
+  props      Json     @default("{}")
+  createdAt  DateTime @default(now())
+
+  @@index([name, createdAt])
+  @@index([createdAt])
+  @@index([userId, createdAt])
+  @@index([deviceId, createdAt])
+  @@map("product_events")
+}
+
+/// One row per person per active day: DAU/WAU/MAU and retention cohorts.
+model UserActivityDay {
+  userId  String
+  day     DateTime @db.Date
+  country String?
+
+  @@id([userId, day])
+  @@index([day])
+  @@map("user_activity_days")
+}
+
+/// One row per AI request (server's free chain and the Mac app's own providers). No prompt or answer text.
+model AiRequestLog {
+  id        BigInt   @id @default(autoincrement())
+  provider  String
+  model     String
+  source    String // "server" | "mac"
+  feature   String? // "answer" | "practice" | "tutor" | "coach" ...
+  userId    String?
+  ok        Boolean
+  latencyMs Int
+  tokensIn  Int      @default(0)
+  tokensOut Int      @default(0)
+  errorCode String?
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([provider, createdAt])
+  @@map("ai_request_logs")
+}
+
+/// Key → JSON settings changed from the console: "maintenance", "release", "security".
+model AppSetting {
+  key       String   @id
+  value     Json
+  updatedBy String?
+  updatedAt DateTime @updatedAt
+
+  @@map("app_settings")
+}
+
+model SupportTicket {
+  id              String          @id @default(cuid())
+  number          Int             @unique @default(autoincrement())
+  userId          String?
+  email           String?
+  subject         String
+  category        String          @default("support") // support | bug | billing | account | other
+  priority        String          @default("normal") // low | normal | high | urgent
+  status          String          @default("open") // open | pending | resolved | closed
+  assigneeId      String?
+  source          String          @default("web")
+  appVersion      String?
+  firstResponseAt DateTime?
+  resolvedAt      DateTime?
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+  messages        TicketMessage[]
+
+  @@index([status, priority])
+  @@index([userId])
+  @@index([assigneeId])
+  @@map("support_tickets")
+}
+
+model TicketMessage {
+  id          String             @id @default(cuid())
+  ticketId    String
+  authorId    String?
+  fromStaff   Boolean            @default(false)
+  internal    Boolean            @default(false) // staff-only note, never shown to the customer
+  body        String
+  createdAt   DateTime           @default(now())
+  ticket      SupportTicket      @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  attachments TicketAttachment[]
+
+  @@index([ticketId, createdAt])
+  @@map("ticket_messages")
+}
+
+model TicketAttachment {
+  id        String        @id @default(cuid())
+  messageId String
+  name      String
+  mime      String
+  size      Int
+  data      Bytes // capped at 3 MB, served only to the ticket owner and support staff
+  createdAt DateTime      @default(now())
+  message   TicketMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
+
+  @@map("ticket_attachments")
+}
+
+model Feedback {
+  id         String   @id @default(cuid())
+  userId     String?
+  kind       String // rating | feature | bug | other
+  rating     Int? // 1–5 for kind "rating"
+  title      String?
+  body       String
+  status     String   @default("new") // new | planned | in_progress | done | declined
+  votes      Int      @default(0)
+  source     String   @default("web")
+  appVersion String?
+  adminNote  String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([kind, status])
+  @@index([createdAt])
+  @@map("feedback")
+}
+
+model FeedbackVote {
+  feedbackId String
+  userId     String
+  createdAt  DateTime @default(now())
+
+  @@id([feedbackId, userId])
+  @@map("feedback_votes")
+}
+
+model Announcement {
+  id          String    @id @default(cuid())
+  title       String
+  body        String?
+  audience    String // all | free | pro | max | users
+  userIds     String[]  @default([])
+  status      String    @default("draft") // draft | scheduled | sent | canceled
+  scheduledAt DateTime?
+  sentAt      DateTime?
+  recipients  Int       @default(0)
+  createdBy   String?
+  createdAt   DateTime  @default(now())
+
+  @@index([status, scheduledAt])
+  @@map("announcements")
+}
+
+model ReferralCode {
+  code        String   @id
+  userId      String   @unique
+  rewardCoins Int      @default(500)
+  createdAt   DateTime @default(now())
+
+  @@map("referral_codes")
+}
+
+model Referral {
+  id          String    @id @default(cuid())
+  code        String
+  referrerId  String
+  referredId  String    @unique
+  status      String    @default("signed_up") // signed_up | converted | rewarded | flagged
+  flagReason  String?
+  ip          String?
+  createdAt   DateTime  @default(now())
+  convertedAt DateTime?
+
+  @@index([referrerId])
+  @@index([code])
+  @@map("referrals")
+}
+
+model Coupon {
+  code           String    @id
+  description    String?
+  kind           String // plan_days (grants Pro/Max for N days now) | percent | fixed (for checkout, when paid plans launch)
+  value          Int // days, percent, or minor units
+  plan           String? // "pro" | "max" for plan_days
+  maxRedemptions Int? // null = unlimited
+  perUserLimit   Int       @default(1)
+  redeemed       Int       @default(0)
+  active         Boolean   @default(true)
+  startsAt       DateTime?
+  expiresAt      DateTime?
+  createdBy      String?
+  createdAt      DateTime  @default(now())
+
+  @@map("coupons")
+}
+
+model CouponRedemption {
+  id        String   @id @default(cuid())
+  code      String
+  userId    String
+  ip        String?
+  createdAt DateTime @default(now())
+
+  @@index([code])
+  @@index([userId])
+  @@index([ip, createdAt])
+  @@map("coupon_redemptions")
+}
+
+model Incident {
+  id         String    @id @default(cuid())
+  title      String
+  component  String // api | database | redis | leetcode | codeforces | codechef | hackerrank | ...
+  severity   String    @default("minor") // minor | major | critical
+  status     String    @default("investigating") // investigating | identified | monitoring | resolved
+  auto       Boolean   @default(false) // opened by the health monitor
+  notes      String?
+  startedAt  DateTime  @default(now())
+  resolvedAt DateTime?
+
+  @@index([component, status])
+  @@index([startedAt])
+  @@map("incidents")
+}
+
+model HealthCheck {
+  id        BigInt   @id @default(autoincrement())
+  target    String
+  ok        Boolean
+  latencyMs Int
+  status    Int?
+  createdAt DateTime @default(now())
+
+  @@index([target, createdAt])
+  @@map("health_checks")
+}
+
+model JobRun {
+  id         BigInt   @id @default(autoincrement())
+  job        String
+  ok         Boolean
+  durationMs Int
+  info       Json     @default("{}")
+  startedAt  DateTime @default(now())
+
+  @@index([job, startedAt])
+  @@map("job_runs")
 }

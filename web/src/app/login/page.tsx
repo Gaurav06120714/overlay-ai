@@ -29,6 +29,8 @@ export default function Login() {
   const [googleError, setGoogleError] = useState("");
   const [moment, setMoment] = useState<{ phase: "signing" | "welcome"; name?: string } | null>(null);
   useEffect(() => {
+    // Invite links (/login?ref=CODE): remember the code; the app claims it once after sign-in.
+    try { const ref = new URLSearchParams(location.search).get("ref"); if (ref && /^[A-Za-z0-9]{4,20}$/.test(ref)) localStorage.setItem("overlay-ref", ref.toUpperCase()); } catch { /* storage off */ }
     // Wake the server early (best effort) so the sign-in call below doesn't wait on a cold start.
     fetch(`${API_URL}/health`, { cache: "no-store" }).catch(() => {});
     const signIn = async ({ credential }: { credential: string }, attempt = 0): Promise<void> => {
