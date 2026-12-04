@@ -7,7 +7,7 @@
   get coins when a friend joins) and redeem promo codes for free Pro or Max days.
 - A banner tells you when Overlay is in maintenance mode.
 
-## Mac app, next version
+## 1.7.1 (2026-12-04)
 
 - **Share anonymous usage stats** (General, on by default) sends counts and labels only (an interview
   started, how long it lasted, which model answered and how fast, the app and macOS version) plus crash
