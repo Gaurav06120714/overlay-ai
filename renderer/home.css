@@ -175,9 +175,33 @@ details summary { color: var(--text-2); cursor: pointer; }
 #updateClose { background: none; border: none; padding: 4px 8px; color: var(--text-2); }
 #updateClose:hover { background: rgba(18,21,28,0.06); }
 
+/* The review of a mock interview. */
+.review .rhead { display: flex; gap: 18px; align-items: center; }
+.review .rhead p { margin: 6px 0 0; color: var(--text-2); }
+.rscore { flex: 0 0 auto; width: 92px; height: 92px; border-radius: 50%; display: grid; place-content: center; text-align: center; border: 6px solid; }
+.rscore b { font-size: 30px; line-height: 1; } .rscore small { color: var(--muted); }
+.rscore.good { border-color: #8FD3AE; } .rscore.bad { border-color: #F0B7B1; }
+.verdict { display: inline-block; padding: 3px 12px; border-radius: 99px; font-weight: 700; font-size: 13px; }
+.verdict.good { background: var(--ok-tint); color: var(--ok); } .verdict.bad { background: var(--bad-tint); color: var(--bad); }
+.rstats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 16px 0 8px; }
+.rstat { background: var(--sunk); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; font-size: 12.5px; }
+.rstat b { font-size: 18px; }
+.rstar { color: var(--text-2); margin: 8px 0 12px; }
+.rq .rqhead { display: flex; gap: 12px; justify-content: space-between; align-items: baseline; }
+.rqscore { flex: 0 0 auto; font-weight: 700; font-variant-numeric: tabular-nums; padding: 1px 9px; border-radius: 99px; font-size: 12.5px; }
+.rqscore.good { background: var(--ok-tint); color: var(--ok); } .rqscore.mid { background: var(--warn-tint); color: var(--warn); } .rqscore.bad { background: var(--bad-tint); color: var(--bad); }
+.rqby { margin: 2px 0 8px; font-size: 12px; }
+.rwell { color: var(--ok); margin: 4px 0; } .rwrong { color: var(--bad); margin: 4px 0; }
+.rq details { margin-top: 6px; } .rq details p { margin: 6px 0 0 14px; }
+.roadmap { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+.rday { margin: 0; } .rday b { display: block; margin: 2px 0 8px; }
+.rday label.row { align-items: flex-start; font-size: 13px; } .rday input { margin-top: 3px; }
+.rday label.row:has(input:checked) span { text-decoration: line-through; color: var(--muted); }
+
 /* Narrow windows: stack the two-column cards (last in the file so it overrides the rules above). */
 @container (max-width: 700px) {
   .grid, .weak { grid-template-columns: 1fr; }
+  .rstats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .sessions { grid-template-columns: 200px 1fr; }
 }

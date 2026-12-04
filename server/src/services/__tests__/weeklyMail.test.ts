@@ -57,6 +57,19 @@ describe('weekly progress mail', () => {
     expect(weeklyMail([run('c', 9, 6, [])] as never, NOW)).toBeNull();
   });
 
+  it('reminds about an open week plan, even in a week with no practice', () => {
+    const roadmap = [
+      { day: 1, focus: 'Done day', tasks: ['x'], done: [true] },
+      { day: 2, focus: 'Tell <stories>', tasks: ['y', 'z'], done: [true, false] },
+    ];
+    const mock = { ...run('c', 9, null, [], 'interview'), review: { score: 60, verdict: 'no_hire', roadmap } };
+    const m = weeklyMail([mock] as never, NOW)!;
+    expect(m.details).toContainEqual(['Your plan', '2 of 3 tasks done']);
+    expect(render(m, 'Cy').html).toContain('day 2: <b>Tell &lt;stories&gt;</b>');
+    const finished = { ...mock, review: { ...mock.review, roadmap: [roadmap[0]] } };
+    expect(weeklyMail([finished] as never, NOW)).toBeNull();
+  });
+
   it('sends once a week, only to people who practised and want it', async () => {
     expect(await sendWeeklySummaries(NOW)).toBe(1);
     expect(h.sendMail).toHaveBeenCalledTimes(1);

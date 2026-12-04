@@ -18,6 +18,8 @@ export interface AskRequest {
   screenshot?: string | null;
   /** Replaces the interview prompt (used for the after-interview recap). */
   prompt?: { system: string; user: string };
+  /** Ask for a JSON reply (Ollama's JSON mode; other providers follow the prompt). */
+  json?: boolean;
   /** Set by the main process, never the page: the problem open in the browser and/or the user's own past solution. */
   context?: string;
   /** A question the candidate typed in the popup's ask bar (to the assistant, not from the interviewer). */
@@ -74,7 +76,7 @@ export const MAX_RESUME = 12000, MAX_JOB = 6000;
 const cap = (t: string, n: number) => (t.length > n ? `${t.slice(0, n)}\n[…trimmed]` : t);
 
 /** Who the user is, their resume and the job: the stable context every prompt starts with. */
-function contextOf(s: AiSettings): string {
+export function contextOf(s: AiSettings): string {
   const who = [s.name && `The user is ${s.name}.`, (s.role || s.company) && `They are interviewing for ${[s.role, s.company && `at ${s.company}`].filter(Boolean).join(" ")}.`].filter(Boolean).join(" ");
   return [who, s.resume && `User's resume:\n${cap(s.resume, MAX_RESUME)}`, s.practiceRecord, s.jobDescription && `Job description:\n${cap(s.jobDescription, MAX_JOB)}`].filter(Boolean).join("\n\n");
 }
@@ -183,8 +185,12 @@ export function taskPrompt(t: Task, s: AiSettings): { system: string; user: stri
 
 export type Difficulty = "friendly" | "normal" | "tough";
 export type Stage = "opening" | "resume" | "role" | "behavioral" | "their_questions" | "closing";
-export interface RoomTurn { who: "interviewer" | "candidate"; text: string }
-export interface RoomTask { turns: RoomTurn[]; elapsedMin: number; totalMin: number; difficulty: Difficulty; interviewer: string }
+export interface RoomTurn { who: "interviewer" | "candidate"; text: string; by?: string }
+/** `panel`: two interviewers, HR (opening, behavioral, their questions, closing) and an engineer (resume, role). */
+export interface RoomTask { turns: RoomTurn[]; elapsedMin: number; totalMin: number; difficulty: Difficulty; interviewer: string; panel?: { hr: string; tech: string } }
+
+/** Who asks in this stage: on a panel, the engineer takes the resume and role questions. */
+export const panelSpeaker = (stage: Stage, panel: { hr: string; tech: string }) => (stage === "resume" || stage === "role" ? panel.tech : panel.hr);
 
 const ASKED_THEIRS = /questions? for (me|us)\b/i;
 const NOTHING_ELSE = /^\W*(no\b|nope|nothing|not really|that'?s (all|it)|i'?m good|i think that'?s|no questions)/i;
@@ -228,9 +234,18 @@ export function roomPrompt(t: RoomTask, s: AiSettings): { system: string; user: 
   const stage = roomStage(t);
   const job = [s.role || "the role", s.company && `at ${s.company}`].filter(Boolean).join(" ");
   const left = Math.max(0, Math.round(t.totalMin - t.elapsedMin));
-  const convo = t.turns.slice(-24).map(x => `${x.who === "interviewer" ? "You" : "Candidate"}: ${x.text.trim() || "(said nothing for 30 seconds: check in kindly, offer to rephrase or move on)"}`).join("\n");
+  const label = (x: RoomTurn) => x.who === "candidate" ? "Candidate" : !t.panel || !x.by || x.by === t.interviewer ? "You" : x.by;
+  const convo = t.turns.slice(-24).map(x => `${label(x)}: ${x.text.trim() || "(said nothing for 30 seconds: check in kindly, offer to rephrase or move on)"}`).join("\n");
+  let who = `You are ${t.interviewer}, interviewing a candidate for ${job} in a live spoken mock interview.`;
+  let todo = STAGES[stage].replace("{total}", String(t.totalMin));
+  if (t.panel) {
+    const hr = t.interviewer === t.panel.hr, other = hr ? t.panel.tech : t.panel.hr;
+    who = `You are ${t.interviewer}, ${hr ? "the HR and hiring manager" : "a senior engineer on the team"}, on a two-person panel with ${other} (${hr ? "a senior engineer" : "HR and hiring manager"}), interviewing a candidate for ${job} in a live spoken mock interview. ${hr ? "You cover the introduction, behavioral questions, their questions and the close." : "You cover their resume, projects and the technical side of the role."}`;
+    if (stage === "opening") todo = `Open the interview: greet the candidate by first name, introduce yourself and ${other} by name and role, say this will take about ${t.totalMin} minutes, and ask them to tell you a little about themselves.`;
+    else if (t.turns.filter(x => x.who === "interviewer").at(-1)?.by !== t.interviewer) todo = `You're taking over from ${other}: say so in a few words, then: ${todo}`;
+  }
   return {
-    system: `You are ${t.interviewer}, interviewing a candidate for ${job} in a live spoken mock interview. ${DIFFICULTY[t.difficulty]}
+    system: `${who} ${DIFFICULTY[t.difficulty]}
 Talk like a real person on a call. Your reply is turned into speech, so:
 - Write only the words you say out loud: plain sentences, no Markdown, lists, emojis, labels or stage directions.
 - At most 3 short sentences and at most ONE question.
@@ -242,7 +257,7 @@ Talk like a real person on a call. Your reply is turned into speech, so:
     user: `${contextOf(s) || "No resume or job description was given."}
 
 ${convo ? `The interview so far:\n${convo}\n\n` : ""}About ${left} of ${t.totalMin} minutes left.
-What to do now: ${STAGES[stage].replace("{total}", String(t.totalMin))}
+What to do now: ${todo}
 Reply with your next turn only.`,
   };
 }
@@ -379,7 +394,7 @@ async function streamOllama(req: AskRequest, s: AiSettings, onText: (t: string) 
     method: "POST", signal,
     body: JSON.stringify({
       model, stream: true, keep_alive: "30m", // keep the model loaded so the next answer starts fast
-      options: OLLAMA_OPTIONS,
+      options: OLLAMA_OPTIONS, ...(req.json ? { format: "json" } : {}),
       messages: [{ role: "system", content: sysOf(req, s) }, { role: "user", content: userOf(req), images }],
     }),
   });

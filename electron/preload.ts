@@ -32,6 +32,10 @@ contextBridge.exposeInMainWorld("overlay", {
   roomPrepare: call("room:prepare"),
   roomTurn: call("room:turn"),
   roomSave: call("room:save"),
+  // the review after a mock interview
+  getReview: call("review:get"),
+  writeReview: call("review:write"),
+  checkRoadmap: call("review:check"),
   // resume
   pickResume: call("resume:pick"),
   readResumeFile: (file: File) => ipcRenderer.invoke("resume:read", webUtils.getPathForFile(file)),

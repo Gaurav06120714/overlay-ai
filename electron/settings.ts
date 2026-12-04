@@ -28,7 +28,7 @@ export interface Settings {
   /** Mock interview: how long, how hard, and the interviewer's voice. */
   roomMinutes: 15 | 30 | 45;
   roomDifficulty: "friendly" | "normal" | "tough";
-  roomVoice: "female" | "male";
+  roomVoice: "female" | "male" | "panel";
   /** "Likely questions" generated from the resume and job description (Markdown). Practice asks these first. */
   prep: string;
   /** Practice: read the interviewer's questions out loud. */

@@ -363,7 +363,7 @@ async function renderSessions(select) {
     a.dataset.name = s.name;
     list.append(a);
   }
-  if (select || current) openSession(select || current);
+  if (select || current) await openSession(select || current); // callers read currentReview right after
 }
 async function openSession(name) {
   if (name !== current) $("recapState").textContent = ""; // keep "✓ saved" when re-showing the same session
@@ -373,9 +373,79 @@ async function openSession(name) {
   if (current !== name) return; // another session was opened meanwhile: don't show this one over it
   if (!md) { $("sessionView").innerHTML = `<p class="muted">This session is gone.</p>`; $("sessionActions").hidden = true; return; }
   $("sessionActions").hidden = false;
+  const rf = await overlay.getReview(name);
+  if (current !== name) return;
+  currentReview = rf?.meta?.answers?.length ? rf : null;
+  $("recapBtn").textContent = !currentReview ? "AI recap" : currentReview.review ? "Rewrite review" : "Write my review";
+  if (currentReview) {
+    const body = md.split("\n## Recap\n")[0];
+    $("sessionView").innerHTML = (currentReview.review ? reviewView(currentReview)
+      : `<div class="card callSum"><b>Your review isn't written yet.</b><p class="muted">Press <b>Write my review</b> for a score, feedback on every answer and a plan for the week.</p></div>`) + renderMarkdown(body);
+    wireReview(name);
+    return;
+  }
   $("sessionView").innerHTML = summaryCard(name, md) + renderMarkdown(md);
   $("practiseCall")?.addEventListener("click", () => { go("practice"); startPractice(callSummary(name, md, mtimes[name]).questions); });
 }
+
+// ---- the review of a mock interview (review.ts writes it) ----
+let currentReview = null; // { meta, review?, done?, weak } of the open session
+const VERDICT = { strong_hire: "Strong hire", hire: "Hire", no_hire: "No hire", strong_no_hire: "Strong no hire" };
+function reviewView({ meta, review: r, done = [], weak = [] }) {
+  const s = r.stats, good = r.verdict === "hire" || r.verdict === "strong_hire";
+  const fill = s.topFillers.map(([w, n]) => `${esc(w)} ×${n}`).join(", ");
+  const stat = (label, value, note = "") => `<div class="rstat"><span class="muted">${label}</span><b>${value}</b>${note ? `<small class="muted">${note}</small>` : ""}</div>`;
+  const total = r.roadmap.reduce((t, d) => t + d.tasks.length, 0), ticked = done.flat().filter(Boolean).length;
+  return `<div class="card review">
+    <div class="rhead">
+      <div class="rscore ${good ? "good" : "bad"}"><b>${r.score}</b><small>/100</small></div>
+      <div><span class="verdict ${good ? "good" : "bad"}">${VERDICT[r.verdict]}</span><p>${esc(r.why)}</p></div>
+    </div>
+    <div class="rstats">
+      ${stat("Pace", s.wpm ? `${s.wpm} wpm` : "–", s.wpm ? (s.wpm < 110 ? "a bit slow" : s.wpm > 170 ? "a bit fast" : "good") : "")}
+      ${stat("Filler words", s.fillers, fill || "as transcribed")}
+      ${stat("Average answer", s.avgAnswerSec ? `${s.avgAnswerSec} s` : "–")}
+      ${stat("Very short answers", s.shortAnswers)}
+    </div>
+    ${r.star ? `<p class="rstar"><b>Stories (STAR):</b> ${esc(r.star)}</p>` : ""}
+    <div class="actions">${weak.length ? `<button id="retakeWeak" class="primary">Retake ${weak.length} weak question${weak.length === 1 ? "" : "s"}</button>` : ""}<span class="muted">${esc(r.by)}</span></div>
+  </div>
+  <h2>Question by question</h2>
+  ${r.questions.map((q, i) => `<div class="card rq">
+    <div class="rqhead"><b>${i + 1}. ${esc(meta.answers[i]?.q ?? "")}</b>${q.score != null ? `<span class="rqscore ${q.score >= 7 ? "good" : q.score >= 5 ? "mid" : "bad"}">${q.score}/10</span>` : ""}</div>
+    <p class="muted rqby">Asked by ${esc(meta.answers[i]?.by ?? "")}${meta.answers[i]?.sec ? ` · you spoke ${Math.round(meta.answers[i].sec)} s` : ""}</p>
+    ${q.well ? `<p class="rwell">✓ ${esc(q.well)}</p>` : ""}${q.wrong ? `<p class="rwrong">✗ ${esc(q.wrong)}</p>` : ""}
+    ${q.better ? `<details><summary>A stronger answer</summary><p>${esc(q.better)}</p></details>` : ""}
+    <details><summary>What you said</summary><p class="muted">${esc(meta.answers[i]?.a || "(no answer)")}</p></details>
+  </div>`).join("")}
+  ${r.roadmap.length ? `<h2>Your week <span class="muted" id="roadmapCount">${ticked} of ${total} done</span></h2>
+  <div class="roadmap">${r.roadmap.map((d, di) => `<div class="card rday"><div class="muted">Day ${d.day}</div><b>${esc(d.focus)}</b>
+    ${d.tasks.map((t, ti) => `<label class="row"><input type="checkbox" data-d="${di}" data-t="${ti}" ${done[di]?.[ti] ? "checked" : ""}> <span>${esc(t)}</span></label>`).join("")}</div>`).join("")}</div>` : ""}
+  <h2>Transcript</h2>`;
+}
+function wireReview(name) {
+  $("retakeWeak")?.addEventListener("click", () => { go("practice"); startPractice(currentReview.weak); });
+  $$(".rday input[type=checkbox]").forEach(cb => cb.onchange = async () => {
+    const d = Number(cb.dataset.d), t = Number(cb.dataset.t);
+    if (!(await overlay.checkRoadmap(name, d, t, cb.checked))) return;
+    (currentReview.done ??= [])[d] ??= []; currentReview.done[d][t] = cb.checked;
+    const all = $$(".rday input[type=checkbox]");
+    $("roadmapCount").textContent = `${[...all].filter(x => x.checked).length} of ${all.length} done`;
+  });
+}
+async function writeReview() {
+  const name = current;
+  $("recapBtn").disabled = true; $("recapState").textContent = `Writing your review of ${currentReview.meta.answers.length} answers…`;
+  reviewListener = n => { if (current === name) $("recapState").textContent = `Writing your review… ${n} characters`; };
+  const r = await overlay.writeReview(name);
+  reviewListener = null;
+  $("recapBtn").disabled = false;
+  if (current !== name) return;
+  $("recapState").textContent = r.ok ? `✓ saved · ${r.review.by}` : r.error;
+  if (r.ok) { await openSession(name); $("sessionView").parentElement.scrollTop = 0; }
+}
+let reviewListener = null;
+overlay.on("review:progress", n => reviewListener?.(n));
 /** The after-call card at the top of an interview: length, questions, what to work on, and practising them. */
 function summaryCard(name, md) {
   if (/ Practice\b/.test(name.replace(/^\d{4}-\d\d-\d\d \d\d-\d\d/, ""))) return "";
@@ -390,6 +460,7 @@ function summaryCard(name, md) {
 let recapText = "";
 $("recapBtn").onclick = async () => {
   if (!current) return;
+  if (currentReview) return writeReview();
   $("recapBtn").disabled = true; $("recapState").textContent = "Writing the recap…";
   const before = (await overlay.readSession(current)).split("\n## Recap\n")[0];
   recapText = "";
@@ -536,7 +607,8 @@ overlay.on("interview-ended", async file => {
   go("sessions");
   await renderSessions(file);
   const md = await overlay.readSession(file);
-  if (current === file && !md.includes("\n## Recap\n") && /^### \d+\.|\*\*Them:\*\*/m.test(md)) $("recapBtn").click();
+  // The review (or, for older sessions, the recap) writes itself.
+  if (current === file && (currentReview ? !currentReview.review : !md.includes("\n## Recap\n") && /^### \d+\.|\*\*Them:\*\*/m.test(md))) $("recapBtn").click();
 });
 overlay.on("settings-changed", s => { S = s; });
 overlay.on("go", name => go(name)); // the menu bar's "Start mock interview"

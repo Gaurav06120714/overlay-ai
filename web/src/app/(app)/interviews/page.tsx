@@ -8,10 +8,49 @@ import { apiFetch } from "@/utils/api";
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api";
 
 type Round = { question: string; score: number | null; seconds: number };
+type Review = {
+  score: number; verdict: string; why: string; wpm: number | null; fillers: number;
+  roadmap: { day: number; focus: string; tasks: string[]; done: boolean[] }[];
+};
 type Item = {
   id: string; kind: "practice" | "interview"; title: string; mode: string | null; startedAt: string;
   durationSec: number | null; questions: number; avgScore: number | null; rounds: Round[] | null; recap: string | null;
+  review?: Review | null;
 };
+const VERDICT: Record<string, string> = { strong_hire: "Strong hire", hire: "Hire", no_hire: "No hire", strong_no_hire: "Strong no hire" };
+
+/** The latest mock interview's review: its score and call, and the week's plan (ticked in Overlay for Mac). */
+function ThisWeek({ item }: { item: Item }) {
+  const r = item.review as Review;
+  const total = r.roadmap.reduce((t, d) => t + d.tasks.length, 0), done = r.roadmap.reduce((t, d) => t + d.done.filter(Boolean).length, 0);
+  const good = r.verdict === "hire" || r.verdict === "strong_hire";
+  return (
+    <section className="panel">
+      <h2 className="h">Your latest mock interview</h2>
+      <div style={{ display: "flex", gap: 16, alignItems: "center", flexWrap: "wrap", marginBottom: 12 }}>
+        <div style={{ fontSize: 30, fontWeight: 800 }}>{r.score}<span style={{ fontSize: 15, color: "var(--muted)" }}> / 100</span></div>
+        <span className="tag" style={{ color: good ? "#137A49" : "#B8322A" }}>{VERDICT[r.verdict] ?? r.verdict}</span>
+        <div style={{ flex: "1 1 260px", fontSize: 13.5, color: "var(--muted)" }}>{r.why}</div>
+      </div>
+      {r.roadmap.length > 0 && <>
+        <div style={{ fontWeight: 600, margin: "4px 0 8px" }}>Your week · {done} of {total} done <span style={{ fontWeight: 400, color: "var(--muted)", fontSize: 12.5 }}>(tick tasks in Overlay for Mac)</span></div>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(200px, 1fr))", gap: 10 }}>
+          {r.roadmap.map((d) => (
+            <div key={d.day} style={{ border: "1px solid var(--border)", borderRadius: 10, padding: "10px 12px", fontSize: 13 }}>
+              <div style={{ color: "var(--muted)", fontSize: 12 }}>Day {d.day}</div>
+              <div style={{ fontWeight: 600, margin: "2px 0 6px" }}>{d.focus}</div>
+              {d.tasks.map((t, j) => (
+                <div key={j} style={{ display: "flex", gap: 6, margin: "3px 0", color: d.done[j] ? "var(--muted)" : "inherit", textDecoration: d.done[j] ? "line-through" : "none" }}>
+                  <span aria-label={d.done[j] ? "done" : "to do"}>{d.done[j] ? "☑" : "☐"}</span><span>{t}</span>
+                </div>
+              ))}
+            </div>
+          ))}
+        </div>
+      </>}
+    </section>
+  );
+}
 
 const when = (iso: string) => new Date(iso).toLocaleString(undefined, { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" });
 const mins = (s: number) => (s < 60 ? `${s}s` : `${Math.round(s / 60)} min`);
@@ -115,6 +154,7 @@ export default function InterviewsPage() {
   const scored = practice.filter((p) => p.avgScore != null).slice(0, 10);
   const recent = scored.length ? Math.round((scored.reduce((t, p) => t + (p.avgScore as number), 0) / scored.length) * 10) / 10 : null;
   const answered = practice.reduce((t, p) => t + p.questions, 0);
+  const reviewed = (items || []).find((i) => i.review); // newest first
 
   return (
     <div style={{ maxWidth: 860, width: "100%", margin: "0 auto", display: "flex", flexDirection: "column", gap: 14 }}>
@@ -138,8 +178,9 @@ export default function InterviewsPage() {
           <div className="stats">
             <div className="stat"><div className="l">Average score, last {scored.length || 10} practice runs</div><div className="n">{recent ?? "—"}{recent != null && <span style={{ fontSize: 15, color: "var(--muted)" }}> / 10</span>}</div></div>
             <div className="stat"><div className="l">Practice questions answered</div><div className="n">{answered}</div><div className="d">in {practice.length} run{practice.length === 1 ? "" : "s"}</div></div>
-            <div className="stat"><div className="l">Real interviews</div><div className="n">{items.length - practice.length}</div></div>
+            <div className="stat"><div className="l">Mock interviews</div><div className="n">{items.length - practice.length}</div></div>
           </div>
+          {reviewed && <ThisWeek item={reviewed} />}
           <Weakest runs={practice} />
           <Trend runs={practice} />
           <section className="panel" style={{ padding: 0, overflow: "hidden" }}>
@@ -155,7 +196,8 @@ export default function InterviewsPage() {
                     </div>
                   </div>
                   {i.avgScore != null && <span className="tag">{i.avgScore}/10</span>}
-                  {i.kind === "interview" && i.recap && <span className="tag">Recap</span>}
+                  {i.review ? <span className="tag">{i.review.score}/100 · {VERDICT[i.review.verdict] ?? i.review.verdict}</span>
+                    : i.kind === "interview" && i.recap && <span className="tag">Recap</span>}
                   <span aria-hidden="true" style={{ color: "var(--faint)" }}>{open === i.id ? "▴" : "▾"}</span>
                 </button>
                 {open === i.id && (

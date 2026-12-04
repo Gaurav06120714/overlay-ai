@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { getSettings, updateSettings, setKey, getKey, keyStatus, KEY_NAMES, type Settings, type KeyName, type CloudPreset } from "./settings";
-import { streamAnswer, ollamaModels, cloudModels, cloudKeyName, warmOllama, unloadOllama, pullOllama, deleteOllama, ollamaStatus, installOllama, startOllama, taskPrompt, roomPrompt, roomStage, CLOUD, LANGUAGES, RECAP_SYSTEM, type Task, type RoomTask } from "./ai";
+import { streamAnswer, ollamaModels, cloudModels, cloudKeyName, warmOllama, unloadOllama, pullOllama, deleteOllama, ollamaStatus, installOllama, startOllama, taskPrompt, roomPrompt, roomStage, panelSpeaker, contextOf, CLOUD, LANGUAGES, RECAP_SYSTEM, type Task, type RoomTask } from "./ai";
 import { startLocalStt, stopLocalStt, pushFrame, flushLocalStt, localSttStatus, modelDir, downloadSpeechModel, installWhisper, modelToDownload } from "./stt";
 import { readResume, RESUME_TYPES } from "./resume";
 import { keepOnScreen } from "./geometry";
@@ -14,6 +14,7 @@ import { loadLibrary, type Library } from "./library";
 import { SITE, signInUrl, takeState, exchange, whoAmI, revoke } from "./account";
 import { collect, push, type SyncState } from "./sync";
 import { loadVoice, voiceReady, speak, Sentences, MODEL_MB, type VoiceName } from "./voice";
+import { reviewPrompt, parseReview, speakingStats, recapMarkdown, weakQuestions, type Review, type ReviewFile, type ReviewMeta } from "./review";
 
 app.setName("Overlay"); // keeps settings in ~/Library/Application Support/Overlay for dev and packaged builds
 
@@ -290,16 +291,23 @@ ipcMain.handle("voice:download", () => wrap(async () => {
   return {};
 }));
 /** A sample of a voice, for the main window's "Play sample" button. */
-ipcMain.handle("voice:sample", (_e, voice: VoiceName) => wrap(async () => {
+ipcMain.handle("voice:sample", (_e, voice: VoiceName | "panel") => wrap(async () => {
   await loadVoice(voiceDir(), f => toHome("progress", "voice", f, "")); // downloads it the first time
-  return { audio: await speak(voiceDir(), voice === "male" ? "Hi, I'm Daniel. I'll be your interviewer today." : "Hi, I'm Maya. I'll be your interviewer today.", voice) };
+  if (voice !== "panel") return { audio: await speak(voiceDir(), voice === "male" ? "Hi, I'm Daniel. I'll be your interviewer today." : "Hi, I'm Maya. I'll be your interviewer today.", voice) };
+  const a = await speak(voiceDir(), "Hi, I'm Maya from HR.", "female"), b = await speak(voiceDir(), "And I'm Daniel, an engineer on the team.", "male");
+  const both = new Float32Array(a.length + 7200 + b.length); // 0.3 s between them
+  both.set(a); both.set(b, a.length + 7200);
+  return { audio: both };
 }));
 
 const INTERVIEWER: Record<VoiceName, string> = { female: "Maya", male: "Daniel" };
+const PANEL = { hr: INTERVIEWER.female, tech: INTERVIEWER.male };
+const voiceOf = (name: string): VoiceName => (name === INTERVIEWER.male ? "male" : "female");
 ipcMain.handle("room:config", () => {
   const s = getSettings();
   return { name: s.name, role: s.role, company: s.company, minutes: s.roomMinutes, difficulty: s.roomDifficulty, voice: s.roomVoice,
-    interviewer: INTERVIEWER[s.roomVoice] ?? "Maya", started: interview?.started ?? Date.now() };
+    interviewer: s.roomVoice === "panel" ? `${PANEL.hr} and ${PANEL.tech}` : INTERVIEWER[s.roomVoice] ?? "Maya",
+    panel: s.roomVoice === "panel" ? PANEL : null, started: interview?.started ?? Date.now() };
 });
 /** Gets the room ready: the voice model in memory and whisper listening. */
 ipcMain.handle("room:prepare", e => wrap(async () => {
@@ -320,10 +328,12 @@ ipcMain.handle("room:turn", async (_e, t: Pick<RoomTask, "turns" | "elapsedMin">
   answering?.abort();
   const ac = (answering = new AbortController());
   const s = getSettings();
-  const voice: VoiceName = s.roomVoice === "male" ? "male" : "female";
-  const task: RoomTask = { turns: (t.turns ?? []).slice(-60).map(x => ({ who: x.who === "candidate" ? "candidate" : "interviewer", text: String(x.text).slice(0, 4000) })),
-    elapsedMin: Number(t.elapsedMin) || 0, totalMin: s.roomMinutes, difficulty: s.roomDifficulty, interviewer: INTERVIEWER[voice] };
+  const panel = s.roomVoice === "panel" ? PANEL : undefined;
+  const task: RoomTask = { turns: (t.turns ?? []).slice(-60).map(x => ({ who: x.who === "candidate" ? "candidate" : "interviewer", text: String(x.text).slice(0, 4000), by: typeof x.by === "string" ? x.by.slice(0, 40) : undefined })),
+    elapsedMin: Number(t.elapsedMin) || 0, totalMin: s.roomMinutes, difficulty: s.roomDifficulty, interviewer: "", panel };
   const stage = roomStage(task);
+  task.interviewer = panel ? panelSpeaker(stage, panel) : INTERVIEWER[s.roomVoice === "male" ? "male" : "female"];
+  const voice = voiceOf(task.interviewer), speaker = task.interviewer;
   const t0 = Date.now(); let text = "";
   let chain: Promise<void> = Promise.resolve();
   const sentences = new Sentences(raw => {
@@ -333,7 +343,7 @@ ipcMain.handle("room:turn", async (_e, t: Pick<RoomTask, "turns" | "elapsedMin">
       if (ac.signal.aborted) return;
       let audio: Float32Array | null = null;
       try { audio = await speak(voiceDir(), line, voice); } catch (err) { console.warn("[voice]", (err as Error).message); } // the room falls back to the system voice
-      if (!ac.signal.aborted) toRoom("room:say", line, audio);
+      if (!ac.signal.aborted) toRoom("room:say", line, audio, speaker);
     });
   });
   try {
@@ -343,17 +353,76 @@ ipcMain.handle("room:turn", async (_e, t: Pick<RoomTask, "turns" | "elapsedMin">
     await chain;
     if (interview) answersThisInterview++;
     noteAi("mock_interview", t0, true, text.length);
-    return { ok: true, by, stage, text: speakable(text.replace(/\s+/g, " ")) };
+    return { ok: true, by, stage, speaker, text: speakable(text.replace(/\s+/g, " ")) };
   } catch (err) {
     if (ac.signal.aborted) return { ok: false, cancelled: true };
     noteAi("mock_interview", t0, false, text.length, "error");
     return { ok: false, error: (err as Error).message };
   }
 });
-ipcMain.handle("room:save", (_e, markdown: string) => {
+ipcMain.handle("room:save", (_e, markdown: string, meta?: ReviewMeta) => {
   if (!interview) return;
   fs.mkdirSync(sessionsDir(), { recursive: true });
-  fs.writeFileSync(path.join(sessionsDir(), interview.file), String(markdown));
+  const file = path.join(sessionsDir(), interview.file);
+  fs.writeFileSync(file, String(markdown));
+  if (meta && Array.isArray(meta.answers)) writeReviewFile(file, { ...readReviewFile(file), meta: cleanMeta(meta) });
+});
+
+// The review data lives next to the session: "<session>.review.json" (see review.ts).
+const reviewPath = (mdFile: string) => mdFile.replace(/\.md$/, ".review.json");
+const readReviewFile = (mdFile: string): ReviewFile | null => { try { return JSON.parse(fs.readFileSync(reviewPath(mdFile), "utf8")); } catch { return null; } };
+const writeReviewFile = (mdFile: string, r: ReviewFile) => fs.writeFileSync(reviewPath(mdFile), JSON.stringify(r, null, 1));
+/** Only well-formed, size-limited fields from the page: this is written to disk. */
+function cleanMeta(m: ReviewMeta): ReviewMeta {
+  const n = (v: unknown, max: number) => (typeof v === "number" && Number.isFinite(v) ? Math.max(0, Math.min(max, v)) : 0);
+  return {
+    minutes: n(m.minutes, 120), difficulty: String(m.difficulty ?? "").slice(0, 20), voice: String(m.voice ?? "").slice(0, 20),
+    leftRoom: n(m.leftRoom, 1000), elapsedSec: n(m.elapsedSec, 86400),
+    answers: m.answers.slice(0, 60).map(a => ({ q: String(a?.q ?? "").slice(0, 2000), by: String(a?.by ?? "").slice(0, 40), a: String(a?.a ?? "").slice(0, 8000), sec: n(a?.sec, 3600) })),
+  };
+}
+
+/** The review file of a session, plus the questions worth practising again. Null for sessions without one. */
+ipcMain.handle("review:get", (_e, name: string) => {
+  const r = readReviewFile(safeName(name));
+  return r ? { ...r, weak: r.review ? weakQuestions(r.review, r.meta) : [] } : null;
+});
+/** Writes the review: the AI's JSON debrief (one retry if it isn't readable), saved with the speaking stats. The
+ *  session's "## Recap" is written from it too, so the summary card, sync and the website keep working. */
+ipcMain.handle("review:write", (_e, name: string) => wrap(async () => {
+  const file = safeName(name);
+  const rf = readReviewFile(file);
+  if (!rf?.meta.answers.length) throw new Error("This interview has no answers to review.");
+  const prompt = reviewPrompt(rf.meta, contextOf(aiSettings()), speakingStats(rf.meta.answers));
+  const t0 = Date.now();
+  let review: Review | null = null, lastErr: Error | null = null;
+  for (let attempt = 0; attempt < 2 && !review; attempt++) {
+    let text = "";
+    try {
+      const by = await streamAnswer({ transcript: [], prompt, json: true }, { settings: aiSettings(), key: getKey },
+        t => { text += t; toHome("review:progress", text.length); }, new AbortController().signal);
+      review = parseReview(text, rf.meta, by);
+    } catch (e) { lastErr = e as Error; }
+  }
+  noteAi("review", t0, !!review, 0, review ? undefined : "error");
+  if (!review) throw lastErr ?? new Error("The review failed.");
+  writeReviewFile(file, { ...rf, review, done: review.roadmap.map(d => d.tasks.map(() => false)) });
+  const { atime, mtime } = fs.statSync(file); // kept: the last save is when the call ended
+  const md = fs.readFileSync(file, "utf8").split("\n## Recap\n")[0];
+  fs.writeFileSync(file, `${md.trimEnd()}\n\n## Recap\n_${review.by}_\n\n${recapMarkdown(review, rf.meta)}\n`);
+  fs.utimesSync(file, atime, mtime);
+  track("feature_used", { feature: "review", score: review.score, verdict: review.verdict });
+  scheduleSync();
+  return { review, weak: weakQuestions(review, rf.meta) };
+}));
+/** Ticks a roadmap task. */
+ipcMain.handle("review:check", (_e, name: string, day: number, task: number, on: boolean) => {
+  const file = safeName(name), rf = readReviewFile(file);
+  if (!rf?.review || !rf.done?.[day] || typeof rf.done[day][task] !== "boolean") return false;
+  rf.done[day][task] = !!on;
+  writeReviewFile(file, rf);
+  scheduleSync();
+  return true;
 });
 
 // ================= IPC: resume =================
@@ -486,7 +555,11 @@ ipcMain.handle("sessions:pdf", (_e, name: string, html: string) => wrap(async ()
 }));
 ipcMain.handle("sessions:read",(_e, name: string) => { try { return fs.readFileSync(safeName(name), "utf8"); } catch { return ""; } });
 ipcMain.handle("sessions:reveal", (_e, name: string) => { try { shell.showItemInFolder(safeName(name)); } catch { /* not a session */ } });
-ipcMain.handle("sessions:trash", (_e, name: string) => shell.trashItem(safeName(name))); // to the Trash, so it can be restored
+ipcMain.handle("sessions:trash", async (_e, name: string) => { // to the Trash, so it can be restored
+  const file = safeName(name);
+  if (fs.existsSync(reviewPath(file))) await shell.trashItem(reviewPath(file));
+  await shell.trashItem(file);
+});
 ipcMain.handle("sessions:recap", async (_e, name: string) => {
   const file = safeName(name);
   const full = fs.readFileSync(file, "utf8").split("\n## Recap\n")[0];

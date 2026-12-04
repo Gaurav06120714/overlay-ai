@@ -9,6 +9,22 @@ export interface SyncItem {
   clientId: string; kind: "practice" | "interview"; title: string; mode?: string | null; startedAt: number;
   durationSec?: number | null; questions: number; avgScore?: number | null;
   rounds?: { question: string; score: number | null; seconds: number }[] | null; recap?: string | null;
+  review?: SyncReview | null;
+}
+/** A mock interview's review, for the website and the Sunday reminder: the score, the call and the week's plan. */
+export interface SyncReview {
+  score: number; verdict: string; why: string; wpm: number | null; fillers: number;
+  roadmap: { day: number; focus: string; tasks: string[]; done: boolean[] }[];
+}
+
+/** The review file next to a session (review.ts) → what the website gets. Null without a written review. */
+export function syncReview(file: { review?: { score: number; verdict: string; why: string; stats: { wpm: number | null; fillers: number }; roadmap: { day: number; focus: string; tasks: string[] }[] }; done?: boolean[][] } | null): SyncReview | null {
+  const r = file?.review;
+  if (!r) return null;
+  return {
+    score: r.score, verdict: r.verdict, why: r.why.slice(0, 600), wpm: r.stats.wpm, fillers: r.stats.fillers,
+    roadmap: r.roadmap.slice(0, 7).map((d, i) => ({ day: d.day, focus: d.focus.slice(0, 160), tasks: d.tasks.slice(0, 4).map(t => t.slice(0, 300)), done: d.tasks.slice(0, 4).map((_, j) => !!file?.done?.[i]?.[j]) })),
+  };
 }
 export type PracticeRun = { id: string; started: number; mode: string; rounds: { question: string; score: number | null; seconds: number }[] };
 /** What was already sent, per account: clientId → hash of what was sent. */
@@ -59,7 +75,11 @@ export function collect(sessionsDir: string, history: PracticeRun[]): SyncItem[]
     try {
       const p = path.join(sessionsDir, f);
       const it = interviewItem(f, fs.readFileSync(p, "utf8"), fs.statSync(p).mtimeMs);
-      if (it) items.push(it);
+      if (!it) continue;
+      let rf = null;
+      try { rf = JSON.parse(fs.readFileSync(p.replace(/\.md$/, ".review.json"), "utf8")); } catch { /* no review */ }
+      const review = syncReview(rf);
+      items.push(review ? { ...it, review } : it);
     } catch { /* unreadable file: skip */ }
   }
   return items;

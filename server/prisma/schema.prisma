@@ -1103,6 +1103,7 @@ model InterviewSession {
   avgScore    Float? // practice: average of scored rounds, 0–10
   rounds      Json? // practice: [{ question, score, seconds }]
   recap       String? // interview: the AI recap (Markdown)
+  review      Json? // mock interview: { score, verdict, why, wpm, fillers, roadmap: [{ day, focus, tasks, done }] }
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
   user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)

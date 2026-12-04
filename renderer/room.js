@@ -11,7 +11,7 @@ const MAX_ANSWER = 4 * 60000;
 let cfg = null, turns = [], started = 0, leftRoom = 0;
 let phase = "prep";              // prep | ready | thinking | speaking | listening | done
 let collecting = false;          // transcribed text belongs to the current answer
-let answer = "", heardMs = 0, quietMs = 0, listenStart = 0;
+let answer = "", heardMs = 0, quietMs = 0, listenStart = 0, firstHeard = 0, lastHeard = 0;
 let mic = null;
 const ctx = new AudioContext();
 let playing = Promise.resolve(), lastTurn = [], caption = "";
@@ -21,10 +21,10 @@ let playing = Promise.resolve(), lastTurn = [], caption = "";
   cfg = await overlay.roomConfig();
   const initial = cfg.interviewer[0];
   for (const id of ["prepAvatar", "readyAvatar", "avatar"]) { $(id).textContent = initial; $(id).classList.toggle("male", cfg.voice === "male"); }
-  $("interviewerName").textContent = cfg.interviewer;
+  setSpeaker(cfg.panel ? cfg.panel.hr : cfg.interviewer);
   $("job").textContent = [cfg.role && `· ${cfg.role}`, cfg.company && `at ${cfg.company}`].filter(Boolean).join(" ");
   $("prepTitle").textContent = `Getting ${cfg.interviewer} ready…`;
-  $("readyTitle").textContent = `${cfg.interviewer} is ready when you are.`;
+  $("readyTitle").textContent = `${cfg.interviewer} ${cfg.panel ? "are" : "is"} ready when you are.`;
   prepare();
 })();
 
@@ -46,6 +46,14 @@ function prepFailed(msg) {
 $("prepRetry").onclick = () => { $("prepTitle").textContent = `Getting ${cfg.interviewer} ready…`; prepare(); };
 $("prepBack").onclick = () => overlay.endInterview();
 overlay.on("room:progress", f => { $("prepProgress").hidden = false; $("prepText").textContent = `Downloading the voice (once): ${Math.round(f * 100)}%`; $("prepProgress").firstElementChild.style.width = `${Math.round(f * 100)}%`; });
+
+/** On a panel the HR interviewer and the engineer take turns: the card shows whoever is speaking. */
+function setSpeaker(name) {
+  $("avatar").textContent = name[0];
+  $("avatar").classList.toggle("male", cfg.panel ? name === cfg.panel.tech : cfg.voice === "male");
+  $("interviewerName").textContent = name;
+  $("interviewerRole").textContent = !cfg.panel ? "· Interviewer" : name === cfg.panel.tech ? "· Engineer" : "· HR";
+}
 
 function show(id) { for (const s of ["prep", "ready", "live", "done"]) $(s).hidden = s !== id; }
 
@@ -71,7 +79,7 @@ async function interviewerTurn() {
   setButtons();
   lastTurn = []; caption = "";
   $("caption").classList.add("thinking");
-  $("caption").textContent = `${cfg.interviewer} is thinking…`;
+  $("caption").textContent = cfg.panel ? "The panel is thinking…" : `${cfg.interviewer} is thinking…`;
   $("status").textContent = "";
   $("err").textContent = ""; $("retryBtn").hidden = true;
   const r = await overlay.roomTurn({ turns, elapsedMin: (Date.now() - started) / 60000 });
@@ -83,21 +91,22 @@ async function interviewerTurn() {
     return;
   }
   if (r.stage) { $("stage").hidden = false; $("stage").textContent = STAGES[r.stage] ?? ""; }
-  turns.push({ who: "interviewer", text: r.text });
+  turns.push({ who: "interviewer", text: r.text, by: r.speaker });
   await playing; // every sentence has been queued by now; wait for the voice to finish
   if (r.stage === "closing") return finish();
   listen();
 }
 $("retryBtn").onclick = () => interviewerTurn();
 
-overlay.on("room:say", (text, audio) => {
-  lastTurn.push({ text, audio });
-  playing = playing.then(() => say(text, audio));
+overlay.on("room:say", (text, audio, speaker) => {
+  lastTurn.push({ text, audio, speaker });
+  playing = playing.then(() => say(text, audio, speaker));
 });
 
 /** Plays one sentence (Kokoro audio, or the system voice if that failed) and adds it to the caption. */
-function say(text, audio) {
+function say(text, audio, speaker) {
   phase = "speaking"; setButtons();
+  if (speaker && speaker !== $("interviewerName").textContent) { setSpeaker(speaker); caption = ""; }
   if ($("caption").classList.contains("thinking")) { $("caption").classList.remove("thinking"); caption = ""; }
   caption = `${caption} ${text}`.trim();
   $("caption").textContent = caption;
@@ -122,7 +131,7 @@ $("repeatBtn").onclick = async () => {
   if (phase !== "listening" || !lastTurn.length) return;
   phase = "speaking"; setButtons();
   caption = "";
-  for (const s of lastTurn) await say(s.text, s.audio);
+  for (const s of lastTurn) await say(s.text, s.audio, s.speaker);
   phase = "listening"; setButtons();
   quietMs = 0; listenStart = Date.now();
 };
@@ -130,7 +139,7 @@ $("repeatBtn").onclick = async () => {
 // ---------------- your turn ----------------
 function listen() {
   phase = "listening"; collecting = true;
-  answer = ""; heardMs = 0; quietMs = 0; listenStart = Date.now();
+  answer = ""; heardMs = 0; quietMs = 0; listenStart = Date.now(); firstHeard = lastHeard = 0;
   $("answer").textContent = "";
   $("status").textContent = "Your turn. Pause for 2 seconds or press Space when you're done.";
   setButtons();
@@ -162,7 +171,7 @@ function onFrame(buf) {
   meter(phase === "listening" ? rms : 0);
   if (phase !== "listening") return;
   overlay.sttFrame("me", buf);
-  if (rms >= SPEECH_RMS) { heardMs += 100; quietMs = 0; } else quietMs += 100;
+  if (rms >= SPEECH_RMS) { heardMs += 100; quietMs = 0; lastHeard = Date.now(); firstHeard ||= lastHeard; } else quietMs += 100;
   const words = answer.split(/\s+/).filter(Boolean).length;
   const waited = Date.now() - listenStart;
   if ((heardMs >= 500 && quietMs >= (words < 4 ? SHORT_PAUSE : END_PAUSE)) || (!heardMs && waited > NO_ANSWER) || waited > MAX_ANSWER) finishAnswer();
@@ -178,7 +187,8 @@ async function finishAnswer() {
   $("status").textContent = "";
   await overlay.flushStt(); // the last words you said
   collecting = false;
-  turns.push({ who: "candidate", text: answer.trim() });
+  // Speaking time, first sound to last (for words per minute in the review).
+  turns.push({ who: "candidate", text: answer.trim(), sec: firstHeard ? Math.round((lastHeard - firstHeard) / 100 + 3) / 10 : 0 });
   save();
   interviewerTurn();
 }
@@ -197,15 +207,21 @@ function setButtons() {
 // ---------------- saving: a session like any other, so Sessions shows the summary card and the AI recap ----------------
 function markdown() {
   const who = [cfg.name, cfg.role && `for ${cfg.role}`, cfg.company && `at ${cfg.company}`].filter(Boolean).join(" ");
-  const facts = [who, `${cfg.minutes} min`, `${cfg.difficulty[0].toUpperCase()}${cfg.difficulty.slice(1)}`, `interviewer ${cfg.interviewer}`].filter(Boolean).join(" · ");
-  const qa = [];
-  turns.forEach((t, i) => { if (t.who === "interviewer" && turns[i + 1]?.who === "candidate") qa.push([t.text, turns[i + 1].text]); });
+  const facts = [who, `${cfg.minutes} min`, `${cfg.difficulty[0].toUpperCase()}${cfg.difficulty.slice(1)}`, `${cfg.panel ? "interviewers" : "interviewer"} ${cfg.interviewer}`].filter(Boolean).join(" · ");
   return [`# Mock interview ${new Date(started).toLocaleString()}`, `_${facts}_`,
     leftRoom ? `\n**Left the interview window ${leftRoom} time${leftRoom === 1 ? "" : "s"}.**` : "", "", "## Transcript", "",
-    ...turns.map(t => `- **${t.who === "interviewer" ? "Them" : "You"}:** ${t.text || "_(no answer)_"}`), "", "## Answers", "",
-    ...qa.flatMap(([q, a], i) => [`### ${i + 1}. ${q}`, "", `**Your answer:** ${a || "_(no answer)_"}`, ""])].join("\n");
+    ...turns.map(t => `- **${t.who === "candidate" ? "You" : cfg.panel ? `Them (${t.by})` : "Them"}:** ${t.text || "_(no answer)_"}`), "", "## Answers", "",
+    ...pairs().flatMap((p, i) => [`### ${i + 1}. ${p.q}`, "", `**Your answer:** ${p.a || "_(no answer)_"}`, ""])].join("\n");
 }
-const save = () => { if (turns.some(t => t.who === "candidate")) overlay.roomSave(markdown()); };
+/** Each question with the answer that followed it. */
+function pairs() {
+  const out = [];
+  turns.forEach((t, i) => { if (t.who === "interviewer" && turns[i + 1]?.who === "candidate") out.push({ q: t.text, by: t.by || cfg.interviewer, a: turns[i + 1].text, sec: turns[i + 1].sec || 0 }); });
+  return out;
+}
+/** The data the review is written from (saved next to the session). */
+const meta = () => ({ minutes: cfg.minutes, difficulty: cfg.difficulty, voice: cfg.voice, leftRoom, elapsedSec: Math.round((Date.now() - started) / 1000), answers: pairs() });
+const save = () => { if (turns.some(t => t.who === "candidate")) overlay.roomSave(markdown(), meta()); };
 
 // ---------------- finishing and leaving ----------------
 function finish() {

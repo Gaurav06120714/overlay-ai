@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.0.0 (2026-12-04)
+
+- **A two-person panel.** Choose **Panel** as the interviewer: Maya from HR opens and asks the behavioral
+  questions, Daniel, an engineer, takes your experience and the role, and each says when they take over.
+  Two voices, and the card shows who's speaking.
+- **An honest review when it ends.** A score out of 100 and hire or no hire, then for every answer what you
+  did well, what was missing and a stronger answer built only from your resume, with [placeholders] where a
+  detail isn't known.
+- **How you spoke.** Pace in words a minute, filler words, average answer length and very short answers.
+- **Retake weak questions.** One click turns every answer scored 6 or lower into a practice run.
+- **A plan for your week.** 7 days of tasks with checkboxes, ending with a full mock interview. Signed in,
+  your score and plan show on overlayai.dev/interviews, and a Sunday mail reminds you what's next.
+
 ## 1.9.0 (2026-12-04)
 
 - **Mock interviews with an interviewer who talks.** Paste the job description, pick 15, 30 or 45 minutes, a

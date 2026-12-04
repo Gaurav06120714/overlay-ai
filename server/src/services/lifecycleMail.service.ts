@@ -20,16 +20,17 @@ const transport = createMailTransport();
  * shows the same items. Keep it to the 3–4 things people notice.
  */
 export const RELEASE = {
-  id: '1.9.0',
+  id: '2.0.0', // also carries 1.9.0, whose mail never went out
   // Not before this day (UTC), so a release that follows the last one closely doesn't mean two mails in a day.
   sendFrom: '2026-12-06',
   // When this release went live: people who signed up after it already had these items in their welcome mail.
   releasedAt: '2026-12-04T17:30:00Z',
-  subject: 'New in Overlay: mock interviews with an interviewer who talks',
+  subject: 'New in Overlay: a mock interview panel that talks, then reviews you',
   items: [
-    '<b>Mock interviews that talk back.</b> Paste the job description and an AI interviewer asks you questions out loud, full screen, from the role and your resume, with follow-ups on what you said.',
-    '<b>Natural voices on your Mac.</b> Choose Maya or Daniel, 15, 30 or 45 minutes and a Friendly, Normal or Tough interviewer. Answer by speaking; pause or press Space when you’re done.',
-    '<b>A recap when it ends</b> with the questions you were asked, stronger answers and what to work on. The old answer popup is retired: Overlay is now all about practice.',
+    '<b>Mock interviews that talk back.</b> Paste the job description and AI interviewers ask you questions out loud, full screen, from the role and your resume. Pick a panel: Maya from HR and Daniel, an engineer, take turns.',
+    '<b>An honest review when it ends:</b> a score out of 100, hire or no hire, and for every answer what you did well, what was missing and a stronger answer built only from your resume.',
+    '<b>How you spoke:</b> pace, filler words and very short answers, plus a one-click retake of your weakest questions.',
+    `<b>A plan for your week:</b> 7 days of tasks to tick off, on your <a href="${SITE}/interviews" style="${A}">Interviews page</a> too, with a Sunday reminder of what’s next.`,
   ],
 };
 export const WHATS_NEW = { title: 'What’s new in Overlay', items: RELEASE.items };
@@ -227,9 +228,19 @@ export async function sendReviewRequests(): Promise<number> {
   return sent;
 }
 
-type WeekRow = { kind: string; startedAt: Date; questions: number; avgScore: number | null; rounds: unknown };
+type WeekRow = { kind: string; startedAt: Date; questions: number; avgScore: number | null; rounds: unknown; review?: unknown };
+type PlanDay = { day: number; focus: string; tasks: string[]; done: boolean[] };
 
-/** "Your week in Overlay": this week's practice against last week's, and the weakest question to try again. Null without practice this week. */
+/** The newest mock interview's week plan that still has tasks left: how far along it is and what's next. */
+export function openPlan(rows: WeekRow[]): { done: number; total: number; next: PlanDay } | null {
+  const r = [...rows].filter((x) => x.review).sort((a, b) => b.startedAt.getTime() - a.startedAt.getTime())[0];
+  const days = ((r?.review as { roadmap?: PlanDay[] } | undefined)?.roadmap || []).filter((d) => Array.isArray(d.tasks));
+  const total = days.reduce((t, d) => t + d.tasks.length, 0), done = days.reduce((t, d) => t + d.tasks.filter((_, j) => d.done?.[j]).length, 0);
+  const next = days.find((d) => d.tasks.some((_, j) => !d.done?.[j]));
+  return next && total ? { done, total, next } : null;
+}
+
+/** "Your week in Overlay": this week's practice against last week's, and the weakest question to try again. Null without practice this week, unless a mock interview's week plan is still open. */
 export function weeklyMail(rows: WeekRow[], now = Date.now()): Mail | null {
   const week = rows.filter((r) => r.startedAt.getTime() >= now - 7 * 86400_000);
   const before = rows.filter((r) => r.startedAt.getTime() < now - 7 * 86400_000);
@@ -240,7 +251,8 @@ export function weeklyMail(rows: WeekRow[], now = Date.now()): Mail | null {
   };
   const answered = practice(week).reduce((t, r) => t + r.questions, 0);
   const interviews = week.length - practice(week).length;
-  if (!answered && !interviews) return null;
+  const plan = openPlan(rows);
+  if (!answered && !interviews && !plan) return null;
   const now7 = avg(week), prev = avg(before);
   const trend = now7 != null && prev != null && now7 !== prev ? ` (${now7 > prev ? 'up' : 'down'} ${Math.abs(Math.round((now7 - prev) * 10) / 10)} from last week)` : '';
   // The weakest question this week by its latest score, newest rows first.
@@ -257,13 +269,15 @@ export function weeklyMail(rows: WeekRow[], now = Date.now()): Mail | null {
     details: [
       ['Answered', `${answered} practice question${answered === 1 ? '' : 's'}`],
       ...(now7 != null ? [['Average', `${now7}/10${trend}`] as [string, string]] : []),
-      ...(interviews ? [['Interviews', `${interviews} real interview${interviews === 1 ? '' : 's'}`] as [string, string]] : []),
+      ...(interviews ? [['Interviews', `${interviews} mock interview${interviews === 1 ? '' : 's'}`] as [string, string]] : []),
+      ...(plan ? [['Your plan', `${plan.done} of ${plan.total} tasks done`] as [string, string]] : []),
     ],
-    closing: weak
-      ? [`Worth another go: <b>${esc(weak.q)}</b> (${weak.score}/10). <a href="${SITE}/app?q=${encodeURIComponent(weak.q)}#interview" style="${A}">Practise it again on the web</a>, free AI feedback included.`]
-      : ['Every question you answered this week scored 7 or more. Keep it going.'],
+    closing: [
+      ...(plan ? [`Next on your plan, day ${plan.next.day}: <b>${esc(plan.next.focus)}</b>. Tick tasks off in Overlay for Mac as you go.`] : []),
+      ...(weak ? [`Worth another go: <b>${esc(weak.q)}</b> (${weak.score}/10). <a href="${SITE}/app?q=${encodeURIComponent(weak.q)}#interview" style="${A}">Practise it again on the web</a>, free AI feedback included.`] : answered ? ['Every question you answered this week scored 7 or more. Keep it going.'] : []),
+    ],
     button: { label: 'See your progress', href: `${SITE}/interviews` },
-    footnote: `Sent on Sundays in weeks you practise. <a href="${SITE}/settings#notif" style="color:#8A909C">Turn off weekly progress mails</a>.`,
+    footnote: `Sent on Sundays in weeks you practise or have a plan open. <a href="${SITE}/settings#notif" style="color:#8A909C">Turn off weekly progress mails</a>.`,
   };
 }
 
@@ -279,7 +293,7 @@ export async function sendWeeklySummaries(now = Date.now()): Promise<number> {
     let used = Number(await redis.get(day)) || 0;
     const rows = await adminPrisma.interviewSession.findMany({
       where: { startedAt: { gte: new Date(now - 14 * 86400_000) } },
-      select: { userId: true, kind: true, startedAt: true, questions: true, avgScore: true, rounds: true },
+      select: { userId: true, kind: true, startedAt: true, questions: true, avgScore: true, rounds: true, review: true },
     });
     const byUser = new Map<string, WeekRow[]>();
     for (const r of rows) byUser.set(r.userId, [...(byUser.get(r.userId) || []), r]);

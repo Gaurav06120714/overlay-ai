@@ -17,15 +17,17 @@
 Overlay is a free Mac app for interview practice:
 
 1. **Paste the job description** and add your resume, then pick the length (15, 30 or 45 minutes), the
-   interviewer (Friendly, Normal or Tough) and the voice (Maya or Daniel).
+   interviewer (Friendly, Normal or Tough) and who asks: Maya, Daniel, or a panel where Maya (HR) and
+   Daniel (an engineer) take turns.
 2. **Start the mock interview.** It opens full screen, with the Dock, menu bar and ⌘Tab off until it ends.
    The interviewer speaks each question in a natural voice that runs on your Mac, with captions, and moves
    through the stages of a real interview: introduction, your experience, the role, behavioral questions and
    your questions for them, with follow-ups on what you said. You answer out loud; a 2-second pause or
    **Space** ends your answer.
-3. **See how it went.** The session is saved with the transcript and every answer, and the AI recap writes
-   itself: the questions you were asked, stronger answers and three things to work on. One click turns those
-   questions into a practice run.
+3. **See how it went.** The session is saved with the transcript and every answer, and the review writes
+   itself: a score out of 100 and hire or no hire; for every answer what went well, what was missing and a
+   stronger answer built only from your resume; your pace and filler words; and a 7-day plan with
+   checkboxes. One click retakes your weakest questions as a practice run.
 
 It also has **Practice** (one question at a time, scored out of 10) and **Likely questions** (the ten
 questions you're most likely to get, with talking points from your resume). Everything runs **free and
@@ -95,7 +97,7 @@ Security**, scroll down, **Open Anyway**. The one-command install skips this.
 |---|---|
 | Ollama + local whisper | **Nothing.** Your voice, the interviewer's voice, the transcript, resume and answers stay on your Mac. The only request is the update check, which asks GitHub for the latest version number (turn it off in General). |
 | Cloud API (Overlay cloud, Gemini, Groq, OpenRouter, ChatGPT) or Claude | For each interviewer turn: the interview so far as text, your name, role, company, resume and job description. Audio never leaves your Mac. |
-| Signed in to overlayai.dev | Practice results (question, score, time) and, per interview, its date, company, number of questions and AI recap, shown at overlayai.dev/interviews. Off switch in General. |
+| Signed in to overlayai.dev | Practice results (question, score, time) and, per interview, its date, company, number of questions, AI recap and review summary (score, verdict, pace, filler count, week plan and its ticks), shown at overlayai.dev/interviews. Off switch in General. |
 
 Sessions are in `~/Documents/Overlay Sessions/`. Settings are in `~/Library/Application Support/Overlay/`;
 `keys.bin` there is Keychain-encrypted, and the voice model is in its `voice` folder.

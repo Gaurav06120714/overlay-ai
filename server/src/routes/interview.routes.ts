@@ -11,6 +11,11 @@ const router = Router();
 router.use(requireAuth);
 
 const Round = z.object({ question: z.string().max(400), score: z.number().min(0).max(10).nullable(), seconds: z.number().min(0).max(36000) });
+const Review = z.object({
+  score: z.number().min(0).max(100), verdict: z.string().max(40), why: z.string().max(600),
+  wpm: z.number().min(0).max(1000).nullable(), fillers: z.number().int().min(0).max(100000),
+  roadmap: z.array(z.object({ day: z.number().int().min(1).max(7), focus: z.string().max(160), tasks: z.array(z.string().max(300)).max(4), done: z.array(z.boolean()).max(4) })).max(7),
+});
 export const Item = z.object({
   clientId: z.string().min(1).max(200),
   kind: z.enum(['practice', 'interview']),
@@ -22,6 +27,7 @@ export const Item = z.object({
   avgScore: z.number().min(0).max(10).nullish(),
   rounds: z.array(Round).max(200).nullish(),
   recap: z.string().max(12000).nullish(),
+  review: Review.nullish(),
 });
 const Body = z.object({ items: z.array(Item).min(1).max(50) });
 
@@ -35,7 +41,7 @@ router.post('/sync', rateLimit({ windowSec: 60, max: 30, keyPrefix: 'interview-s
       const data = {
         kind: i.kind, title: i.title || (i.kind === 'practice' ? 'Practice' : 'Interview'), mode: i.mode ?? null,
         startedAt: new Date(i.startedAt), durationSec: i.durationSec ?? null, questions: i.questions,
-        avgScore: i.avgScore ?? null, rounds: i.rounds ?? undefined, recap: i.recap ?? null,
+        avgScore: i.avgScore ?? null, rounds: i.rounds ?? undefined, recap: i.recap ?? null, review: i.review ?? undefined,
       };
       return prisma.interviewSession.upsert({ where: { userId_clientId: { userId, clientId: i.clientId } }, create: { userId, clientId: i.clientId, ...data }, update: data });
     }));
@@ -50,7 +56,7 @@ router.post('/sync', rateLimit({ windowSec: 60, max: 30, keyPrefix: 'interview-s
 router.get('/', async (req: Request, res: Response) => {
   const items = await prisma.interviewSession.findMany({
     where: { userId: req.user!.userId }, orderBy: { startedAt: 'desc' }, take: 300,
-    select: { id: true, kind: true, title: true, mode: true, startedAt: true, durationSec: true, questions: true, avgScore: true, rounds: true, recap: true },
+    select: { id: true, kind: true, title: true, mode: true, startedAt: true, durationSec: true, questions: true, avgScore: true, rounds: true, recap: true, review: true },
   });
   res.json({ items });
 });
