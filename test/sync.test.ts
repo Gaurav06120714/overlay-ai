@@ -12,6 +12,8 @@ test("interview file → date, company, answered questions and recap, never the 
   assert.equal(new Date(it.startedAt).getHours(), 12);
   assert.ok(!JSON.stringify(it).includes("secret"));
   assert.equal(interviewItem("2026-12-02 12-18 Interview.md", md, 0)!.title, "Interview");
+  assert.equal(it.durationSec, null); // mtime 0: before the start, so unknown
+  assert.equal(interviewItem("2026-12-02 12-18 Acme.md", md, it.startedAt + 34 * 60_000)!.durationSec, 34 * 60);
 });
 
 test("practice session files and empty sessions are skipped", () => {

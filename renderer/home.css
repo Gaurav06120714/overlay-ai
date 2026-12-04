@@ -133,6 +133,10 @@ button.recording { background: var(--accent); border-color: var(--accent); color
 .md pre { background: var(--sunk); border: 1px solid var(--line); padding: 10px; border-radius: 8px; overflow-x: auto; font: 12px/1.45 ui-monospace, Menlo, monospace; }
 .md pre code { background: none; border: 0; padding: 0; }
 .md ul { padding-left: 20px; }
+.callSum { background: var(--sunk); box-shadow: none; }
+.callSum ul { margin: 4px 0 12px; }
+.callSumHead { margin-top: 10px; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+.callSum button { margin-top: 4px; }
 .grow { flex: 1; }
 .question { font-size: 17px; line-height: 1.4; margin: 4px 0 12px; color: var(--text); font-weight: 500; }
 #prepView { max-height: 340px; overflow-y: auto; }

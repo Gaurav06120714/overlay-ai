@@ -70,6 +70,29 @@ function Weakest({ runs }: { runs: Item[] }) {
   );
 }
 
+/** The "Questions asked" list of an interview's AI recap. */
+const askedIn = (recap: string) =>
+  (recap.split(/^## /m).find((s) => s.toLowerCase().startsWith("questions asked")) || "").split("\n").slice(1)
+    .map((l) => l.match(/^(?:\d+[.)]|[-*])\s+(.+)/)?.[1].replace(/\*\*/g, "").trim()).filter((q): q is string => !!q).slice(0, 8);
+
+/** Each question from a call, one click from answering it again on the web. */
+function CallQuestions({ recap }: { recap: string }) {
+  const qs = askedIn(recap);
+  if (!qs.length) return null;
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 6, margin: "4px 0 14px" }}>
+      <div style={{ fontWeight: 600 }}>Practise a question from this call</div>
+      {qs.map((q) => (
+        <a key={q} href={`/app?q=${encodeURIComponent(q)}&type=general`}
+          style={{ display: "flex", gap: 12, padding: "8px 12px", border: "1px solid var(--border)", borderRadius: 10, color: "inherit", textDecoration: "none" }}>
+          <span style={{ flex: 1, minWidth: 0 }}>{q}</span>
+          <span style={{ color: "var(--brand)", fontWeight: 600, whiteSpace: "nowrap" }}>Practise →</span>
+        </a>
+      ))}
+    </div>
+  );
+}
+
 export default function InterviewsPage() {
   const [items, setItems] = useState<Item[] | null>(null);
   const [error, setError] = useState("");
@@ -144,8 +167,8 @@ export default function InterviewsPage() {
                         ))}
                       </ol>
                     ) : null}
-                    {i.recap ? <div style={{ lineHeight: 1.55 }}><ReactMarkdown>{i.recap}</ReactMarkdown></div> : null}
-                    {!i.rounds?.length && !i.recap && <div style={{ color: "var(--muted)" }}>No recap yet. Open the session in Overlay for Mac and press AI recap.</div>}
+                    {i.recap ? <><CallQuestions recap={i.recap} /><div style={{ lineHeight: 1.55 }}><ReactMarkdown>{i.recap}</ReactMarkdown></div></> : null}
+                    {!i.rounds?.length && !i.recap && <div style={{ color: "var(--muted)" }}>No recap yet. Overlay for Mac writes one when a call ends (or press AI recap on the session).</div>}
                     <button className="btn" type="button" style={{ marginTop: 12 }} onClick={() => remove(i.id)}>Remove from website</button>
                   </div>
                 )}

@@ -526,6 +526,7 @@ ipcMain.handle("sessions:trash", (_e, name: string) => shell.trashItem(safeName(
 ipcMain.handle("sessions:recap", async (_e, name: string) => {
   const file = safeName(name);
   const full = fs.readFileSync(file, "utf8").split("\n## Recap\n")[0];
+  const { atime, mtime } = fs.statSync(file); // kept: the last save is when the call ended (its length, on the card and the website)
   // Long sessions: keep the start (who and what) plus the most recent part, so it fits the model's memory.
   const md = full.length > 24000 ? `${full.slice(0, 4000)}\n\n[…middle of the session trimmed…]\n\n${full.slice(-20000)}` : full;
   let recap = "";
@@ -533,6 +534,7 @@ ipcMain.handle("sessions:recap", async (_e, name: string) => {
     const by = await streamAnswer({ transcript: [], prompt: { system: RECAP_SYSTEM, user: md } }, { settings: getSettings(), key: getKey },
       t => { recap += t; toHome("recap:chunk", t); }, new AbortController().signal);
     fs.writeFileSync(file, `${md.trimEnd()}\n\n## Recap\n_${by}_\n\n${recap}\n`);
+    fs.utimesSync(file, atime, mtime);
     scheduleSync();
     return { by };
   });

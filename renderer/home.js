@@ -426,8 +426,10 @@ $("resetShortcuts").onclick = async () => { await set({ shortcuts: info.defaults
 
 // ================= Sessions page =================
 let current = null;
+let mtimes = {}; // session name → last saved
 async function renderSessions(select) {
   const sessions = await overlay.listSessions();
+  mtimes = Object.fromEntries(sessions.map(s => [s.name, s.mtime]));
   const list = $("sessionList");
   list.innerHTML = sessions.length ? "" : `<p class="muted" style="padding:8px">No interviews yet.</p>`;
   if (!sessions.length) $("sessionView").innerHTML = `<p class="muted">Your interviews are saved here automatically: the transcript, every answer, and an AI recap. Start one from the Interview page.</p>`;
@@ -448,7 +450,19 @@ async function openSession(name) {
   if (current !== name) return; // another session was opened meanwhile: don't show this one over it
   if (!md) { $("sessionView").innerHTML = `<p class="muted">This session is gone.</p>`; $("sessionActions").hidden = true; return; }
   $("sessionActions").hidden = false;
-  $("sessionView").innerHTML = renderMarkdown(md);
+  $("sessionView").innerHTML = summaryCard(name, md) + renderMarkdown(md);
+  $("practiseCall")?.addEventListener("click", () => { go("practice"); startPractice(callSummary(name, md, mtimes[name]).questions); });
+}
+/** The after-call card at the top of an interview: length, questions, what to work on, and practising them. */
+function summaryCard(name, md) {
+  if (/ Practice\b/.test(name.replace(/^\d{4}-\d\d-\d\d \d\d-\d\d/, ""))) return "";
+  const s = callSummary(name, md, mtimes[name]);
+  if (!s.questions.length && !s.hasRecap) return "";
+  const facts = [s.minutes && `${s.minutes} min`, `${s.questions.length} question${s.questions.length === 1 ? "" : "s"} asked`].filter(Boolean).join(" · ");
+  return `<div class="card callSum"><b>Call summary</b> <span class="muted">· ${facts}</span>
+    ${s.workOn.length ? `<div class="muted callSumHead">Work on</div>${renderMarkdown(s.workOn.map(x => `- ${x}`).join("\n"))}`
+      : s.hasRecap ? "" : `<p class="muted">The AI recap adds what to work on.</p>`}
+    ${s.questions.length ? `<button id="practiseCall" class="primary">Practise these questions</button>` : ""}</div>`;
 }
 let recapText = "";
 $("recapBtn").onclick = async () => {
@@ -636,7 +650,14 @@ overlay.on("progress", (kind, fraction, status) => {
   if (kind === "ollama" && status) $("ollamaLog").textContent = `${status}${fraction > 0 ? ` ${Math.round(fraction * 100)}%` : ""}`;
 });
 // file is null when nothing was said or asked (no session saved): go back to the Interview page instead.
-overlay.on("interview-ended", file => { if (file) { go("sessions"); renderSessions(file); } else go("interview"); });
+// After a call with questions in it, the AI recap writes itself (it fills the summary card's "Work on").
+overlay.on("interview-ended", async file => {
+  if (!file) return go("interview");
+  go("sessions");
+  await renderSessions(file);
+  const md = await overlay.readSession(file);
+  if (current === file && !md.includes("\n## Recap\n") && /^### \d+\.|\*\*Them:\*\*/m.test(md)) $("recapBtn").click();
+});
 overlay.on("settings-changed", s => { S = s; });
 overlay.on("fullscreen", on => document.body.classList.toggle("fullscreen", !!on));
 window.addEventListener("focus", () => { if (page === "interview") renderChecks(); });

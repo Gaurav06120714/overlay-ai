@@ -33,4 +33,19 @@ function feedbackScore(md) {
   return m ? Math.min(10, Number(m[1])) : null;
 }
 
-if (typeof module !== "undefined") module.exports = { isQuestion, prepQuestions, feedbackScore };
+/**
+ * The after-call card for a session file: how long it ran (file name's start → last save), the questions asked
+ * (the AI recap's list, else the answered ones) and the recap's "Work on" points.
+ */
+function callSummary(name, md, mtime) {
+  const [body, recap = ""] = String(md).split("\n## Recap\n");
+  const section = h => ((recap.split(/^## /m).find(s => s.toLowerCase().startsWith(h)) || "").split("\n").slice(1)
+    .map(l => l.match(/^(?:\d+[.)]|[-*])\s+(.+)/)?.[1].replace(/\*\*/g, "").trim()).filter(Boolean));
+  const asked = section("questions asked");
+  const questions = asked.length ? asked : [...body.matchAll(/^### \d+\. (.+)$/gm)].map(m => m[1].trim());
+  const m = String(name).match(/^(\d{4})-(\d\d)-(\d\d) (\d\d)-(\d\d)/);
+  const minutes = m ? Math.round((mtime - new Date(+m[1], m[2] - 1, +m[3], +m[4], +m[5])) / 60000) : NaN;
+  return { minutes: minutes >= 1 && minutes <= 360 ? minutes : null, questions: questions.slice(0, 20), workOn: section("work on").slice(0, 5), hasRecap: !!recap.trim() };
+}
+
+if (typeof module !== "undefined") module.exports = { isQuestion, prepQuestions, feedbackScore, callSummary };

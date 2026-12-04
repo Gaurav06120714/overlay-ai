@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.8.0 (2026-12-04)
+
+- **A summary after every call.** When an interview ends, the AI recap writes itself and the session opens with a
+  summary card: how long the call ran, the questions you were asked and what to work on.
+- **Practise these questions** on the card turns the call's questions into a practice run.
+- Interviews synced to overlayai.dev now carry how long the call ran.
+
+## overlayai.dev (2026-12-04, later)
+
+- **Interviews:** each call's recap lists the questions asked, each with a **Practise →** link that opens it on
+  the Practise page with free AI feedback.
+
 ## 1.7.0 (2026-12-04)
 
 - **Auto-answer catches more questions.** It now finds the question at the end of a longer line ("That's great.

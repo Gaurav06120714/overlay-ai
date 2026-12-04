@@ -42,10 +42,11 @@ export function interviewItem(name: string, md: string, mtime: number): SyncItem
   const recap = recapPart.replace(/^_[^\n]*_\n/, "").trim().slice(0, 12000);
   if (!questions && !recap) return null;
   const startedAt = m ? new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]).getTime() : Math.round(mtime);
+  const sec = Math.round((mtime - startedAt) / 1000); // the last save is when the call ended
   return {
     clientId: `s:${name}`.slice(0, 200), kind: "interview",
     title: label && label !== "Interview" ? `Interview · ${label}`.slice(0, 120) : "Interview",
-    startedAt, questions, recap: recap || null,
+    startedAt, questions, recap: recap || null, durationSec: m && sec >= 60 && sec <= 6 * 3600 ? sec : null,
   };
 }
 

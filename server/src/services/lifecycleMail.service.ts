@@ -20,17 +20,16 @@ const transport = createMailTransport();
  * shows the same items. Keep it to the 3–4 things people notice.
  */
 export const RELEASE = {
-  id: '1.7.0',
+  id: '1.8.0',
   // Not before this day (UTC), so a release that follows the last one closely doesn't mean two mails in a day.
-  sendFrom: '2026-12-04',
+  sendFrom: '2026-12-05',
   // When this release went live: people who signed up after it already had these items in their welcome mail.
-  releasedAt: '2026-12-03T18:16:00Z',
-  subject: 'New in Overlay: practise on the web for free, your readiness score, a weekly progress mail',
+  releasedAt: '2026-12-04T11:50:00Z',
+  subject: 'New in Overlay: a summary after every call, and one click to practise its questions',
   items: [
-    '<b>Practise on the web with free AI.</b> Signed in, the Practise page on overlayai.dev grades your answers with no key to set up, and they show up on your <b>Interviews</b> page next to your Mac practice.',
-    '<b>Practise again and interview readiness.</b> Interviews lists your lowest-scored questions, one click to retry each, and the dashboard gives you a readiness score out of 100 with the next thing to do.',
-    '<b>Auto-answer catches more questions</b> in the Mac app, including ones at the end of a longer sentence and ones asked without a question word (“I’d love to hear about…”).',
-    '<b>A weekly progress mail</b> on Sundays in weeks you practise, and <b>overlayai.dev installs as an app</b> from Chrome or Edge, or to your phone’s home screen.',
+    '<b>A summary after every call.</b> When an interview ends, Overlay for Mac writes the AI recap on its own and shows how long the call ran, the questions you were asked and three things to work on.',
+    '<b>Practise these questions.</b> One click turns the call’s questions into a practice run, scored like the rest of your practice.',
+    '<b>On overlayai.dev → Interviews</b>, each call shows how long it ran and a Practise link for every question asked, answered with free AI feedback on the web.',
   ],
 };
 export const WHATS_NEW = { title: 'What’s new in Overlay', items: RELEASE.items };
