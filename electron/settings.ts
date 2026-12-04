@@ -8,26 +8,8 @@ export type CloudPreset = "overlay" | "gemini" | "groq" | "openrouter" | "openai
 export type Stt = "local" | "speechmatics" | "off";
 export type Mode = "general" | "coding" | "behavioral";
 
-export type Action = "toggle" | "answer" | "screenshot" | "chat" | "hidden" | "prev" | "next" | "mute";
-export type Shortcuts = Record<Action, string>; // Electron accelerators, "" = turned off
-
-/** "toggle" works all the time; the rest only while an interview is running, so they never get in the way otherwise. */
-export const ALWAYS_ON: Action[] = ["toggle"];
-
-export const DEFAULT_SHORTCUTS: Shortcuts = {
-  toggle: "Control+Space", // ⌥Space is the ChatGPT app's quick bar, so default to ⌃Space
-  answer: "Control+Enter",        // not ⌘↵: CoderPad, LeetCode and HackerRank use ⌘↵ to run code
-  screenshot: "CommandOrControl+Alt+Enter",
-  chat: "CommandOrControl+Shift+Space",
-  hidden: "Control+Command+H",    // not ⇧⌘P: that's VS Code's command palette, and pressing it would show Overlay in the share
-  prev: "Control+Command+Left",
-  next: "Control+Command+Right",
-  mute: "Control+Command+M",
-};
-
 export interface Settings {
   version: number;
-  shortcuts: Shortcuts;
   name: string;
   role: string;
   company: string;
@@ -40,13 +22,13 @@ export interface Settings {
   cloudModel: string;
   stt: Stt;
   mode: Mode;
-  opacity: number;
-  hiddenFromCapture: boolean;
   showTray: boolean;
   resume: string;
   jobDescription: string;
-  /** Answer as soon as the other side finishes a question, without pressing the answer key. */
-  autoAnswer: boolean;
+  /** Mock interview: how long, how hard, and the interviewer's voice. */
+  roomMinutes: 15 | 30 | 45;
+  roomDifficulty: "friendly" | "normal" | "tough";
+  roomVoice: "female" | "male";
   /** "Likely questions" generated from the resume and job description (Markdown). Practice asks these first. */
   prep: string;
   /** Practice: read the interviewer's questions out loud. */
@@ -67,10 +49,6 @@ export interface Settings {
   lastRunVersion: string;
   /** The newest version we've already sent a "new version" notification for, so each one is announced once. */
   notifiedVersion: string;
-  /** Use the problem the browser extension sends (from the open coding tab or selected text). */
-  useBrowser: boolean;
-  /** Pairing key the browser extension must send; made once, can be renewed in General. */
-  bridgeKey: string;
   /** "Your solved problems": address of the user's coding-practice server (token is in the Keychain as "library"). */
   libraryUrl: string;
   /** Use their own past solutions and practice record in answers. */
@@ -79,9 +57,6 @@ export interface Settings {
   movedToGeneralModel: boolean;
   /** The overlayai.dev account the app is signed in with (its token is the "library" key). */
   account: { name: string; email: string; handle: string; picture: string } | null;
-  position?: { x: number; y: number };
-  /** The interview popup's size, after you resize it. */
-  popupSize?: { width: number; height: number };
   /** The main window's last size and place, and whether it was full screen or maximized. */
   homeBounds?: { x: number; y: number; width: number; height: number };
   homeState?: "normal" | "maximized" | "fullscreen";
@@ -90,10 +65,11 @@ export interface Settings {
 export type KeyName = "anthropic" | "gemini" | "groq" | "openrouter" | "openai" | "speechmatics" | "library";
 export const KEY_NAMES: KeyName[] = ["anthropic", "gemini", "groq", "openrouter", "openai", "speechmatics", "library"];
 
-const VERSION = 3;
+const VERSION = 4;
+// Settings of the removed interview popup (1.9.0): dropped from settings.json on the next save.
+const REMOVED = ["shortcuts", "opacity", "hiddenFromCapture", "autoAnswer", "useBrowser", "bridgeKey", "position", "popupSize"];
 const DEFAULTS: Settings = {
   version: VERSION,
-  shortcuts: DEFAULT_SHORTCUTS,
   name: "",
   role: "",
   company: "",
@@ -106,12 +82,12 @@ const DEFAULTS: Settings = {
   cloudModel: "",
   stt: "local",
   mode: "general",
-  opacity: 0.85,
-  hiddenFromCapture: true,
   showTray: true,
   resume: "",
   jobDescription: "",
-  autoAnswer: true,
+  roomMinutes: 15,
+  roomDifficulty: "normal",
+  roomVoice: "female",
   prep: "",
   speakQuestions: false, // a voice starting on its own surprised people; one click turns it on
   checkUpdates: true,
@@ -122,8 +98,6 @@ const DEFAULTS: Settings = {
   speechQuality: "better",
   lastRunVersion: "",
   notifiedVersion: "",
-  useBrowser: true,
-  bridgeKey: "",
   libraryUrl: "",
   useLibrary: true,
   movedToGeneralModel: false,
@@ -139,17 +113,9 @@ export function getSettings(): Settings {
   if (!cache) {
     try {
       const saved = JSON.parse(fs.readFileSync(file(), "utf8"));
-      const shortcuts = { ...DEFAULT_SHORTCUTS, ...saved.shortcuts }; // new actions get defaults
-      for (const k of Object.keys(shortcuts)) if (!(k in DEFAULT_SHORTCUTS)) delete shortcuts[k]; // drop removed actions
-      // v1 defaulted to ⌥Space, which also opens the ChatGPT app's quick bar: move existing installs to ⌃Space once.
-      if ((saved.version ?? 1) < 2 && shortcuts.toggle === "Alt+Space") shortcuts.toggle = DEFAULT_SHORTCUTS.toggle;
-      // v2 defaults clashed with coding sites (⌘↵ runs code) and VS Code (⇧⌘P): move them once, keep custom keys.
-      if ((saved.version ?? 1) < 3) {
-        if (shortcuts.answer === "CommandOrControl+Enter") shortcuts.answer = DEFAULT_SHORTCUTS.answer;
-        if (shortcuts.hidden === "CommandOrControl+Shift+P") shortcuts.hidden = DEFAULT_SHORTCUTS.hidden;
-      }
+      for (const k of REMOVED) delete saved[k];
       // Versions before 1.4.1 didn't record lastRunVersion: an existing settings file means it's an update, not a new install.
-      cache = { ...DEFAULTS, ...saved, shortcuts, version: VERSION, lastRunVersion: saved.lastRunVersion ?? "older" };
+      cache = { ...DEFAULTS, ...saved, version: VERSION, lastRunVersion: saved.lastRunVersion ?? "older" };
     } catch { cache = { ...DEFAULTS }; }
   }
   return cache!;

@@ -3,21 +3,21 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Overlay — free AI interview copilot for Mac, hidden from screen share</title>
-<meta name="description" content="Overlay is a free Mac app for interviews and calls: live transcript, instant AI answers, mock interview practice and likely questions from your resume, in a window screen sharing leaves out. Free AI with no setup (Overlay cloud), offline with Ollama, or with your own Gemini, ChatGPT or Claude key.">
-<meta name="keywords" content="AI interview assistant, interview copilot, mock interview practice, AI meeting assistant Mac, hidden from screen share, free AI, Ollama, whisper, free Mac app">
+<title>Overlay — free AI mock interviews for Mac, with an interviewer who talks</title>
+<meta name="description" content="Overlay is a free Mac app for mock interviews: paste the job description and an AI interviewer asks you questions out loud, full screen, from the role and your resume. You answer by speaking, then get a recap and what to work on. Free AI with no setup (Overlay cloud), offline with Ollama, or with your own Gemini, ChatGPT or Claude key.">
+<meta name="keywords" content="AI mock interview, interview practice, mock interview Mac, AI interviewer voice, interview preparation, free AI, Ollama, whisper, free Mac app">
 <meta name="robots" content="index, follow, max-image-preview:large">
 <link rel="canonical" href="https://overlayai.dev/">
 <meta property="og:url" content="https://overlayai.dev/">
-<meta property="og:title" content="Overlay: answers on your screen, nothing on theirs">
-<meta property="og:description" content="Free Mac app for interviews and calls. Live transcript, instant AI answers and mock interview practice, in a window screen sharing leaves out.">
+<meta property="og:title" content="Overlay: rehearse with an interviewer who talks back">
+<meta property="og:description" content="Free Mac app for mock interviews. A spoken AI interviewer, questions from the job description and your resume, and a recap of what to work on.">
 <meta property="og:image" content="https://overlayai.dev/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Overlay: answers on your screen, nothing on theirs">
+<meta property="og:image:alt" content="Overlay: rehearse with an interviewer who talks back">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Overlay: answers on your screen, nothing on theirs">
-<meta name="twitter:description" content="Free Mac app for interviews and calls. Live transcript, instant AI answers and mock interview practice, hidden from screen share.">
+<meta name="twitter:title" content="Overlay: rehearse with an interviewer who talks back">
+<meta name="twitter:description" content="Free Mac app for mock interviews. A spoken AI interviewer, questions from the job description and your resume, and a recap of what to work on.">
 <meta name="twitter:image" content="https://overlayai.dev/og.png">
 <script type="application/ld+json">
 {
@@ -27,10 +27,10 @@
       "@type": "SoftwareApplication",
       "name": "Overlay",
       "url": "https://overlayai.dev/",
-      "description": "Free AI interview and meeting copilot for Mac: live transcript, instant AI answers, mock interview practice and likely questions, in a window that screen sharing leaves out.",
-      "applicationCategory": "BusinessApplication",
+      "description": "Free AI mock interviews for Mac: a spoken AI interviewer asks questions from the job description and your resume, full screen, then gives a recap and what to work on.",
+      "applicationCategory": "EducationalApplication",
       "operatingSystem": "macOS 13 or later (Apple silicon)",
-      "softwareVersion": "1.6.4",
+      "softwareVersion": "1.9.0",
       "downloadUrl": "https://github.com/Gaurav06120714/overlay-ai/releases/latest/download/Overlay.dmg",
       "license": "https://github.com/Gaurav06120714/overlay-ai/blob/main/LICENSE",
       "copyrightHolder": { "@type": "Person", "name": "Gaurav" },
@@ -61,7 +61,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700;12..96,800&family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/site.css?v=4">
 <script src="/phone-gate.js"></script>
-<script src="/account.js?v=4" defer></script>
+<script src="/account.js?v=5" defer></script>
 <script src="/site.js?v=3" defer></script>
 </head>
 <body>
@@ -82,7 +82,6 @@
     <nav aria-label="Pages">
       <a href="/features">Features</a>
       <a href="/coding-hub">Coding hub</a>
-      <a href="/extension">Extension</a>
       <a href="/app">Practise</a>
       <a href="/faq">FAQ</a>
       <a href="/whats-new">What's new</a>
@@ -100,8 +99,8 @@
 <section class="hero">
   <div class="wrap hero-grid">
     <div>
-      <h1>Answers on your screen. <span>Nothing on theirs.</span></h1>
-      <p class="lead">Overlay is a free Mac app for interviews and calls. It listens to both sides, writes a live transcript and answers each question as it's asked, in a small window that screen sharing leaves out.</p>
+      <h1>Rehearse the interview. <span>Out loud.</span></h1>
+      <p class="lead">Overlay is a free Mac app for mock interviews. Paste the job description and an AI interviewer asks you questions out loud, full screen: about you, your resume, the role and how you work. You answer by speaking. Afterwards you get a recap and what to work on.</p>
       <div class="actions">
         <a class="btn btn-primary" href="/dashboard">Continue on the web <span aria-hidden="true">→</span></a>
         <a class="text-link" href="/app">Practise interviews with AI</a>
@@ -111,7 +110,8 @@
       <ul class="facts" aria-label="At a glance">
         <li><b>Price</b><span>Free to use</span></li>
         <li><b>AI</b><span>Free, no setup: Overlay cloud. Or offline with Ollama</span></li>
-        <li><b>Your data</b><span>Transcripts stay on your Mac</span></li>
+        <li><b>Voice</b><span>Natural voices that run on your Mac</span></li>
+        <li><b>Your data</b><span>Your answers stay on your Mac</span></li>
         <li><b>Needs</b><span>macOS 13+, Apple silicon</span></li>
       </ul>
       <div class="install">
@@ -122,45 +122,6 @@
   </div>
 </section>
 
-<!-- ================= split demo ================= -->
-<section class="demo" aria-label="Your screen compared with the screen share">
-  <div class="wrap">
-    <figure class="split" id="split">
-      <div class="stage" id="stage">
-        <input type="range" id="pos" min="0" max="100" value="50" aria-label="Compare your screen (left) with what the other side sees (right)">
-        <div class="layer theirs" id="theirs"></div>
-        <div class="layer mine" id="mine"></div>
-        <span class="side-tag l">Your screen</span>
-        <span class="side-tag r">What they see</span>
-        <div class="divider" aria-hidden="true"><div class="knob"><svg><use href="#drag"/></svg></div></div>
-      </div>
-      <figcaption><span><b>Drag to compare.</b> The popup is on your screen, and missing from the share.</span><span>macOS leaves protected windows out of every screen share, recording and screenshot.</span></figcaption>
-    </figure>
-  </div>
-</section>
-
-<template id="callScene">
-  <div class="call" aria-hidden="true">
-    <div class="bar"><i></i><i></i><i></i><span class="t">Technical interview</span><span class="share">Sharing screen</span><span class="leave">Leave</span></div>
-    <div class="tiles">
-      <div class="tile talk"><div class="who" style="background:#5B6BD6">MR</div><span class="nm">Maya, interviewer</span></div>
-      <div class="stack">
-        <div class="tile"><div class="who" style="background:#2E8A62">You</div><span class="nm">You</span></div>
-        <div class="tile code"><div><span class="c"># shared editor</span><br><span class="k">def</span> allow(user_id):<br>&nbsp;&nbsp;<span class="c"># your code here</span><br>&nbsp;&nbsp;<span class="k">return</span> True</div></div>
-      </div>
-    </div>
-  </div>
-</template>
-
-<template id="popScene">
-  <div class="pop" aria-hidden="true">
-    <div class="row"><span class="pill rec" data-timer>● 12:04</span><span class="pill ok">hidden</span><span class="pill ok">listening</span><span class="pill auto">auto</span><span class="x"><span>–</span><span>✕</span></span></div>
-    <div class="heard" data-heard></div>
-    <div class="ans" data-ans></div>
-    <div class="foot"><span data-by>Ollama, first word 0.3 s</span><span class="b"><span>screenshot</span><span>answer</span></span></div>
-  </div>
-</template>
-
 
 <!-- ================= tour: one card per page ================= -->
 <section class="section tour" aria-labelledby="tour-h">
@@ -170,8 +131,8 @@
     <div class="tour-grid">
       <a class="tour-card" href="/features">
         <span class="tour-k">The Mac app</span>
-        <h3>Answers while they're still asking</h3>
-        <p>Live transcript, instant answers, auto-answer and screenshots of code, in a window screen sharing leaves out.</p>
+        <h3>An interviewer who talks back</h3>
+        <p>Full-screen mock interviews with a spoken AI interviewer, built from the job description and your resume, with follow-up questions and a recap.</p>
         <span class="tour-go">See all features →</span>
       </a>
       <a class="tour-card" href="/coding-hub">
@@ -186,12 +147,6 @@
         <p>Questions, graded feedback, coding problems and a week-by-week roadmap, right in your browser.</p>
         <span class="tour-go">Start practising →</span>
       </a>
-      <a class="tour-card" href="/extension">
-        <span class="tour-k">Browser extension</span>
-        <h3>Send the exact question</h3>
-        <p>One click sends the problem open on LeetCode, HackerRank or CoderPad straight to Overlay.</p>
-        <span class="tour-go">Get the extension →</span>
-      </a>
       <a class="tour-card" href="/download">
         <span class="tour-k">Five minutes</span>
         <h3>Download and set up</h3>
@@ -201,7 +156,7 @@
       <a class="tour-card" href="/faq">
         <span class="tour-k">Questions</span>
         <h3>Is it private? Is it free?</h3>
-        <p>Yes and yes. Read how screen-share hiding works, what leaves your Mac and what doesn't.</p>
+        <p>Yes and yes. Read what stays on your Mac and what doesn't.</p>
         <span class="tour-go">Read the FAQ →</span>
       </a>
     </div>
@@ -226,13 +181,12 @@
   <div class="wrap">
     <div class="foot-brand">
       <a class="logo" href="/"><svg aria-hidden="true"><use href="#mark"/></svg>Overlay</a>
-      <p>Answers on your screen, nothing on theirs. A free Mac app, plus a coding hub on the web.</p>
+      <p>Mock interviews that talk back. A free Mac app, plus a coding hub on the web.</p>
     </div>
     <nav class="foot-col" aria-label="Product">
       <h3>Product</h3>
       <a href="/features">Features</a>
       <a href="/download">Download</a>
-      <a href="/extension">Browser extension</a>
       <a href="/app">Practise interviews</a>
       <a href="/whats-new">What's new</a>
     </nav>

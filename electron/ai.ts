@@ -179,6 +179,74 @@ export function taskPrompt(t: Task, s: AiSettings): { system: string; user: stri
   };
 }
 
+// ---------------- mock interview (the full-screen room) ----------------
+
+export type Difficulty = "friendly" | "normal" | "tough";
+export type Stage = "opening" | "resume" | "role" | "behavioral" | "their_questions" | "closing";
+export interface RoomTurn { who: "interviewer" | "candidate"; text: string }
+export interface RoomTask { turns: RoomTurn[]; elapsedMin: number; totalMin: number; difficulty: Difficulty; interviewer: string }
+
+const ASKED_THEIRS = /questions? for (me|us)\b/i;
+const NOTHING_ELSE = /^\W*(no\b|nope|nothing|not really|that'?s (all|it)|i'?m good|i think that'?s|no questions)/i;
+
+/** Which part of the interview we're in: like a real one, by share of the time used. */
+export function roomStage(t: Pick<RoomTask, "turns" | "elapsedMin" | "totalMin">): Stage {
+  const asked = t.turns.filter(x => x.who === "interviewer").length;
+  if (!asked) return "opening";
+  const f = t.elapsedMin / t.totalMin;
+  if (f >= 1) return "closing";
+  // Once "any questions for me?" has been asked: close when they say no, or after two more exchanges.
+  const ask = t.turns.findIndex(x => x.who === "interviewer" && ASKED_THEIRS.test(x.text));
+  if (ask >= 0) {
+    const after = t.turns.slice(ask + 1).filter(x => x.who === "interviewer").length;
+    const last = t.turns[t.turns.length - 1];
+    return after >= 2 || (last.who === "candidate" && NOTHING_ELSE.test(last.text)) ? "closing" : "their_questions";
+  }
+  if (f >= 0.88) return "their_questions";
+  if (f < 0.4) return "resume";
+  if (f < 0.7) return "role";
+  return "behavioral";
+}
+
+const STAGES: Record<Stage, string> = {
+  opening: "Open the interview: greet the candidate by first name, introduce yourself by name and role, say this will take about {total} minutes, and ask them to tell you a little about themselves.",
+  resume: "Ask about one specific project, internship or experience from their resume. If their last answer was vague or mentioned something interesting, ask one follow-up about it instead of changing topic.",
+  role: "Ask a role-specific question from the job description's requirements (a concept to explain, how they'd approach a problem, a trade-off). If there's no job description, ask about the core skills for the role. One follow-up on their last answer is fine when it was thin.",
+  behavioral: "Ask a behavioral question (teamwork, a disagreement, a failure, ownership, a tight deadline) that expects a real story. Follow up once if they skipped the result or what they personally did.",
+  their_questions: "Ask whether they have any questions for you. If they just asked you something, answer it briefly and realistically about the role and team, without inventing specific facts (offer to follow up), then ask if there's anything else.",
+  closing: "Close the interview: thank them for their time, say that's all for today and that their review is ready on screen. Don't ask anything.",
+};
+
+const DIFFICULTY: Record<Difficulty, string> = {
+  friendly: "Be warm and patient. Ask clear, standard questions. If they're stuck, give a small hint.",
+  normal: "Be professional and realistic, like a typical first-round interviewer.",
+  tough: "Be demanding like a senior interviewer at a top company: probe with follow-ups, ask about trade-offs and edge cases, little small talk.",
+};
+
+/** The interviewer's next spoken turn. Plain sentences only: the reply is read out loud as it streams. */
+export function roomPrompt(t: RoomTask, s: AiSettings): { system: string; user: string } {
+  const stage = roomStage(t);
+  const job = [s.role || "the role", s.company && `at ${s.company}`].filter(Boolean).join(" ");
+  const left = Math.max(0, Math.round(t.totalMin - t.elapsedMin));
+  const convo = t.turns.slice(-24).map(x => `${x.who === "interviewer" ? "You" : "Candidate"}: ${x.text.trim() || "(said nothing for 30 seconds: check in kindly, offer to rephrase or move on)"}`).join("\n");
+  return {
+    system: `You are ${t.interviewer}, interviewing a candidate for ${job} in a live spoken mock interview. ${DIFFICULTY[t.difficulty]}
+Talk like a real person on a call. Your reply is turned into speech, so:
+- Write only the words you say out loud: plain sentences, no Markdown, lists, emojis, labels or stage directions.
+- At most 3 short sentences and at most ONE question.
+- Start with a brief, natural reaction to their last answer ("Thanks." / "Got it." / "Okay, interesting."), never a grade or praise like "Great answer!".
+- Never give feedback, hints about what a good answer is, or the answer yourself (except a small hint when friendly and they're stuck).
+- If they asked you to repeat or clarify, do that. If their answer was empty or cut off, ask them to go on.
+- Don't repeat a question already asked. Never invent facts about the candidate; use their resume.
+- The candidate's words come from speech recognition and may contain mistakes; read them charitably.`,
+    user: `${contextOf(s) || "No resume or job description was given."}
+
+${convo ? `The interview so far:\n${convo}\n\n` : ""}About ${left} of ${t.totalMin} minutes left.
+What to do now: ${STAGES[stage].replace("{total}", String(t.totalMin))}
+Reply with your next turn only.`,
+  };
+}
+
 const sysOf = (req: AskRequest, s: AiSettings) => req.prompt?.system ?? systemPrompt(s);
 const userOf = (req: AskRequest) => req.prompt?.user ?? userText(req);
 

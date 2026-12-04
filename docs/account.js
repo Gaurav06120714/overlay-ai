@@ -6,14 +6,12 @@
   const CLIENT_ID = "120705840049-prm4epgq66bkp8174hekqnhv4l8nr2fg.apps.googleusercontent.com";
   const KEY = "overlay.account";
   const DMG = "https://github.com/Gaurav06120714/overlay-ai/releases/latest/download/Overlay.dmg";
-  const ZIP = "https://github.com/Gaurav06120714/overlay-ai/releases/latest/download/Overlay-Extension.zip";
   const STEPS = [
     ["install", "Install Overlay on your Mac", DMG],
     ["ai", "Choose your AI (Ollama is free and offline)", "/download"],
     ["resume", "Add your resume in Overlay → Interview", "/features"],
-    ["extension", "Install the browser extension", "/extension#ext-install"],
-    ["pair", "Pair it: paste the key from Overlay → General", "/extension#ext-install"],
-    ["practice", "Do one practice interview", "/features#practice"],
+    ["jd", "Paste a job description and start a mock interview", "/features#use"],
+    ["practice", "Do one practice round", "/features#practice"],
   ];
 
   const store = {
@@ -109,8 +107,6 @@
         <div class="acct-who">${user.picture ? `<img class="acct-av" src="${esc(user.picture)}" alt="" referrerpolicy="no-referrer">` : `<span class="acct-av">${esc(first[0])}</span>`}<div><b>${esc(user.name || first)}</b><span>${esc(user.email || "")}</span></div></div>
         <div class="acct-links">
           <a href="${DMG}" role="menuitem">Download Overlay for Mac</a>
-          <a href="${ZIP}" role="menuitem">Download the browser extension</a>
-          <a href="/extension#ext-install" role="menuitem">Pair the extension with the app</a>
           <a href="/dashboard" role="menuitem">Open your coding hub</a>
           ${user.handle ? `<a href="/u/${encodeURIComponent(user.handle)}" role="menuitem">Your public profile</a>` : ""}
           <a href="/app" role="menuitem">Practise interviews with AI</a>

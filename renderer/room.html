@@ -1,0 +1,86 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:">
+  <title>Mock interview</title>
+  <link rel="stylesheet" href="room.css">
+</head>
+<body>
+  <header>
+    <div class="title"><img src="../assets/icon.png" alt=""><b>Mock interview</b> <span id="job" class="muted"></span></div>
+    <div class="mid"><span id="stage" class="pill" hidden></span></div>
+    <div class="right">
+      <span id="away" class="chip warn" hidden title="Times something took you out of the interview window"></span>
+      <span id="timer" class="timer" aria-live="off">0:00</span>
+      <button id="leaveBtn">Leave</button>
+    </div>
+  </header>
+
+  <main>
+    <!-- getting ready: the voice model and the microphone -->
+    <section id="prep" class="center">
+      <div class="avatar big" id="prepAvatar"></div>
+      <h1 id="prepTitle">Getting your interviewer ready…</h1>
+      <p class="muted" id="prepText">Loading the voice and starting the microphone.</p>
+      <div class="progress" id="prepProgress" hidden><div></div></div>
+      <div class="actions" id="prepActions" hidden><button id="prepRetry" class="primary">Try again</button><button id="prepBack">Back to Overlay</button></div>
+    </section>
+
+    <!-- ready: tips and Start -->
+    <section id="ready" class="center" hidden>
+      <div class="avatar big" id="readyAvatar"></div>
+      <h1 id="readyTitle"></h1>
+      <ul class="tips">
+        <li>Answer out loud, like a real call. Headphones help.</li>
+        <li>When you finish an answer, pause for 2 seconds, or press <kbd>Space</kbd>.</li>
+        <li>Say "could you repeat that?" any time, or press <b>Repeat</b>.</li>
+        <li>The interview stays full screen until it ends. Your answers are saved as you go.</li>
+      </ul>
+      <button id="startBtn" class="primary big">Start the interview</button>
+    </section>
+
+    <!-- the interview -->
+    <section id="live" hidden>
+      <div class="them">
+        <div class="avatar" id="avatar"></div>
+        <div>
+          <div class="who"><b id="interviewerName"></b> <span class="muted">· Interviewer</span></div>
+          <p id="caption" class="caption" aria-live="polite"></p>
+        </div>
+      </div>
+      <div class="you">
+        <div class="youtop">
+          <b>You</b>
+          <span class="meter" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+          <span id="status" class="muted"></span>
+        </div>
+        <p id="answer" class="answer"></p>
+        <div class="actions">
+          <button id="doneBtn" class="primary" disabled>I'm done answering <kbd>Space</kbd></button>
+          <button id="repeatBtn" disabled>Repeat</button>
+          <span id="err" class="err"></span>
+          <button id="retryBtn" hidden>Try again</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- finished -->
+    <section id="done" class="center" hidden>
+      <h1>That's the interview.</h1>
+      <p class="muted" id="doneText"></p>
+      <button id="reviewBtn" class="primary big">See my review</button>
+    </section>
+  </main>
+
+  <div id="modal" class="modal" hidden>
+    <div class="box" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <h2 id="modalTitle">Leave the interview?</h2>
+      <p class="muted">Your answers so far are saved, and you'll get a review of them.</p>
+      <div class="actions"><button id="stayBtn" class="primary">Keep going</button><button id="leaveConfirm" class="danger">Leave</button></div>
+    </div>
+  </div>
+
+  <script src="room.js"></script>
+</body>
+</html>

@@ -20,16 +20,16 @@ const transport = createMailTransport();
  * shows the same items. Keep it to the 3–4 things people notice.
  */
 export const RELEASE = {
-  id: '1.8.0',
+  id: '1.9.0',
   // Not before this day (UTC), so a release that follows the last one closely doesn't mean two mails in a day.
-  sendFrom: '2026-12-05',
+  sendFrom: '2026-12-06',
   // When this release went live: people who signed up after it already had these items in their welcome mail.
-  releasedAt: '2026-12-04T11:50:00Z',
-  subject: 'New in Overlay: a summary after every call, and one click to practise its questions',
+  releasedAt: '2026-12-04T17:30:00Z',
+  subject: 'New in Overlay: mock interviews with an interviewer who talks',
   items: [
-    '<b>A summary after every call.</b> When an interview ends, Overlay for Mac writes the AI recap on its own and shows how long the call ran, the questions you were asked and three things to work on.',
-    '<b>Practise these questions.</b> One click turns the call’s questions into a practice run, scored like the rest of your practice.',
-    '<b>On overlayai.dev → Interviews</b>, each call shows how long it ran and a Practise link for every question asked, answered with free AI feedback on the web.',
+    '<b>Mock interviews that talk back.</b> Paste the job description and an AI interviewer asks you questions out loud, full screen, from the role and your resume, with follow-ups on what you said.',
+    '<b>Natural voices on your Mac.</b> Choose Maya or Daniel, 15, 30 or 45 minutes and a Friendly, Normal or Tough interviewer. Answer by speaking; pause or press Space when you’re done.',
+    '<b>A recap when it ends</b> with the questions you were asked, stronger answers and what to work on. The old answer popup is retired: Overlay is now all about practice.',
   ],
 };
 export const WHATS_NEW = { title: 'What’s new in Overlay', items: RELEASE.items };
@@ -55,7 +55,7 @@ export const MAILS = {
     paragraphs: [
       'Thanks for signing up. Your Overlay account works across all of overlayai.dev: the coding hub, practice interviews and your public profile.',
       'Three things worth doing first:',
-      `1. <b>Connect your coding profiles</b> (LeetCode, Codeforces, CodeChef or HackerRank) on the <a href="${SITE}/connect" style="${A}">Connect page</a>, so all your stats show in one place.<br>2. <b>Run a mock interview</b> <a href="${SITE}/app" style="${A}">in your browser</a>, built from your resume.<br>3. <b>Get the free <a href="${SITE}/download" style="${A}">Mac app</a></b>. It listens to your interview or call and shows answers in a small window that screen sharing leaves out.`,
+      `1. <b>Connect your coding profiles</b> (LeetCode, Codeforces, CodeChef or HackerRank) on the <a href="${SITE}/connect" style="${A}">Connect page</a>, so all your stats show in one place.<br>2. <b>Run a mock interview</b> <a href="${SITE}/app" style="${A}">in your browser</a>, built from your resume.<br>3. <b>Get the free <a href="${SITE}/download" style="${A}">Mac app</a></b> for full-screen mock interviews with an AI interviewer who talks to you.`,
     ],
     list: WHATS_NEW,
     button: { label: 'Open your dashboard', href: `${SITE}/dashboard` },
@@ -65,7 +65,7 @@ export const MAILS = {
     preview: 'Install it, sign in, and you’re ready in about five minutes.',
     paragraphs: [
       'Thanks for downloading Overlay for Mac. Here’s how to get it running:',
-      `1. Open <b>Overlay.dmg</b> and drag Overlay into Applications. The first time, macOS may ask you to allow it in System Settings → Privacy &amp; Security, because Overlay isn’t notarized yet.<br>2. Click <b>Sign in with Google</b> at the bottom of the sidebar.<br>3. Under <b>AI models</b>, choose <b>Overlay cloud</b>: free, with nothing to install. (Prefer everything to stay on your Mac? Choose Ollama instead.)<br>4. Add your resume under <b>Interview</b>, then press <b>Start</b>.`,
+      `1. Open <b>Overlay.dmg</b> and drag Overlay into Applications. The first time, macOS may ask you to allow it in System Settings → Privacy &amp; Security, because Overlay isn’t notarized yet.<br>2. Click <b>Sign in with Google</b> at the bottom of the sidebar.<br>3. Under <b>AI models</b>, choose <b>Overlay cloud</b>: free, with nothing to install. (Prefer everything to stay on your Mac? Choose Ollama instead.)<br>4. Under <b>Interview</b>, paste the job description and add your resume, then press <b>Start mock interview</b>.`,
       'The <b>Ready?</b> list on the Interview page shows anything still missing, with a button to fix it.',
     ],
     button: { label: 'See the full setup guide', href: `${SITE}/download` },
@@ -75,8 +75,8 @@ export const MAILS = {
     subject: 'Overlay for Mac is now signed in',
     preview: 'Your Mac app is connected to your account.',
     paragraphs: [
-      'Your Mac app is now signed in to your Overlay account. That turns on two things: <b>Overlay cloud</b>, the free AI that needs no setup, and answers that follow your own solutions when an interviewer asks a problem you’ve already solved.',
-      'Two shortcuts worth remembering: <b>⌃Space</b> shows or hides the popup, and <b>⌃↵</b> answers the last question.',
+      'Your Mac app is now signed in to your Overlay account. That turns on <b>Overlay cloud</b>, the free AI that needs no setup, and syncs your mock interviews and practice scores to overlayai.dev.',
+      'Next: paste a job description on the <b>Interview</b> page and press <b>Start mock interview</b>.',
       `If this wasn’t you, sign the device out under <a href="${SITE}/settings#extsessions" style="${A}">Settings → Signed-in apps and devices</a>.`,
     ],
     list: WHATS_NEW,

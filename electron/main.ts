@@ -1,20 +1,19 @@
-import { app, BrowserWindow, globalShortcut, ipcMain, desktopCapturer, screen, session, shell, Tray, Menu, nativeImage, clipboard, systemPreferences, dialog, Notification } from "electron";
+import { app, BrowserWindow, ipcMain, screen, shell, Tray, Menu, nativeImage, clipboard, systemPreferences, dialog, Notification } from "electron";
 import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { getSettings, updateSettings, setKey, getKey, keyStatus, KEY_NAMES, DEFAULT_SHORTCUTS, ALWAYS_ON, type Settings, type KeyName, type CloudPreset, type Action } from "./settings";
-import { streamAnswer, ollamaModels, cloudModels, cloudKeyName, warmOllama, warmVision, unloadOllama, pullOllama, deleteOllama, ollamaStatus, installOllama, startOllama, systemPrompt, taskPrompt, CLOUD, LANGUAGES, RECAP_SYSTEM, type AskRequest, type Task } from "./ai";
-import { startLocalStt, stopLocalStt, pushFrame, flushLocalStt, speechmaticsToken, localSttStatus, modelDir, downloadSpeechModel, installWhisper, modelToDownload } from "./stt";
-import { knownShortcuts, canonical } from "./conflicts";
+import { getSettings, updateSettings, setKey, getKey, keyStatus, KEY_NAMES, type Settings, type KeyName, type CloudPreset } from "./settings";
+import { streamAnswer, ollamaModels, cloudModels, cloudKeyName, warmOllama, unloadOllama, pullOllama, deleteOllama, ollamaStatus, installOllama, startOllama, taskPrompt, roomPrompt, roomStage, CLOUD, LANGUAGES, RECAP_SYSTEM, type Task, type RoomTask } from "./ai";
+import { startLocalStt, stopLocalStt, pushFrame, flushLocalStt, localSttStatus, modelDir, downloadSpeechModel, installWhisper, modelToDownload } from "./stt";
 import { readResume, RESUME_TYPES } from "./resume";
-import { keepOnScreen, clampPopupSize } from "./geometry";
+import { keepOnScreen } from "./geometry";
 import { latestRelease, isNewer, downloadDmg, installFromDmg, currentBundle, removeOldBundle, whatsNewUrl, type Release } from "./update";
 import { initTelemetry, track, trackAi } from "./telemetry";
-import { startBridge, problemContext, BRIDGE_PORT, type Problem } from "./bridge";
-import { loadLibrary, matchSolved, solutionContext, type Library } from "./library";
+import { startBridge, BRIDGE_PORT } from "./bridge";
+import { loadLibrary, type Library } from "./library";
 import { SITE, signInUrl, takeState, exchange, whoAmI, revoke } from "./account";
 import { collect, push, type SyncState } from "./sync";
-import crypto from "node:crypto";
+import { loadVoice, voiceReady, speak, Sentences, MODEL_MB, type VoiceName } from "./voice";
 
 app.setName("Overlay"); // keeps settings in ~/Library/Application Support/Overlay for dev and packaged builds
 
@@ -33,15 +32,16 @@ const ASSETS = path.join(__dirname, "../../assets");
 const sessionsDir = () => path.join(app.getPath("documents"), "Overlay Sessions");
 
 let home: BrowserWindow | undefined;      // the main app: profile, resume, models, settings, sessions
-let overlay: BrowserWindow | undefined;   // the mini popup, only while an interview runs
+let room: BrowserWindow | undefined;      // the full-screen mock interview, only while one runs
 let tray: Tray | undefined;
 let quitting = false;
 let answering: AbortController | undefined;
-let interview: { started: number; file: string } | undefined;
+let interview: { started: number; file: string; leftRoom: number } | undefined;
+const voiceDir = () => path.join(app.getPath("userData"), "voice");
 
 const alive = (w?: BrowserWindow): w is BrowserWindow => !!w && !w.isDestroyed();
 const toHome = (ch: string, ...a: unknown[]) => { if (alive(home)) home.webContents.send(ch, ...a); };
-const toOverlay = (ch: string, ...a: unknown[]) => { if (alive(overlay)) overlay.webContents.send(ch, ...a); };
+const toRoom = (ch: string, ...a: unknown[]) => { if (alive(room)) room.webContents.send(ch, ...a); };
 const logConsole = (w: BrowserWindow, tag: string) =>
   w.webContents.on("console-message", (e: Electron.Event<Electron.WebContentsConsoleMessageEventParams>) => console.log(`[${tag}] ${e.message} (line ${e.lineNumber})`));
 
@@ -76,7 +76,6 @@ function showHome() {
       fullscreenable: true,
       webPreferences: { preload: path.join(__dirname, "preload.js") },
     });
-    home.setContentProtection(s.hiddenFromCapture);
     logConsole(home, "home");
     home.loadFile(path.join(RENDERER, "home.html"));
     home.once("ready-to-show", () => {
@@ -107,31 +106,24 @@ function showHome() {
   if (!interview) app.dock?.show();
 }
 
-// ================= interview popup =================
+// ================= mock interview room =================
 
-function createOverlay() {
-  const s = getSettings();
-  const primary = screen.getPrimaryDisplay().workArea;
-  const fallback = { x: Math.round(primary.x + primary.width / 2 - 280), y: primary.y + 40 };
-  // A saved position can be on a monitor that's no longer connected: fall back to the main screen.
-  const size = clampPopupSize(s.popupSize ?? { width: 560, height: 500 }, primary);
-  const pos = keepOnScreen(s.position, size, screen.getAllDisplays().map(d => d.workArea), fallback);
-  overlay = new BrowserWindow({
-    width: size.width, height: size.height, x: pos.x, y: pos.y,
-    transparent: true, frame: false, hasShadow: false, resizable: false,
-    alwaysOnTop: true, skipTaskbar: true, hiddenInMissionControl: true,
-    type: "panel", focusable: false, show: false,
-    webPreferences: { preload: path.join(__dirname, "preload.js") },
+/** The room fills the screen in kiosk mode: no Dock, no menu bar, no ⌘Tab, like a proctored interview.
+ *  OVERLAY_NO_KIOSK=1 runs it as a normal window (development). Leaving is the room's own Leave button. */
+function createRoom() {
+  const kiosk = !process.env.OVERLAY_NO_KIOSK;
+  room = new BrowserWindow({
+    ...(kiosk ? { kiosk: true } : { width: 1200, height: 800 }),
+    show: false, backgroundColor: "#F5F6F8", title: "Mock interview",
+    webPreferences: { preload: path.join(__dirname, "preload.js"), autoplayPolicy: "no-user-gesture-required" },
   });
-  overlay.setContentProtection(s.hiddenFromCapture);       // the invisibility: excluded from screen share, recording, screenshots
-  overlay.setAlwaysOnTop(true, "screen-saver");            // above full-screen apps
-  overlay.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
-  overlay.setIgnoreMouseEvents(true, { forward: true });   // click-through except over controls
-  overlay.setOpacity(s.opacity);
-  overlay.on("moved", () => { if (alive(overlay)) { const [x, y] = overlay.getPosition(); updateSettings({ position: { x, y } }); } });
-  logConsole(overlay, "overlay");
-  overlay.loadFile(path.join(RENDERER, "overlay.html"));
-  overlay.once("ready-to-show", () => overlay?.showInactive());
+  logConsole(room, "room");
+  room.loadFile(path.join(RENDERER, "room.html"));
+  room.once("ready-to-show", () => { room?.show(); room?.focus(); app.focus({ steal: true }); });
+  // Switching away is blocked in kiosk mode; anything that still takes focus (a notification, a system dialog) is
+  // counted and shown in the session, the way a proctor would note it.
+  room.on("blur", () => { if (interview) toRoom("left-room", ++interview.leftRoom); });
+  room.on("close", e => { if (interview && !quitting) { e.preventDefault(); toRoom("request-end"); } });
 }
 
 function sessionFileName(kind = "") {
@@ -146,14 +138,14 @@ function sessionFileName(kind = "") {
 
 let answersThisInterview = 0;
 /** Provider and model names for usage stats (labels only). */
-function aiLabel(vision = false): { provider: string; model: string } {
+function aiLabel(): { provider: string; model: string } {
   const s = getSettings();
-  if (s.provider === "ollama") return { provider: "ollama", model: vision ? s.ollamaVisionModel : s.ollamaModel };
+  if (s.provider === "ollama") return { provider: "ollama", model: s.ollamaModel };
   if (s.provider === "claude") return { provider: "claude", model: s.claudeModel };
   return { provider: s.cloudPreset, model: s.cloudModel || s.cloudPreset };
 }
-function noteAi(feature: string, started: number, ok: boolean, chars: number, vision = false, errorCode?: string) {
-  const l = aiLabel(vision);
+function noteAi(feature: string, started: number, ok: boolean, chars: number, errorCode?: string) {
+  const l = aiLabel();
   const latencyMs = Date.now() - started;
   track("ai_answer", { ...l, latencyMs, ok, feature });
   // Overlay cloud answers are counted on the server already; don't count them twice.
@@ -161,22 +153,18 @@ function noteAi(feature: string, started: number, ok: boolean, chars: number, vi
 }
 
 function startInterview() {
-  if (interview) { overlay?.showInactive(); return; }
+  if (interview) { room?.show(); room?.focus(); return; }
   clearTimeout(unloadTimer);
-  interview = { started: Date.now(), file: sessionFileName() };
+  interview = { started: Date.now(), file: sessionFileName("Mock interview"), leftRoom: 0 };
   answersThisInterview = 0;
-  { const s = getSettings(); track("interview_started", { ...aiLabel(), mode: s.mode, stt: s.stt, language: s.language }); }
+  { const s = getSettings(); track("interview_started", { ...aiLabel(), minutes: s.roomMinutes, difficulty: s.roomDifficulty, voice: s.roomVoice, language: s.language }); }
   home?.hide();
-  app.dock?.hide();
-  createOverlay();
-  applyShortcuts();
-  warmUp(true);
+  createRoom();
+  warmUp();
   refreshTray();
-  // Fresh copy of their solved problems for this interview; re-warm afterwards so the practice record is in the cache.
-  refreshLibrary().then(() => { if (interview && library?.record) warmUp(true); });
 }
 
-/** Ends the interview: the popup (and with it the microphone and system audio) goes away, the main app comes back. */
+/** Ends the interview: the room (and with it the microphone) goes away, the main app comes back. */
 // Battery and memory: after an interview, give the AI model's RAM back (a few minutes later, so an AI recap of
 // the session doesn't have to reload it), and let the hidden main window's page go after a while (a closed
 // menu-bar app shouldn't hold a renderer).
@@ -194,14 +182,13 @@ function scheduleUnload() {
 function endInterview() {
   if (!interview) return;
   const file = interview.file;
-  track("interview_completed", { durationSec: Math.round((Date.now() - interview.started) / 1000), answers: answersThisInterview, mode: getSettings().mode });
+  track("interview_completed", { durationSec: Math.round((Date.now() - interview.started) / 1000), answers: answersThisInterview, leftRoom: interview.leftRoom });
   interview = undefined;
   answering?.abort();
   stopLocalStt();
   scheduleUnload();
-  if (alive(overlay)) overlay.destroy();
-  overlay = undefined;
-  applyShortcuts();
+  if (alive(room)) room.destroy(); // also ends kiosk mode
+  room = undefined;
   refreshTray();
   showHome();
   notifyUpdate(); // one that arrived during the interview
@@ -210,18 +197,11 @@ function endInterview() {
   toHome("interview-ended", fs.existsSync(path.join(sessionsDir(), file)) ? file : null);
 }
 
-/** Asks the popup to save the session first, then ends (or ends anyway if it doesn't answer). */
+/** Asks the room to confirm and save first (it calls interview:end). */
 function requestEnd() {
-  if (!alive(overlay)) return endInterview();
-  toOverlay("request-end");
-  setTimeout(() => { if (interview) endInterview(); }, 2000);
-}
-
-function setHidden(on: boolean) {
-  const s = updateSettings({ hiddenFromCapture: on });
-  for (const w of [home, overlay]) if (alive(w)) w.setContentProtection(on);
-  toHome("settings-changed", s); toOverlay("settings-changed", s);
-  refreshTray();
+  if (!alive(room)) return endInterview();
+  room.show(); room.focus();
+  toRoom("request-end");
 }
 
 // ================= menu bar icon =================
@@ -238,87 +218,25 @@ function refreshTray() {
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: "Open Overlay", click: showHome },
     ...(update ? [{ label: `Update to ${update.version}…`, click: showHome }] : []),
-    interview ? { label: "End interview", click: requestEnd } : { label: "Start interview", click: startInterview },
-    { label: "Hidden from screen share", type: "checkbox", checked: s.hiddenFromCapture, click: i => setHidden(i.checked) },
+    interview ? { label: "Leave mock interview…", click: requestEnd } : { label: "Start mock interview", click: () => { showHome(); toHome("go", "interview"); } },
     { type: "separator" },
     { label: "Quit Overlay", click: () => app.quit() },
   ]));
 }
 
-// ================= shortcuts =================
-
-type ShortcutInfo = { status: "ok" | "taken" | "invalid" | "off" | "waiting" | "duplicate"; conflict?: string };
-const ACTIONS: Record<Action, () => void> = {
-  toggle: () => {
-    if (interview) return overlay?.isVisible() ? overlay.hide() : overlay?.showInactive();
-    if (alive(home) && home.isVisible() && home.isFocused()) return home.hide(); // second press hides it again
-    showHome();
-  },
-  answer: () => toOverlay("hotkey", "answer"),
-  screenshot: () => toOverlay("hotkey", "screenshot"),
-  chat: () => toOverlay("hotkey", "chat"),
-  hidden: () => setHidden(!getSettings().hiddenFromCapture),
-  prev: () => toOverlay("hotkey", "prev"),
-  next: () => toOverlay("hotkey", "next"),
-  mute: () => toOverlay("hotkey", "mute"),
-};
-
-let known: { at: number; map: Record<string, string> } = { at: 0, map: {} };
-const conflicts = () => (Date.now() - known.at > 10000 ? (known = { at: Date.now(), map: knownShortcuts() }).map : known.map);
-
-/** Registers "toggle" always and the interview shortcuts only during an interview. Reports each one's state. */
-function applyShortcuts(): Record<Action, ShortcutInfo> {
-  globalShortcut.unregisterAll();
-  const info = {} as Record<Action, ShortcutInfo>;
-  const { shortcuts } = getSettings();
-  const others = conflicts();
-  if (interview) {
-    const step = 40;
-    const move = (dx: number, dy: number) => () => { if (alive(overlay)) { const [x, y] = overlay.getPosition(); overlay.setPosition(x + dx, y + dy); } };
-    globalShortcut.register("CommandOrControl+Shift+Up", move(0, -step));
-    globalShortcut.register("CommandOrControl+Shift+Down", move(0, step));
-    globalShortcut.register("CommandOrControl+Shift+Left", move(-step, 0));
-    globalShortcut.register("CommandOrControl+Shift+Right", move(step, 0));
-  }
-  const usedBy = new Map<string, Action>(); // the same keys set for two Overlay actions
-  for (const action of Object.keys(ACTIONS) as Action[]) {
-    const accel = shortcuts[action];
-    if (!accel) { info[action] = { status: "off" }; continue; }
-    const first = usedBy.get(canonical(accel));
-    if (first) { info[action] = { status: "duplicate", conflict: first }; continue; }
-    usedBy.set(canonical(accel), action);
-    const conflict = others[canonical(accel)];
-    const active = interview || ALWAYS_ON.includes(action);
-    try {
-      const ok = globalShortcut.register(accel, ACTIONS[action]);
-      if (ok && !active) globalShortcut.unregister(accel); // just checking it's free; it switches on when the interview starts
-      info[action] = { status: !ok ? "taken" : active ? "ok" : "waiting", conflict };
-    } catch { info[action] = { status: "invalid", conflict }; }
-  }
-  refreshTray();
-  return info;
-}
-
 // ================= helpers =================
 
 let warmed = "";
-/** Loads the Ollama model; at interview start also pre-reads the full prompt (resume etc.) so the first answer is fast.
- *  Only during an interview: a local model holds 3–6 GB for 30 minutes once loaded, so opening Overlay or changing
- *  a setting must not load it. Starting an interview warms it while the popup appears. */
-function warmUp(withPrompt = false) {
+/** Loads the Ollama model at interview start, so the interviewer's first turn is quick.
+ *  Only then: a local model holds 3–6 GB for 30 minutes once loaded, so opening Overlay must not load it. */
+function warmUp() {
   const s = aiSettings();
-  if (s.provider !== "ollama" || !interview) return;
-  const system = withPrompt ? systemPrompt(s) : "";
-  const key = `${s.ollamaModel}\n${system}`;
-  if (warmed === key) return;
-  warmed = key;
-  warmOllama(s.ollamaModel, system).then(ok => { if (!ok) warmed = ""; });
+  if (s.provider !== "ollama" || !interview || warmed === s.ollamaModel) return;
+  warmed = s.ollamaModel;
+  warmOllama(s.ollamaModel, "").then(ok => { if (!ok) warmed = ""; });
 }
 
-const permissions = () => ({
-  microphone: systemPreferences.getMediaAccessStatus("microphone"),
-  screen: systemPreferences.getMediaAccessStatus("screen"),
-});
+const permissions = () => ({ microphone: systemPreferences.getMediaAccessStatus("microphone") });
 
 /** Session names come from the page: a bare file name ending in .md inside the sessions folder, nothing else. */
 const safeName = (name: string) => {
@@ -330,29 +248,6 @@ const wrap = async <T>(fn: () => Promise<T>) => { try { return { ok: true as con
 
 // ================= IPC: windows and settings =================
 
-ipcMain.handle("set-click-through", (_e, on: boolean) => { if (alive(overlay)) overlay.setIgnoreMouseEvents(on, { forward: true }); });
-ipcMain.handle("set-focusable", (_e, on: boolean) => {
-  if (!alive(overlay)) return;
-  overlay.setFocusable(on);
-  if (on) { app.focus({ steal: true }); overlay.focus(); } else overlay.blur();
-});
-// Minimize / expand: animated (macOS), back to the size you gave the popup.
-const popupWorkArea = () => screen.getDisplayMatching(overlay!.getBounds()).workArea;
-ipcMain.handle("overlay:collapse", (_e, collapsed: boolean) => {
-  if (!alive(overlay)) return;
-  const [x, y] = overlay.getPosition();
-  const size = clampPopupSize(getSettings().popupSize ?? { width: 560, height: 500 }, popupWorkArea());
-  overlay.setBounds({ x, y, width: size.width, height: collapsed ? 62 : size.height }, true);
-});
-// Resize from the corner grip: the page sends the size it wants while you drag, then "done" to save it.
-ipcMain.handle("overlay:resize", (_e, want: { width: number; height: number }, done?: boolean) => {
-  if (!alive(overlay)) return;
-  const [x, y] = overlay.getPosition();
-  const size = clampPopupSize(want, popupWorkArea());
-  overlay.setBounds({ x, y, ...size });
-  if (done) updateSettings({ popupSize: size });
-  return size;
-});
 ipcMain.handle("quit", () => app.quit());
 ipcMain.handle("restart", () => { app.relaunch(); app.exit(0); });
 ipcMain.handle("copy", (_e, text: string) => clipboard.writeText(text));
@@ -360,17 +255,15 @@ ipcMain.handle("open-url", (_e, url: string) => { if (/^(https:\/\/|x-apple\.sys
 
 ipcMain.handle("settings:get", () => ({
   settings: getSettings(), keys: keyStatus(), cloud: CLOUD, localStt: localSttStatus(getSettings().language, getSettings().speechQuality), modelDir: modelDir(), languages: LANGUAGES,
-  defaults: DEFAULT_SHORTCUTS, permissions: permissions(), interview: interview ? { started: interview.started } : null,
+  permissions: permissions(), interview: interview ? { started: interview.started } : null,
+  voice: { ready: voiceReady(voiceDir()), mb: MODEL_MB },
   version: appVersion(), update, justUpdated,
 }));
 ipcMain.handle("settings:set", (_e, patch: Partial<Settings>) => {
-  if (patch.hiddenFromCapture !== undefined) setHidden(patch.hiddenFromCapture);
   const s = updateSettings(patch);
-  if (patch.opacity !== undefined && alive(overlay)) overlay.setOpacity(s.opacity);
   if (patch.showTray !== undefined) refreshTray();
   if (patch.syncSessions) scheduleSync(0);
-  if (patch.provider !== undefined || patch.ollamaModel !== undefined) warmUp();
-  toHome("settings-changed", s); toOverlay("settings-changed", s);
+  toHome("settings-changed", s);
   return s;
 });
 ipcMain.handle("key:set", (_e, name: KeyName, value: string) => {
@@ -379,29 +272,89 @@ ipcMain.handle("key:set", (_e, name: KeyName, value: string) => {
   return keyStatus();
 });
 
-ipcMain.handle("shortcuts:apply", () => applyShortcuts());
-ipcMain.handle("shortcuts:set", (_e, action: Action, accel: string) => {
-  updateSettings({ shortcuts: { ...getSettings().shortcuts, [action]: accel } });
-  return applyShortcuts();
-});
-ipcMain.handle("shortcuts:suspend", () => globalShortcut.unregisterAll()); // while recording a new shortcut
-ipcMain.handle("shortcuts:known", () => conflicts());
-
 ipcMain.handle("permissions:get", () => permissions());
-ipcMain.handle("permissions:request", async (_e, kind: "microphone" | "screen") => {
-  if (kind === "microphone") await systemPreferences.askForMediaAccess("microphone");
-  else {
-    await desktopCapturer.getSources({ types: ["screen"], thumbnailSize: { width: 1, height: 1 } }).catch(() => []); // makes macOS list Overlay
-    shell.openExternal("x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture");
-  }
+ipcMain.handle("permissions:request", async () => {
+  await systemPreferences.askForMediaAccess("microphone");
   return permissions();
 });
 
-// ================= IPC: interview =================
+// ================= IPC: mock interview =================
 
 ipcMain.handle("interview:start", () => startInterview());
 ipcMain.handle("interview:end", () => endInterview());
-ipcMain.handle("interview:request-end", () => requestEnd());
+
+/** The interviewer's voice model: downloaded once (progress to the main window), then kept in memory. */
+ipcMain.handle("voice:download", () => wrap(async () => {
+  await loadVoice(voiceDir(), f => toHome("progress", "voice", f, ""));
+  track("feature_used", { feature: "voice_download" });
+  return {};
+}));
+/** A sample of a voice, for the main window's "Play sample" button. */
+ipcMain.handle("voice:sample", (_e, voice: VoiceName) => wrap(async () => {
+  await loadVoice(voiceDir(), f => toHome("progress", "voice", f, "")); // downloads it the first time
+  return { audio: await speak(voiceDir(), voice === "male" ? "Hi, I'm Daniel. I'll be your interviewer today." : "Hi, I'm Maya. I'll be your interviewer today.", voice) };
+}));
+
+const INTERVIEWER: Record<VoiceName, string> = { female: "Maya", male: "Daniel" };
+ipcMain.handle("room:config", () => {
+  const s = getSettings();
+  return { name: s.name, role: s.role, company: s.company, minutes: s.roomMinutes, difficulty: s.roomDifficulty, voice: s.roomVoice,
+    interviewer: INTERVIEWER[s.roomVoice] ?? "Maya", started: interview?.started ?? Date.now() };
+});
+/** Gets the room ready: the voice model in memory and whisper listening. */
+ipcMain.handle("room:prepare", e => wrap(async () => {
+  const s = getSettings();
+  await Promise.all([
+    loadVoice(voiceDir(), f => toRoom("room:progress", f)),
+    startLocalStt((who, text) => { if (!e.sender.isDestroyed()) e.sender.send("stt:text", who, text); }, s.language, s.speechQuality),
+  ]);
+  return {};
+}));
+
+/** Markdown and labels the model sometimes adds; the reply is spoken, so they'd be read out. */
+const speakable = (s: string) => s.replace(/[*_#`>~]/g, "").replace(/^\s*(?:[-•]|\d+[.)])\s+/, "").replace(/^\s*(?:Interviewer|You|Maya|Daniel)\s*:\s*/i, "").trim();
+
+/** The interviewer's next turn: the AI writes it, and each sentence is spoken as soon as it's complete, so the
+ *  voice starts about a second after the candidate stops. Resolves once every sentence has been sent. */
+ipcMain.handle("room:turn", async (_e, t: Pick<RoomTask, "turns" | "elapsedMin">) => {
+  answering?.abort();
+  const ac = (answering = new AbortController());
+  const s = getSettings();
+  const voice: VoiceName = s.roomVoice === "male" ? "male" : "female";
+  const task: RoomTask = { turns: (t.turns ?? []).slice(-60).map(x => ({ who: x.who === "candidate" ? "candidate" : "interviewer", text: String(x.text).slice(0, 4000) })),
+    elapsedMin: Number(t.elapsedMin) || 0, totalMin: s.roomMinutes, difficulty: s.roomDifficulty, interviewer: INTERVIEWER[voice] };
+  const stage = roomStage(task);
+  const t0 = Date.now(); let text = "";
+  let chain: Promise<void> = Promise.resolve();
+  const sentences = new Sentences(raw => {
+    const line = speakable(raw);
+    if (!line) return;
+    chain = chain.then(async () => {
+      if (ac.signal.aborted) return;
+      let audio: Float32Array | null = null;
+      try { audio = await speak(voiceDir(), line, voice); } catch (err) { console.warn("[voice]", (err as Error).message); } // the room falls back to the system voice
+      if (!ac.signal.aborted) toRoom("room:say", line, audio);
+    });
+  });
+  try {
+    const by = await streamAnswer({ transcript: [], prompt: roomPrompt(task, aiSettings()) }, { settings: aiSettings(), key: getKey },
+      piece => { text += piece; sentences.push(piece); }, ac.signal);
+    sentences.end();
+    await chain;
+    if (interview) answersThisInterview++;
+    noteAi("mock_interview", t0, true, text.length);
+    return { ok: true, by, stage, text: speakable(text.replace(/\s+/g, " ")) };
+  } catch (err) {
+    if (ac.signal.aborted) return { ok: false, cancelled: true };
+    noteAi("mock_interview", t0, false, text.length, "error");
+    return { ok: false, error: (err as Error).message };
+  }
+});
+ipcMain.handle("room:save", (_e, markdown: string) => {
+  if (!interview) return;
+  fs.mkdirSync(sessionsDir(), { recursive: true });
+  fs.writeFileSync(path.join(sessionsDir(), interview.file), String(markdown));
+});
 
 // ================= IPC: resume =================
 
@@ -437,25 +390,6 @@ ipcMain.handle("ollama:install", () => wrap(async () => {
 }));
 ipcMain.handle("ollama:start", async () => ({ ok: await startOllama() }));
 
-ipcMain.handle("ask", async (_e, req: AskRequest) => {
-  answering?.abort(); // a new question cancels the one still streaming
-  const ac = (answering = new AbortController());
-  const t0 = Date.now(); let chars = 0;
-  const feature = req.prompt ? "recap" : req.typed ? "ask_bar" : req.screenshot ? "screenshot_answer" : "answer";
-  try {
-    const { context, used } = answerContext(req);
-    const by = await streamAnswer({ ...req, context }, { settings: aiSettings(), key: getKey }, t => { chars += t.length; if (!ac.signal.aborted) toOverlay("answer:chunk", t); }, ac.signal);
-    if (req.screenshot) warmUp(true); // bring the text model (and resume) back so the next spoken answer is fast
-    if (interview) answersThisInterview++;
-    noteAi(feature, t0, true, chars, !!req.screenshot);
-    return { ok: true, by, used };
-  } catch (e) {
-    if (ac.signal.aborted) return { ok: false, cancelled: true };
-    noteAi(feature, t0, false, chars, !!req.screenshot, "error");
-    return { ok: false, error: (e as Error).message };
-  }
-});
-
 // Prep and practice (main window): likely questions, the AI interviewer's next question, feedback on an answer.
 let tasking: AbortController | undefined;
 ipcMain.handle("ai:task", async (e, task: Task) => {
@@ -470,14 +404,14 @@ ipcMain.handle("ai:task", async (e, task: Task) => {
     noteAi(`practice_${task.kind}`, t0, true, text.length);
     return { ok: true, by, text: text.trim() };
   } catch (err) {
-    if (!ac.signal.aborted) noteAi(`practice_${task.kind}`, t0, false, text.length, false, "error");
+    if (!ac.signal.aborted) noteAi(`practice_${task.kind}`, t0, false, text.length, "error");
     return ac.signal.aborted ? { ok: false, cancelled: true } : { ok: false, error: (err as Error).message };
   }
 });
 
 // ================= IPC: transcription =================
 
-// Text goes back to the window that started listening: the interview popup, or the main window while practising.
+// Text goes back to the window that started listening (the main window while practising; the room starts its own).
 ipcMain.handle("stt:start-local", e => wrap(async () => {
   const s = getSettings();
   await startLocalStt((who, text) => { if (!e.sender.isDestroyed()) e.sender.send("stt:text", who, text); }, s.language, s.speechQuality);
@@ -486,7 +420,6 @@ ipcMain.handle("stt:start-local", e => wrap(async () => {
 ipcMain.on("stt:frame", (_e, who: "me" | "them", buf: ArrayBuffer) => pushFrame(who, buf));
 ipcMain.handle("stt:flush", () => flushLocalStt());
 ipcMain.handle("stt:stop-local", () => stopLocalStt());
-ipcMain.handle("stt:speechmatics-token", () => wrap(async () => ({ jwt: await speechmaticsToken(getKey("speechmatics")) })));
 ipcMain.handle("stt:download-model", () => wrap(async () => {
   const { language, speechQuality } = getSettings();
   await downloadSpeechModel(f => toHome("progress", "speech", f, ""), modelToDownload(language, speechQuality));
@@ -496,11 +429,6 @@ ipcMain.handle("stt:install-whisper", () => wrap(async () => { await installWhis
 
 // ================= IPC: sessions =================
 
-ipcMain.handle("session:save", (_e, markdown: string) => {
-  if (!interview) return;
-  fs.mkdirSync(sessionsDir(), { recursive: true });
-  fs.writeFileSync(path.join(sessionsDir(), interview.file), markdown);
-});
 ipcMain.handle("sessions:list", () => {
   try {
     return fs.readdirSync(sessionsDir()).filter(f => f.endsWith(".md"))
@@ -576,7 +504,7 @@ ipcMain.handle("sessions:recap", async (_e, name: string) => {
   });
 });
 
-// ================= browser extension + your solved problems =================
+// ================= your solved problems + sign-in =================
 
 /** Settings for the AI, plus the practice record from "Your solved problems" when it's on. */
 const aiSettings = () => {
@@ -584,52 +512,21 @@ const aiSettings = () => {
   return { ...s, practiceRecord: s.useLibrary && library?.record ? library.record : "" };
 };
 
-// The problem the browser extension last sent (open coding tab or selected text). Used for an hour.
-let browserProblem: Problem | null = null;
-const PROBLEM_TTL = 60 * 60 * 1000;
-const liveProblem = () => (getSettings().useBrowser && browserProblem && Date.now() - browserProblem.at < PROBLEM_TTL ? browserProblem : null);
-const bridgeKey = () => getSettings().bridgeKey || updateSettings({ bridgeKey: crypto.randomBytes(18).toString("base64url") }).bridgeKey;
 let bridgeError = "";
-const bridgeInfo = () => ({
-  port: BRIDGE_PORT, key: bridgeKey(), error: bridgeError,
-  last: browserProblem ? { source: browserProblem.source, title: browserProblem.title || browserProblem.statement.slice(0, 60), at: browserProblem.at } : null,
-});
-function startBrowserBridge() {
+function startSignInBridge() {
   startBridge({
-    key: bridgeKey,
-    info: () => ({ version: appVersion(), interview: !!interview }),
     onError: e => { bridgeError = (e as NodeJS.ErrnoException).code === "EADDRINUSE" ? `Port ${BRIDGE_PORT} is in use by another app.` : e.message; },
     onAuth: finishSignIn,
-    onProblem: p => {
-      if (!getSettings().useBrowser) return;
-      browserProblem = p;
-      toOverlay("browser-problem", { source: p.source, title: p.title || p.statement.slice(0, 60) });
-      toHome("bridge", bridgeInfo());
-    },
   });
 }
-ipcMain.handle("bridge:info", () => bridgeInfo());
-ipcMain.handle("bridge:new-key", () => { updateSettings({ bridgeKey: crypto.randomBytes(18).toString("base64url") }); return bridgeInfo(); });
-ipcMain.handle("bridge:clear", () => { browserProblem = null; toOverlay("browser-problem", null); });
-// The popup opens after the problem may already have arrived: it asks for the current one at start.
-ipcMain.handle("bridge:current", () => { const p = liveProblem(); return p ? { source: p.source, title: p.title || p.statement.slice(0, 60) } : null; });
 
-// Your solved problems: loaded at launch and at each interview start, cached in memory.
+// Your coding-practice record from the account (strongest / least practised topics): practice asks about the weak ones.
 let library: Library | null = null;
-let libraryError = "";
 async function refreshLibrary() {
   const s = getSettings(), token = getKey("library");
-  if (!s.libraryUrl || !token) { library = null; libraryError = ""; return libraryStatus(); }
-  try { library = await loadLibrary(s.libraryUrl, token); libraryError = ""; }
-  catch (e) { libraryError = (e as Error).message; } // keep the last good copy
-  return libraryStatus();
+  if (!s.libraryUrl || !token) { library = null; return; }
+  try { library = await loadLibrary(s.libraryUrl, token); } catch { /* keep the last good copy */ }
 }
-const libraryStatus = () => ({
-  connected: !!library, error: libraryError, solved: library?.solved.length ?? 0,
-  solutionsAvailable: library?.solutionsAvailable ?? true, record: library?.record ?? "",
-});
-ipcMain.handle("library:status", () => libraryStatus());
-ipcMain.handle("library:test", () => refreshLibrary());
 
 // Sign in with Google (through overlayai.dev): the browser hands a single-use code back over the bridge, and the
 // account's token becomes the "Your solved problems" connection, so it fills itself in.
@@ -650,7 +547,7 @@ async function finishSignIn(state: string, code: string): Promise<string> {
     updateSettings({ account, libraryUrl: SITE, useLibrary: true });
     toHome("account", accountInfo());
     showHome();
-    toHome("library", await refreshLibrary());
+    await refreshLibrary();
     scheduleSync();
     return "";
   } catch (e) { return (e as Error).message; }
@@ -685,22 +582,6 @@ ipcMain.handle("account:sign-out", async () => {
   await refreshLibrary();
   return accountInfo();
 });
-
-/** What goes before the conversation: the problem from the browser and, if they've solved it before, their solution. */
-const CODING_ASK = /\b(solve|problem|question on (my|the) screen|code|coding|function|algorithm|approach|complexity|implement|optimi[sz]e|bug|test case|edge case|data structure|array|string|linked list|tree|graph|dp|dynamic programming|recursion|sort|search)\b/i;
-function answerContext(req: AskRequest): { context: string; used: string[] } {
-  const parts: string[] = [], used: string[] = [];
-  const asked = req.typed || [...req.transcript].reverse().find(t => t.who === "them")?.text || "";
-  // The open coding problem only when this is about code; otherwise "tell me about yourself" got a LeetCode answer.
-  const p0 = liveProblem();
-  const p = p0 && (getSettings().mode === "coding" || !asked || CODING_ASK.test(asked)) ? p0 : null;
-  if (p) { parts.push(problemContext(p)); used.push(`question from ${p.source}`); }
-  if (getSettings().useLibrary && library?.solved.length) {
-    const m = matchSolved(`${asked} ${p ? `${p.title} ${p.statement.slice(0, 1500)}` : ""}`, library.solved);
-    if (m) { parts.push(solutionContext(m)); used.push("your solution"); }
-  }
-  return { context: parts.join("\n\n"), used };
-}
 
 /** Once: the old default (qwen2.5-coder) invented projects and numbers in non-coding answers. If the general model is
  *  installed, switch to it; if the user picks the coder model again later, it stays. */
@@ -768,45 +649,22 @@ const installUpdate = () => wrap(async () => {
   return { installed: rel.version };
 });
 
-ipcMain.handle("screenshot", async () => {
-  const d = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
-  const scale = Math.min(d.scaleFactor, 1.5);
-  // With hiding off the popup would be in its own screenshot, covering what you want read: fade it out briefly.
-  const fadeSelf = alive(overlay) && !getSettings().hiddenFromCapture;
-  if (fadeSelf) { overlay!.setOpacity(0); await new Promise(r => setTimeout(r, 150)); }
-  const srcs = await desktopCapturer.getSources({ types: ["screen"], thumbnailSize: { width: Math.round(d.size.width * scale), height: Math.round(d.size.height * scale) } })
-    .finally(() => { if (fadeSelf && alive(overlay)) overlay.setOpacity(getSettings().opacity); });
-  const src = srcs.find(s => s.display_id === String(d.id)) ?? srcs[0];
-  if (!src) return null;
-  track("screenshot_taken", { provider: aiLabel(true).provider });
-  // You'll ask about it next: load the vision model now. On most Macs it pushes the text model out of memory.
-  if (getSettings().provider === "ollama") { warmed = ""; warmVision(getSettings()); }
-  // 1600 px wide is plenty to read code, and smaller images make vision models answer faster.
-  const img = src.thumbnail.getSize().width > 1600 ? src.thumbnail.resize({ width: 1600, quality: "good" }) : src.thumbnail;
-  return img.toPNG().toString("base64"); // the popup itself is excluded thanks to content protection
-});
-
 // ================= start =================
 
-// The page calls getDisplayMedia(); we answer with the screen plus loopback (system) audio.
 app.whenReady().then(() => {
-  session.defaultSession.setDisplayMediaRequestHandler(async (_req, cb) => {
-    const [src] = await desktopCapturer.getSources({ types: ["screen"] });
-    cb(src ? { video: src, audio: "loopback" } : {});
-  });
   initTelemetry({ enabled: () => getSettings().shareUsage !== false, token: () => (getSettings().account ? getKey("library") : ""), version: appVersion() });
   { const s = getSettings(); track("app_open", { arch: process.arch, ...aiLabel(), stt: s.stt, mode: s.mode }); }
   noteVersion();
   showHome();
-  applyShortcuts();
+  refreshTray();
   try { removeOldBundle(currentBundle(app.getPath("exe"))); } catch { /* not writable: harmless */ }
   setTimeout(() => checkUpdates(), 8000);                       // after startup, so it never slows the first window
   setInterval(() => checkUpdates(), 6 * 60 * 60 * 1000).unref();
-  startBrowserBridge();
+  startSignInBridge();
   refreshLibrary();
   scheduleSync(15000); // anything recorded while offline or before this version
   moveToGeneralModel();
 });
 app.on("activate", showHome); // Dock icon click
 app.on("before-quit", () => { quitting = true; });
-app.on("will-quit", () => { globalShortcut.unregisterAll(); stopLocalStt(); });
+app.on("will-quit", () => stopLocalStt());

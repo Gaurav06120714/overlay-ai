@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Features — Overlay</title>
-<meta name="description" content="Everything Overlay does in an interview: live transcript, instant answers, auto-answer, practice rounds, likely questions, screenshots of code and saved sessions, with offline or cloud AI.">
+<meta name="description" content="Everything Overlay does: full-screen mock interviews with a spoken AI interviewer, practice rounds with scores, likely questions, and saved sessions with recaps, with offline or cloud AI.">
 <link rel="canonical" href="https://overlayai.dev/features">
 <meta property="og:url" content="https://overlayai.dev/features">
 <meta property="og:title" content="Features · Overlay">
-<meta property="og:description" content="Everything Overlay does in an interview: live transcript, instant answers, auto-answer, practice rounds, likely questions, screenshots of code and saved sessions, with offline or cloud AI.">
+<meta property="og:description" content="Everything Overlay does: full-screen mock interviews with a spoken AI interviewer, practice rounds with scores, likely questions, and saved sessions with recaps, with offline or cloud AI.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Overlay">
 <meta property="og:image" content="https://overlayai.dev/og.png">
@@ -21,7 +21,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700;12..96,800&family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/site.css?v=4">
 <script src="/phone-gate.js"></script>
-<script src="/account.js?v=4" defer></script>
+<script src="/account.js?v=5" defer></script>
 <script src="/site.js?v=3" defer></script>
 </head>
 <body>
@@ -42,7 +42,6 @@
     <nav aria-label="Pages">
       <a href="/features">Features</a>
       <a href="/coding-hub">Coding hub</a>
-      <a href="/extension">Extension</a>
       <a href="/app">Practise</a>
       <a href="/faq">FAQ</a>
       <a href="/whats-new">What's new</a>
@@ -56,95 +55,34 @@
 </header>
 
 <main id="main">
-<!-- ================= using the popup ================= -->
+<!-- ================= the mock interview room ================= -->
 <section class="section" id="use">
   <div class="wrap">
-    <h2>Using the popup in an interview.</h2>
-    <p class="lead">The popup appears only while an interview runs. Here's how to open it, what every part does, and how to finish.</p>
+    <h2>A mock interview that feels like the real one.</h2>
+    <p class="lead">An AI interviewer talks to you, full screen, for 15, 30 or 45 minutes. It asks one question at a time, follows up on what you said, and keeps to the job you pasted.</p>
 
     <div class="open-steps">
       <div>
-        <h3>Open it</h3>
-        <p>In the main window, go to <b>Interview</b> and press <b>Start interview</b>, or click the menu bar icon and choose <b>Start interview</b>. The main window hides and the popup appears at the top of your screen.</p>
+        <h3>Set it up</h3>
+        <p>On the <b>Interview</b> page paste the job description, add your resume, then pick the length, how tough the interviewer is (Friendly, Normal or Tough) and the voice: <b>Maya</b> or <b>Daniel</b>.</p>
       </div>
       <div>
-        <h3>Show, hide, move</h3>
-        <p>Press <kbd>⌃</kbd> <kbd>Space</kbd> to show or hide it at any time. Move it with <kbd>⇧</kbd> <kbd>⌘</kbd> and the arrow keys; it remembers where you put it. It stays above every app, full-screen Zoom included, and on every desktop.</p>
+        <h3>Talk it through</h3>
+        <p>Press <b>Start mock interview</b>. The room opens full screen with the Dock, menu bar and ⌘Tab off. Answer out loud; pause for 2 seconds or press <kbd>Space</kbd> when you're done. Say "could you repeat that?" any time.</p>
       </div>
       <div>
-        <h3>It never gets in the way</h3>
-        <p>Clicks pass through the popup except on its buttons, and it never takes focus from your meeting app, so you can keep typing in the call. Interview shortcuts only work while it's open.</p>
+        <h3>See how it went</h3>
+        <p>When the interviewer wraps up, the session opens with a summary: how long it ran, the questions you were asked, stronger answers and what to work on.</p>
       </div>
     </div>
 
-    <div class="use-grid">
-      <div class="upop" role="img" aria-label="The interview popup with numbered labels for each control">
-        <div class="ubar">
-          <span class="pill rec">● 12:04<i class="n">1</i></span>
-          <span class="pill ok">hidden<i class="n">2</i></span>
-          <span class="pill">qwen2.5-coder</span>
-          <span class="pill ok">listening<i class="n">3</i></span>
-          <span class="grow"></span>
-          <span class="b auto">auto<i class="n">4</i></span>
-          <span class="b">mic on<i class="n">5</i></span>
-          <span class="b">–<i class="n">6</i></span>
-          <span class="b">✕<i class="n">7</i></span>
-        </div>
-        <div class="utr">Them: How would you design a rate limiter for an API?<br>You: Let me think about the scale first.<i class="n">8</i></div>
-        <div class="uans"><ul><li>Token bucket per user, stored in Redis</li><li>Atomic <code>INCR</code> with a TTL for each window</li><li>Return <code>429</code> with a <code>Retry-After</code> header</li></ul><i class="n">9</i></div>
-        <div class="ufoot"><span class="by">Rewrite:</span><span class="b">shorter<i class="n">15</i></span><span class="b">more detail</span><span class="b">simpler</span><span class="b">add example</span></div>
-        <div class="uchat"><span>Type a question and press Enter</span><span class="b">ask</span><i class="n">14</i></div>
-        <div class="ufoot">
-          <span class="b">‹<i class="n">10</i></span><span>3/3</span><span class="b">›</span>
-          <span class="by">· Ollama · first word 0.3 s</span>
-          <span class="grow"></span>
-          <span class="b">screenshot<i class="n">11</i></span><span class="b">answer<i class="n">12</i></span><span class="b">copy<i class="n">13</i></span>
-        </div>
-      </div>
-
-      <ol class="legend">
-        <li><span class="k">1</span><span><b>Timer.</b> How long the interview has been running.</span></li>
-        <li><span class="k">2</span><span><b>hidden / VISIBLE.</b> Whether screen sharing can see Overlay. Keep it on <b>hidden</b>; <kbd>⌃</kbd><kbd>⌘</kbd><kbd>H</kbd> switches it.</span></li>
-        <li><span class="k">3</span><span><b>Listening status.</b> "listening" is both sides. "listening to you only" means Screen Recording isn't allowed, so it can't hear the other side.</span></li>
-        <li><span class="k">4</span><span><b>auto.</b> Green means it answers by itself when they finish a question. Click to turn it off.</span></li>
-        <li><span class="k">5</span><span><b>mic on / off.</b> Turns your microphone fully off, and you still hear them. Shortcut <kbd>⌃</kbd><kbd>⌘</kbd><kbd>M</kbd>.</span></li>
-        <li><span class="k">6</span><span><b>Minimize.</b> Shrinks it to a thin bar; <b>+</b> brings it back.</span></li>
-        <li><span class="k">7</span><span><b>End.</b> Click twice (the first click shows "end?"). The session is saved, the mic turns off, and the main window opens it with an AI recap button.</span></li>
-        <li><span class="k">8</span><span><b>Transcript.</b> The last lines: <b>Them</b> is the call audio, <b>You</b> is your mic.</span></li>
-        <li><span class="k">9</span><span><b>Answer.</b> Streams in as short points you can say out loud; scroll it if it's long.</span></li>
-        <li><span class="k">10</span><span><b>Earlier answers.</b> ‹ and ›, or <kbd>⌃</kbd><kbd>⌘</kbd><kbd>←</kbd> <kbd>→</kbd>.</span></li>
-        <li><span class="k">11</span><span><b>screenshot.</b> Adds your screen to the next answer. Shortcut <kbd>⌥</kbd><kbd>⌘</kbd><kbd>↵</kbd>.</span></li>
-        <li><span class="k">12</span><span><b>answer.</b> Answer the latest question now. Shortcut <kbd>⌃</kbd><kbd>↵</kbd> (⌘↵ stays free for running code on coding sites).</span></li>
-        <li><span class="k">13</span><span><b>copy.</b> Copies the current answer.</span></li>
-        <li><span class="k">14</span><span><b>Ask bar.</b> Type any question and press Enter (or <b>ask</b>) to get an answer. Clicking it is the only time the popup takes your keyboard; after you send, it goes back to your meeting app. <kbd>⇧</kbd><kbd>⌘</kbd><kbd>Space</kbd> jumps straight to it.</span></li>
-        <li><span class="k">15</span><span><b>Rewrite.</b> Redo the answer shorter, with more detail, in simpler words or with an example. The new version is added to the history, so ‹ goes back to the first.</span></li>
-      </ol>
-    </div>
-
-    <div class="cantsee">
-      <b>Can't see the popup?</b>
-      <ul>
-        <li>Press <kbd>⌃</kbd> <kbd>Space</kbd>: it may just be hidden.</li>
-        <li>Check that an interview is running: the menu bar icon shows <b>End interview</b> while one is.</li>
-        <li>If it was on a monitor you unplugged, it opens on your main screen instead.</li>
-        <li>If a shortcut does nothing, the <b>Shortcuts</b> page shows what's using those keys, and you can record new ones.</li>
-      </ul>
-    </div>
-  </div>
-</section>
-
-<!-- ================= auto-answer ================= -->
-<section class="section" id="auto-answer">
-  <div class="wrap">
-    <h2>It answers before you have to ask.</h2>
-    <p class="lead">When the interviewer finishes a question, Overlay writes it down and starts the answer by itself. Small talk like "let me share my screen" is ignored, and a question spoken over two sentences gets one answer.</p>
     <ol class="timeline">
-      <li><span class="t">0 s</span><h3>They finish the question</h3><p>"How would you design a rate limiter?"</p></li>
-      <li><span class="t">+0.5 s</span><h3>The pause ends the phrase</h3><p>Local whisper turns it into text on your Mac in about 0.1 s.</p></li>
-      <li><span class="t">+0.9 s</span><h3>A short wait</h3><p>In case they keep talking. If they do, the wait starts over.</p></li>
-      <li><span class="t">+0.3 s</span><h3>The answer starts</h3><p>Short points you can say out loud, streaming into the popup.</p></li>
+      <li><span class="t">1</span><h3>Introduction</h3><p>"Tell me a bit about yourself."</p></li>
+      <li><span class="t">2</span><h3>Your experience</h3><p>Your resume and projects, with follow-ups on what you just said.</p></li>
+      <li><span class="t">3</span><h3>The role</h3><p>Questions on the skills the job description asks for.</p></li>
+      <li><span class="t">4</span><h3>Behavioral, then your questions</h3><p>How you work with people, then "Any questions for me?" and a proper close.</p></li>
     </ol>
-    <div class="timeline-sum"><b>About 2 seconds from their last word to your first point.</b><span>Measured with Ollama (qwen2.5-coder 7B) and whisper base.en on an Apple silicon Mac. Prefer to decide yourself? Turn auto off and press ⌃↵.</span></div>
+    <div class="timeline-sum"><b>The voices run on your Mac.</b><span>A natural voice model (about 160 MB, downloaded once) speaks each sentence as soon as it's written, and local whisper turns your answers into text. Leaving the window is noted in the session.</span></div>
   </div>
 </section>
 
@@ -152,8 +90,8 @@
 <section class="section" id="practice">
   <div class="wrap two">
     <div>
-      <h2>Rehearse with an interviewer that talks back.</h2>
-      <p class="lead">Practice mode runs a mock interview from your resume and the job post. It reads each question out loud, listens to your answer, then grades it.</p>
+      <h2>Drill single questions, with a score.</h2>
+      <p class="lead">Practice asks one question at a time from your resume and the job post, reads it out loud, listens to your answer, then grades it.</p>
       <ul class="points">
         <li>Answer out loud or by typing. The mic is on only while you're answering.</li>
         <li>A score out of 10, what worked, what to improve and a stronger answer.</li>
@@ -194,46 +132,12 @@
   </div>
 </section>
 
-<!-- ================= screenshots ================= -->
-<section class="section" id="screen">
-  <div class="wrap two">
-    <div>
-      <h2>Shows a problem on screen? It reads it.</h2>
-      <p class="lead">Press ⌥⌘↵ to add a screenshot: a coding question, a slide or a diagram. A vision model reads it and answers in the popup, and the popup itself is never in the picture.</p>
-      <p class="note">With Ollama, screenshots go to a local vision model such as gemma3. It starts loading the moment you take the screenshot.</p>
-    </div>
-    <div class="shot" role="img" aria-label="A coding question on a web page and Overlay's answer with Python code">
-      <div class="page">
-        <div class="addr"><i></i><i></i><i></i><span>assessment / question 7</span></div>
-        <div class="body">
-          <h3>Question 7</h3>
-          <p>Write a Python function <code>is_palindrome(s)</code> that ignores letter case.</p>
-          <p>Example: <code>is_palindrome("Level")</code> returns <code>True</code>.</p>
-          <pre>def is_palindrome(s):
-    # your answer
-
-
-</pre>
-        </div>
-      </div>
-      <div class="pop">
-        <div class="row"><span class="pill ok">hidden</span><span class="pill">with screenshot</span></div>
-        <div class="ans" style="min-height:0">Lower-case the string, then compare it with its reverse. O(n) time.
-<pre>def is_palindrome(s):
-    s = s.lower()
-    return s == s[::-1]</pre></div>
-        <div class="foot"><span>Ollama, gemma3 4B</span></div>
-      </div>
-    </div>
-  </div>
-</section>
-
 <!-- ================= sessions ================= -->
 <section class="section" id="sessions">
   <div class="wrap">
     <div class="two" style="align-items:end">
       <h2>Every interview becomes a lesson.</h2>
-      <p class="lead" style="margin-top:0">Each session is saved with the full transcript and every answer. One click writes a coaching recap: the questions you were asked, stronger answers and three things to work on. Export any session as a PDF.</p>
+      <p class="lead" style="margin-top:0">Each mock interview is saved with the full transcript and every answer. The coaching recap writes itself: the questions you were asked, stronger answers and three things to work on. One click turns those questions into a practice run, and any session exports as a PDF.</p>
     </div>
     <div class="frame"><img src="screenshots/5-session-recap.png" width="2080" height="1440" alt="Overlay's Sessions page showing a saved interview with its AI recap" loading="lazy" decoding="async"></div>
   </div>
@@ -243,19 +147,17 @@
 <section class="section" id="features">
   <div class="wrap">
     <h2>Everything Overlay does.</h2>
-    <p class="lead">A Mac app for interviews and calls: it hears both sides, answers each question as it's asked, and stays out of every screen share.</p>
+    <p class="lead">A Mac app for interview practice: a spoken mock interview, single-question drills, and a recap of what to work on.</p>
 
     <div class="fgroup">
-      <h3>During the interview</h3>
+      <h3>In the mock interview</h3>
       <div class="fcards">
-        <div class="fcard"><h4>Hidden from screen share</h4><p>macOS leaves the window out of every share, recording and screenshot, in Zoom, Meet and Teams. ⌃⌘H switches it.</p></div>
-        <div class="fcard"><h4>Live transcript of both sides</h4><p>Your mic is "You", the call audio "Them", transcribed on your Mac. Mic noise is filtered out before the AI sees it.</p></div>
-        <div class="fcard"><h4>Answers as soon as they ask</h4><p>Auto-answer starts when the interviewer finishes a question and ignores small talk. Or press ⌃↵.</p></div>
-        <div class="fcard"><h4>Answers in your voice <span class="badge">New</span></h4><p>What you should say, in the first person, from your resume. Technical questions get a straight explanation, and it never invents projects.</p></div>
-        <div class="fcard"><h4>Ask bar</h4><p>Type any question ("what should I say to this?") and press Enter. It takes your keyboard only while you type.</p></div>
-        <div class="fcard"><h4>Rewrite any answer</h4><p>Shorter, more detail, simpler words or add an example, in one click.</p></div>
-        <div class="fcard"><h4>Screenshot answers</h4><p>Reads a coding question or diagram on your screen with a vision model and answers it.</p></div>
-        <div class="fcard"><h4>Black, see-through window</h4><p>Dark glass over your call. Set how see-through it is, shrink it to a bar, or end with two clicks.</p></div>
+        <div class="fcard"><h4>An interviewer who speaks <span class="badge">New</span></h4><p>Maya or Daniel asks out loud in a natural voice that runs on your Mac, with live captions.</p></div>
+        <div class="fcard"><h4>Built from the job</h4><p>Questions follow the job description and your resume, and never invent your experience.</p></div>
+        <div class="fcard"><h4>Real follow-ups</h4><p>It reacts to what you said and digs in, from your introduction to "any questions for me?".</p></div>
+        <div class="fcard"><h4>Full screen, no distractions</h4><p>The Dock, menu bar and ⌘Tab are off until it ends. Leaving the window is noted in the session.</p></div>
+        <div class="fcard"><h4>Natural turn-taking</h4><p>Pause for 2 seconds or press Space to finish an answer. Stay quiet and it checks in; ask it to repeat any time.</p></div>
+        <div class="fcard"><h4>Your length, your level</h4><p>15, 30 or 45 minutes, with a Friendly, Normal or Tough interviewer.</p></div>
       </div>
     </div>
 
@@ -267,21 +169,18 @@
         <div class="fcard"><h4>Mock interviews with scores</h4><p>An AI interviewer asks out loud; answer by speaking or typing and get a score, what to improve and a stronger answer.</p></div>
         <div class="fcard"><h4>Progress over time</h4><p>A chart of your practice scores, your weakest interview type and one click to retry your lowest questions.</p></div>
         <div class="fcard"><h4>Sessions, recaps, PDFs</h4><p>Every interview saved on your Mac, with an AI recap of what to work on and a PDF export.</p></div>
-        <div class="fcard"><h4>Your own solved problems <span class="badge">New</span></h4><p>Connect your coding hub account: a problem you've solved before is answered your way, in your language.</p></div>
+        <div class="fcard"><h4>Synced to the web</h4><p>Sign in and your interviews and their recaps show on overlayai.dev, with a Practise link for every question.</p></div>
       </div>
     </div>
 
     <div class="fgroup">
       <h3>Yours to control</h3>
       <dl class="alsolist">
-      <div><dt>Mic on only when it's needed</dt><dd>During an interview, or while you answer in practice. One click turns it fully off mid-call.</dd></div>
+      <div><dt>Mic on only when it's needed</dt><dd>Only while it's your turn to answer. The interviewer's voice is never transcribed.</dd></div>
       <div><dt>A built-in Ollama manager</dt><dd>Install Ollama, download and choose models, and free up disk space without the Terminal.</dd></div>
-      <div><dt>Separate from ChatGPT</dt><dd>Show and hide with ⌃Space. Overlay warns when a shortcut is already used by ChatGPT or macOS.</dd></div>
-      <div><dt>Hindi, Telugu, Tamil and more</dt><dd>Follow interviews in Indian and other languages, or mixed with English. Answers stay in English unless you choose the interviewer's language.</dd></div>
       <div><dt>Progress you can see</dt><dd>A chart of your practice scores over time, your weakest interview type, an answer timer, and one click to retry your lowest-scoring questions.</dd></div>
       <div><dt>Always up to date</dt><dd>Overlay tells you when a new version is out and installs it in one click.</dd></div>
-      <div><dt>Shortcuts that don't fight your tools</dt><dd>⌘↵ stays free for running code on CoderPad and LeetCode, and ⇧⌘P for VS Code: Overlay uses ⌃↵ and ⌃⌘H.</dd></div>
-      <div><dt>Built not to fail mid-call</dt><dd>Never loses a session, never opens off-screen, and keeps your transcript going if call audio is blocked.</dd></div>
+      <div><dt>Never loses an answer</dt><dd>The session is saved after every answer, so leaving early keeps everything you said.</dd></div>
       </dl>
     </div>
   </div>
@@ -296,7 +195,7 @@
         <thead><tr><th scope="col">Option</th><th scope="col">Cost</th><th scope="col">Runs</th><th scope="col">Good for</th></tr></thead>
         <tbody>
           <tr><td>Ollama</td><td><span class="free">Free</span></td><td>On your Mac, offline</td><td>Privacy, no account, no limits</td></tr>
-          <tr><td>Google Gemini</td><td><span class="free">Free tier</span></td><td>Google's cloud</td><td>Generous limits, reads screenshots</td></tr>
+          <tr><td>Google Gemini</td><td><span class="free">Free tier</span></td><td>Google's cloud</td><td>Generous limits</td></tr>
           <tr><td>Groq</td><td><span class="free">Free tier</span></td><td>Groq's cloud</td><td>Very fast open models</td></tr>
           <tr><td>OpenRouter</td><td><span class="free">Free models</span></td><td>Many providers</td><td>One key, many models</td></tr>
           <tr><td>ChatGPT (OpenAI API)</td><td><span class="paid">Paid</span></td><td>OpenAI's cloud</td><td>GPT models with your own API key</td></tr>
@@ -316,32 +215,14 @@
       <table>
         <thead><tr><th scope="col">Setup</th><th scope="col">What leaves your Mac</th></tr></thead>
         <tbody>
-          <tr><td>Ollama and local whisper</td><td class="none">Nothing. Audio, transcript, screenshots, resume and answers stay on your Mac. The only request is the update check, which asks GitHub for the latest version number (you can turn it off).</td></tr>
-          <tr><td>Cloud API (Gemini, ChatGPT, Groq, OpenRouter) or Claude</td><td>For each answer: the recent transcript, your profile, resume, job description and any screenshot you add, sent only to the provider you chose.</td></tr>
-          <tr><td>Speechmatics (optional)</td><td>Live audio while an interview runs. Local whisper is the default.</td></tr>
+          <tr><td>Ollama and local whisper</td><td class="none">Nothing. Your voice, the interviewer's voice, the transcript, resume and answers stay on your Mac. The only request is the update check, which asks GitHub for the latest version number (you can turn it off).</td></tr>
+          <tr><td>Cloud API (Gemini, ChatGPT, Groq, OpenRouter) or Claude</td><td>For each interviewer turn: the interview so far as text, your profile, resume and job description, sent only to the provider you chose. Audio never leaves your Mac.</td></tr>
         </tbody>
       </table>
     </div>
   </div>
 </section>
 
-<!-- ================= shortcuts ================= -->
-<section class="section" id="keys">
-  <div class="wrap">
-    <h2>Never reach for the mouse.</h2>
-    <p class="lead">Every shortcut can be re-recorded. Interview shortcuts only switch on while the popup is open, so they never get in your way.</p>
-    <div class="keys">
-      <div><span>Show or hide Overlay</span><span><kbd>⌃</kbd><kbd>Space</kbd></span></div>
-      <div><span>Answer now</span><span><kbd>⌃</kbd><kbd>↵</kbd></span></div>
-      <div><span>Add a screenshot</span><span><kbd>⌥</kbd><kbd>⌘</kbd><kbd>↵</kbd></span></div>
-      <div><span>Type a question</span><span><kbd>⇧</kbd><kbd>⌘</kbd><kbd>Space</kbd></span></div>
-      <div><span>Microphone on or off</span><span><kbd>⌃</kbd><kbd>⌘</kbd><kbd>M</kbd></span></div>
-      <div><span>Hidden from screen share on or off</span><span><kbd>⌃</kbd><kbd>⌘</kbd><kbd>H</kbd></span></div>
-      <div><span>Previous or next answer</span><span><kbd>⌃</kbd><kbd>⌘</kbd><kbd>←</kbd><kbd>→</kbd></span></div>
-      <div><span>Move the popup</span><span><kbd>⇧</kbd><kbd>⌘</kbd><kbd>↑</kbd><kbd>↓</kbd></span></div>
-    </div>
-  </div>
-</section>
 </main>
 
 <section class="closing" aria-label="Download">
@@ -361,13 +242,12 @@
   <div class="wrap">
     <div class="foot-brand">
       <a class="logo" href="/"><svg aria-hidden="true"><use href="#mark"/></svg>Overlay</a>
-      <p>Answers on your screen, nothing on theirs. A free Mac app, plus a coding hub on the web.</p>
+      <p>Mock interviews that talk back. A free Mac app, plus a coding hub on the web.</p>
     </div>
     <nav class="foot-col" aria-label="Product">
       <h3>Product</h3>
       <a href="/features">Features</a>
       <a href="/download">Download</a>
-      <a href="/extension">Browser extension</a>
       <a href="/app">Practise interviews</a>
       <a href="/whats-new">What's new</a>
     </nav>

@@ -27,10 +27,10 @@ test("account: only the state this app made, once", () => {
   assert.equal(takeState(fresh), false, "a state works once");
 });
 
-test("bridge /auth: hands state + code to the app and shows a page, no pairing key needed", async () => {
+test("bridge /auth: hands state + code to the app and shows a page", async () => {
   const seen: string[][] = [];
   const server = startBridge({
-    key: () => "pairing-key", onProblem: () => {}, info: () => ({}), port: PORT,
+    port: PORT,
     onAuth: async (state, code) => { seen.push([state, code]); return state === "good" ? "" : "This sign-in wasn't started from this Mac."; },
   });
   await new Promise(r => server.once("listening", r));
@@ -44,6 +44,6 @@ test("bridge /auth: hands state + code to the app and shows a page, no pairing k
     assert.deepEqual(seen, [["good", "abc"], ["forged", "abc"]]);
     assert.equal((await get("/auth?state=good&code=abc", { host: "evil.example" })).status, 403, "DNS-rebinding host refused");
     assert.equal((await get("/auth?state=good&code=abc", { origin: "https://evil.example" })).status, 403, "a page's fetch is refused");
-    assert.equal((await get("/ping")).status, 401, "everything else still needs the pairing key");
+    assert.equal((await get("/problem")).status, 404, "nothing else is exposed (the old extension routes are gone)");
   } finally { server.close(); }
 });

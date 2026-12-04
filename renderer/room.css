@@ -1,0 +1,75 @@
+/* The full-screen mock interview. Same light palette as the main window (home.css). */
+:root {
+  color-scheme: light;
+  --bg: #F5F6F8; --panel: #FFFFFF; --sunk: #F7F8FA; --line: #E0E3E9; --line-2: #C8CDD7;
+  --text: #12151C; --text-2: #353B49; --muted: #5B6170;
+  --accent: #2B45D4; --accent-deep: #1D2F9C; --accent-tint: #E8EBFB;
+  --ok: #137A49; --warn: #8A5A00; --warn-tint: #FBF1DC; --bad: #B8322A; --bad-tint: #FBE9E7;
+  --shadow: 0 1px 2px rgba(18,21,28,0.05), 0 2px 8px rgba(18,21,28,0.04);
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: 15px/1.5 -apple-system, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+body { display: flex; flex-direction: column; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.muted { color: var(--muted); }
+
+header { display: flex; align-items: center; gap: 16px; padding: 14px 28px; background: var(--panel); border-bottom: 1px solid var(--line); }
+header .title { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+header .title img { width: 24px; height: 24px; }
+header .mid { flex: 0 0 auto; }
+header .right { flex: 1; display: flex; justify-content: flex-end; align-items: center; gap: 12px; }
+.pill { padding: 4px 12px; border-radius: 999px; background: var(--accent-tint); color: var(--accent-deep); font-weight: 600; font-size: 13px; }
+.chip { padding: 3px 10px; border-radius: 999px; font-size: 12.5px; font-weight: 600; }
+.chip.warn { background: var(--warn-tint); color: var(--warn); }
+.timer { font-variant-numeric: tabular-nums; font-weight: 600; color: var(--text-2); min-width: 104px; text-align: right; }
+.timer.late { color: var(--warn); }
+
+button { font: inherit; font-size: 14px; padding: 8px 16px; border-radius: 10px; border: 1px solid var(--line-2); background: var(--panel); color: var(--text); cursor: pointer; }
+button:hover:not(:disabled) { background: var(--sunk); }
+button:disabled { opacity: .45; cursor: default; }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+button.primary:hover:not(:disabled) { background: var(--accent-deep); }
+button.danger { color: var(--bad); border-color: #E7B8B3; }
+button.big { font-size: 16px; padding: 12px 28px; }
+kbd { font: 12px ui-monospace, Menlo, monospace; padding: 1px 6px; border-radius: 5px; border: 1px solid currentColor; opacity: .8; margin-left: 4px; }
+.actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+
+main { flex: 1; display: flex; justify-content: center; overflow: auto; padding: 40px 28px; }
+section { width: 100%; max-width: 860px; }
+.center { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 14px; }
+.center h1 { font-size: 28px; margin: 6px 0 0; letter-spacing: -0.01em; }
+.tips { text-align: left; color: var(--text-2); line-height: 1.9; margin: 4px 0 10px; padding-left: 20px; }
+.progress { width: 320px; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.progress > div { height: 100%; width: 0; background: var(--accent); transition: width .2s; }
+
+/* The interviewer: an initial in a circle; a soft ring pulses while they speak. */
+.avatar { width: 64px; height: 64px; flex: 0 0 64px; border-radius: 50%; display: grid; place-items: center; font-size: 26px; font-weight: 700;
+  color: #fff; background: linear-gradient(135deg, #4A63E8, var(--accent-deep)); position: relative; }
+.avatar.big { width: 96px; height: 96px; flex-basis: 96px; font-size: 40px; }
+.avatar.male { background: linear-gradient(135deg, #2F8F86, #1B5E57); }
+.avatar.speaking::after { content: ""; position: absolute; inset: -6px; border-radius: 50%; border: 3px solid var(--accent); opacity: .5; animation: ring 1.2s ease-out infinite; }
+.avatar.male.speaking::after { border-color: #2F8F86; }
+@keyframes ring { from { transform: scale(.92); opacity: .6; } to { transform: scale(1.18); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .avatar.speaking::after { animation: none; opacity: .5; } }
+
+#live { display: flex; flex-direction: column; gap: 22px; }
+.them { display: flex; gap: 18px; align-items: flex-start; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 24px; box-shadow: var(--shadow); }
+.who { font-size: 14px; margin-bottom: 4px; }
+.caption { font-size: 22px; line-height: 1.45; margin: 0; min-height: 64px; color: var(--text); }
+.caption.thinking { color: var(--muted); font-size: 18px; }
+.you { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 20px 24px; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 12px; }
+.youtop { display: flex; align-items: center; gap: 12px; }
+.answer { margin: 0; min-height: 96px; max-height: 32vh; overflow: auto; font-size: 17px; color: var(--text-2); white-space: pre-wrap; }
+.answer:empty::before { content: "Your words appear here as you speak."; color: var(--muted); }
+.err { color: var(--bad); }
+
+/* Microphone level: five bars, lit by how loud you are. */
+.meter { display: inline-flex; gap: 3px; align-items: flex-end; height: 16px; }
+.meter i { width: 4px; border-radius: 2px; background: var(--line-2); height: 30%; transition: height .08s, background .08s; }
+.meter i:nth-child(2) { height: 50%; } .meter i:nth-child(3) { height: 70%; } .meter i:nth-child(4) { height: 85%; } .meter i:nth-child(5) { height: 100%; }
+.meter i.on { background: var(--ok); }
+
+.modal { position: fixed; inset: 0; background: rgba(18,21,28,.35); display: grid; place-items: center; }
+.modal .box { background: var(--panel); border-radius: 16px; padding: 24px 28px; max-width: 420px; box-shadow: 0 10px 40px rgba(18,21,28,.2); }
+.modal h2 { margin: 0 0 6px; font-size: 19px; }

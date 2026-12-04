@@ -14,7 +14,6 @@
       <a data-page="practice">Practice</a>
       <a data-page="models">AI models</a>
       <a data-page="listening">Listening</a>
-      <a data-page="shortcuts">Shortcuts</a>
       <a data-page="sessions">Sessions</a>
       <a data-page="general">General</a>
     </nav>
@@ -44,8 +43,14 @@
 
     <!-- ================= Interview ================= -->
     <section id="page-interview">
-      <h1>Get ready</h1>
-      <p class="lead">Fill this in once. The small popup appears only when you start the interview, and your microphone is on only while it runs.</p>
+      <h1>Mock interview</h1>
+      <p class="lead">A full-screen interview with an AI interviewer who talks to you. Paste the job description, and the questions follow it: about you, your resume, the role, and how you work. You answer out loud. Afterwards you get a summary and what to work on.</p>
+
+      <div class="card">
+        <h2>Job description</h2>
+        <textarea id="jobDescription" rows="6" placeholder="Paste the job posting: the interviewer asks about what it's looking for"></textarea>
+        <p class="muted lenhint" id="jobDescriptionLen" hidden></p>
+      </div>
 
       <div class="grid">
         <div class="card">
@@ -53,14 +58,6 @@
           <label>Your name <input id="name" placeholder="e.g. Gaurav"></label>
           <label>Role you're interviewing for <input id="role" placeholder="e.g. Software Engineer Intern"></label>
           <label>Company <input id="company" placeholder="e.g. Google"></label>
-          <label>Interview type
-            <select id="mode">
-              <option value="general">General: short points to say out loud</option>
-              <option value="coding">Coding / technical: approach, code, complexity</option>
-              <option value="behavioral">Behavioral / HR: STAR stories from your resume</option>
-            </select>
-          </label>
-          <label class="row"><input type="checkbox" id="autoAnswer"> Answer automatically when they ask a question</label>
         </div>
 
         <div class="card">
@@ -76,16 +73,24 @@
       </div>
 
       <div class="card">
-        <h2>Job description <span class="muted">(optional)</span></h2>
-        <textarea id="jobDescription" rows="4" placeholder="Paste the job posting so answers match what they're looking for"></textarea>
-        <p class="muted lenhint" id="jobDescriptionLen" hidden></p>
-      </div>
-
-      <div class="card">
-        <h2>Likely questions</h2>
-        <p class="muted">The questions you're most likely to get, with talking points from your resume. Practice asks these first.</p>
-        <div class="actions"><button id="prepBtn">Predict my questions</button><button id="prepPractice" hidden>Practice these</button><span id="prepState" class="muted"></span></div>
-        <div id="prepView" class="md"></div>
+        <h2>The interview</h2>
+        <div class="opts">
+          <label>Length
+            <select id="roomMinutes"><option value="15">15 minutes</option><option value="30">30 minutes</option><option value="45">45 minutes</option></select>
+          </label>
+          <label>Interviewer
+            <select id="roomDifficulty">
+              <option value="friendly">Friendly: patient, gives hints</option>
+              <option value="normal">Normal: a typical first round</option>
+              <option value="tough">Tough: probing follow-ups</option>
+            </select>
+          </label>
+          <label>Voice
+            <select id="roomVoice"><option value="female">Maya (female)</option><option value="male">Daniel (male)</option></select>
+          </label>
+        </div>
+        <div class="actions"><button id="voiceSample">▶ Hear the voice</button><span id="voiceState" class="muted"></span></div>
+        <div class="progress" id="voiceProgress" hidden><div></div></div>
       </div>
 
       <div class="card">
@@ -94,17 +99,29 @@
       </div>
 
       <div class="start">
-        <button id="startBtn" class="primary big">Start interview</button>
-        <div class="muted" id="startHint"></div>
+        <button id="startBtn" class="primary big">Start mock interview</button>
+        <div class="muted" id="startHint">It opens full screen and stays there until the interview ends. Dock, menu bar and ⌘Tab are off meanwhile.</div>
+      </div>
+
+      <div class="card">
+        <h2>Likely questions</h2>
+        <p class="muted">The questions you're most likely to get, with talking points from your resume. Practice asks these first.</p>
+        <div class="actions"><button id="prepBtn">Predict my questions</button><button id="prepPractice" hidden>Practice these</button><span id="prepState" class="muted"></span></div>
+        <div id="prepView" class="md"></div>
       </div>
     </section>
 
     <!-- ================= Practice ================= -->
     <section id="page-practice" hidden>
       <h1>Practice</h1>
-      <p class="lead">A mock interview: the AI asks a question, you answer out loud or by typing, and it scores your answer and shows a stronger one. Uses your profile, resume and job description. Each run is saved to Sessions.</p>
+      <p class="lead">One question at a time: the AI asks, you answer out loud or by typing, and it scores your answer and shows a stronger one. Uses your profile, resume and job description. Each run is saved to Sessions.</p>
       <div class="card">
         <div class="actions">
+          <select id="mode" aria-label="Kind of questions">
+            <option value="general">General questions</option>
+            <option value="coding">Coding / technical</option>
+            <option value="behavioral">Behavioral / HR</option>
+          </select>
           <button id="practiceStart" class="primary">Start practice</button>
           <label class="row" style="margin:0"><input type="checkbox" id="speakQuestions"> Read questions out loud</label>
           <span class="grow"></span>
@@ -182,17 +199,12 @@
     <!-- ================= Listening ================= -->
     <section id="page-listening" hidden>
       <h1>Listening</h1>
-      <div class="card">
-        <label class="row"><input type="radio" name="stt" value="local"><span><b>Local whisper</b>: free, offline</span></label>
-        <label class="row"><input type="radio" name="stt" value="speechmatics"><span><b>Speechmatics</b>: cloud, free monthly hours</span></label>
-        <label class="row"><input type="radio" name="stt" value="off"><span><b>Off</b>: type questions instead</span></label>
-      </div>
+      <p class="lead">Your answers are turned into text on this Mac with whisper: free, offline, nothing is uploaded.</p>
       <div class="card">
         <h2>Language</h2>
-        <label>The interview is in
+        <label>You answer in
           <select id="language"></select>
         </label>
-        <label class="row"><input type="checkbox" id="answerInTheirLanguage"> Answer in the interviewer's language (otherwise answers are in English)</label>
         <label>Speech model for other languages
           <select id="speechQuality">
             <option value="better">Better: good for Hindi (488 MB)</option>
@@ -200,48 +212,19 @@
             <option value="standard">Standard: smallest and fastest, least accurate (148 MB)</option>
           </select>
         </label>
-        <p class="muted">Telugu isn't transcribed reliably by any local model yet, even Best. For a Telugu interview, choose English if they'll switch to it, or type the questions.</p>
-        <p class="muted">Hindi, Telugu, Tamil and the other languages, mixed with English or not, use the multilingual speech model below. "Detect automatically" works out the language of every sentence.</p>
+        <p class="muted">The interviewer speaks English. Hindi, Tamil and the other languages, mixed with English or not, use the multilingual speech model below; Telugu isn't transcribed reliably by any local model yet.</p>
       </div>
-      <div class="card" data-stt="local">
+      <div class="card">
         <h2>Local whisper</h2>
         <div class="line"><span>whisper.cpp <span id="whisperState"></span></span><button id="whisperBtn">Install</button></div>
         <div class="line"><span><span id="modelName">English speech model</span>, <span id="modelSize">148</span> MB <span id="modelState"></span></span><button id="modelBtn">Download</button></div>
         <div class="progress" id="speechProgress" hidden><div></div></div>
         <div id="sttLog" class="muted mono"></div>
       </div>
-      <div class="card" data-stt="speechmatics">
-        <h2>Speechmatics</h2>
-        <div class="keyrow"><input id="speechmaticsKey" type="password" placeholder="Speechmatics API key"><button id="speechmaticsKeySave">Save</button><a href="#" data-url="https://portal.speechmatics.com/">Get a free key</a></div>
-        <div id="speechmaticsKeyStatus" class="muted"></div>
-      </div>
       <div class="card">
         <h2>Permissions</h2>
         <div class="line"><span>Microphone <span id="permMic"></span></span><button id="permMicBtn">Allow</button></div>
-        <div class="line"><span>Screen Recording <span id="permScreen"></span></span><button id="permScreenBtn">Open settings</button></div>
-        <p class="muted">Screen Recording lets Overlay hear the other side of the call and read screenshots. After turning it on, <a href="#" id="restartLink">restart Overlay</a>.
-        Asking for permission doesn't turn the mic on: it's only used while an interview runs. Wear headphones so your mic doesn't pick up the interviewer.</p>
-      </div>
-    </section>
-
-    <!-- ================= Shortcuts ================= -->
-    <section id="page-shortcuts" hidden>
-      <h1>Shortcuts</h1>
-      <div class="card">
-        <h2>Show / hide</h2>
-        <p class="muted">Works any time: opens this window, or shows / hides the popup during an interview.</p>
-        <div class="presets">
-          <button class="preset" data-accel="Control+Space">⌃ Space</button>
-          <button class="preset" data-accel="Alt+Space">⌥ Space</button>
-          <button class="preset" data-accel="Control+Alt+Space">⌃⌥ Space</button>
-        </div>
-        <div id="toggleState"></div>
-      </div>
-      <div class="card">
-        <h2>During an interview</h2>
-        <p class="muted">These only switch on while the popup is open, so they never get in the way otherwise. Click one, then press the new keys. Esc cancels, Backspace turns it off.</p>
-        <div id="shortcutList"></div>
-        <button id="resetShortcuts">Reset all to defaults</button>
+        <p class="muted">Asking for permission doesn't turn the mic on: it's only on during a mock interview, and in Practice while 🎙 is red. Headphones keep the interviewer's voice out of your answers.</p>
       </div>
     </section>
 
@@ -258,7 +241,7 @@
             <button id="trashBtn">Move to Trash</button>
             <span id="recapState" class="muted"></span>
           </div>
-          <div id="sessionView" class="md"><p class="muted">Pick a session. Each interview is saved here automatically.</p></div>
+          <div id="sessionView" class="md"><p class="muted">Pick a session. Each mock interview and practice run is saved here automatically.</p></div>
         </div>
       </div>
     </section>
@@ -269,7 +252,7 @@
       <div class="card">
         <h2>Account</h2>
         <div id="acctOut">
-          <p class="muted">Sign in with your overlayai.dev account. Your solved problems and practice record then connect by themselves, and the same account works on the website.</p>
+          <p class="muted">Sign in with your overlayai.dev account for the free Overlay cloud AI. Your scores show up on the website, and practice asks more about your least practised coding topics.</p>
           <div class="actions"><button id="signIn" class="gbtn" style="width:auto"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.6 13.2l7.9 6.2C12.4 13.7 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.4 5.8c4.3-4 6.9-9.9 6.9-17.2z"/><path fill="#FBBC05" d="M10.5 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.2C.9 16.6 0 20.2 0 24s.9 7.4 2.6 10.8l7.9-6.2z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.4-5.8c-2.1 1.4-4.8 2.3-8.5 2.3-6.3 0-11.6-4.2-13.5-9.9l-7.9 6.2C6.6 42.6 14.6 48 24 48z"/></svg>Sign in with Google</button><span id="signInState" class="muted"></span></div>
         </div>
         <div id="acctIn" hidden>
@@ -281,28 +264,7 @@
         </div>
       </div>
       <div class="card">
-        <label class="row"><input type="checkbox" id="hiddenFromCapture"> Hide Overlay's windows from screen share and recordings</label>
         <label class="row"><input type="checkbox" id="showTray"> Show the menu bar icon</label>
-        <label>Popup opacity <input type="range" id="opacity" min="0.3" max="1" step="0.05"> <output id="opacityVal" class="muted"></output></label>
-      </div>
-      <div class="card">
-        <h2>Browser extension</h2>
-        <p class="muted">Sends the coding problem you have open (LeetCode, HackerRank, CoderPad, Codeforces, CodeChef), or any text you select and send with a right-click, straight to Overlay, so answers come from the exact question. It talks only to this Mac.</p>
-        <label class="row"><input type="checkbox" id="useBrowser"> Use questions from the browser in answers</label>
-        <div class="line"><span>Status</span><span id="bridgeState" class="muted">…</span></div>
-        <div class="keyrow"><input id="bridgeKey" readonly aria-label="Pairing key"><button id="copyBridgeKey">Copy key</button><button id="newBridgeKey" title="Make a new key; the extension then needs the new one">New key</button></div>
-        <p class="muted">Install: <a href="#" id="getExtension">download the extension</a>, unzip it, open <code>chrome://extensions</code> (or Brave / Edge), turn on Developer mode, click <b>Load unpacked</b> and pick the folder. Then paste this key in the extension.</p>
-      </div>
-      <div class="card">
-        <h2>Your solved problems</h2>
-        <p class="muted">Connect your coding-practice account. When the interviewer asks a problem you've solved before, the answer follows your own solution and language, and practice asks more about your weakest topics. It's loaded at the start of each interview; nothing is sent anywhere else.</p>
-        <label class="row"><input type="checkbox" id="useLibrary"> Use my solved problems in answers</label>
-        <!-- Signed in with Google, the account supplies the address and token: these are for self-hosted servers only. -->
-        <div id="libraryManual">
-          <label>Server address <input id="libraryUrl" placeholder="https://…" spellcheck="false"></label>
-          <label>Token <input id="libraryToken" type="password" placeholder="paste your token" spellcheck="false"></label>
-        </div>
-        <div class="actions"><button id="libraryTest" class="primary">Save and test</button><span id="libraryState" class="muted"></span></div>
       </div>
       <div class="card">
         <h2>Updates</h2>
@@ -319,7 +281,6 @@
   </main>
 
   <script src="markdown.js"></script>
-  <script src="shortcuts.js"></script>
   <script src="interview-text.js"></script>
   <script src="home.js"></script>
   <script src="practice.js"></script>

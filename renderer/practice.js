@@ -7,7 +7,7 @@ let questionSeq = 0;   // a newer "next question" wins over one still being writ
 async function renderPractice() {
   await refreshInfo();
   $("speakQuestions").checked = S.speakQuestions;
-  $("practiceMic").hidden = S.stt !== "local"; // voice answers use local whisper
+  $("mode").value = S.mode;
   renderProgress();
 }
 $("speakQuestions").onchange = () => set({ speakQuestions: $("speakQuestions").checked });

@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 
 // Overlay has no paid plans (there's no way to pay), so everything is free and the page says so plainly.
 const FREE = [
-  "Overlay for Mac: answers in interviews, hidden from screen share",
+  "Overlay for Mac: full-screen mock interviews with a spoken AI interviewer",
   "Public shareable profile (overlayai.dev/u/your-handle)",
   "Stats across LeetCode, Codeforces, CodeChef and HackerRank",
   "Analytics, 12-month activity heatmap and data export",

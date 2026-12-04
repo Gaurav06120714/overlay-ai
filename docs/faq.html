@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>FAQ — Overlay</title>
-<meta name="description" content="Answers to common questions about Overlay: privacy, screen sharing, AI providers, cost and the coding hub.">
+<meta name="description" content="Answers to common questions about Overlay: privacy, mock interviews, AI providers, cost and the coding hub.">
 <link rel="canonical" href="https://overlayai.dev/faq">
 <meta property="og:url" content="https://overlayai.dev/faq">
 <meta property="og:title" content="FAQ · Overlay">
-<meta property="og:description" content="Answers to common questions about Overlay: privacy, screen sharing, AI providers, cost and the coding hub.">
+<meta property="og:description" content="Answers to common questions about Overlay: privacy, mock interviews, AI providers, cost and the coding hub.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Overlay">
 <meta property="og:image" content="https://overlayai.dev/og.png">
@@ -21,7 +21,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700;12..96,800&family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/site.css?v=4">
 <script src="/phone-gate.js"></script>
-<script src="/account.js?v=4" defer></script>
+<script src="/account.js?v=5" defer></script>
 <script src="/site.js?v=3" defer></script>
 </head>
 <body>
@@ -42,7 +42,6 @@
     <nav aria-label="Pages">
       <a href="/features">Features</a>
       <a href="/coding-hub">Coding hub</a>
-      <a href="/extension">Extension</a>
       <a href="/app">Practise</a>
       <a href="/faq">FAQ</a>
       <a href="/whats-new">What's new</a>
@@ -65,15 +64,16 @@
       <details><summary>Which AI should I choose?<svg aria-hidden="true"><use href="#plus"/></svg></summary><p>Start with <b>Ollama</b>: free, private and offline, and good on a 16 GB Mac. On an older or 8 GB Mac, a free <b>Gemini</b> key is faster. Choose <b>Claude</b> or <b>ChatGPT</b> when you want the strongest answers and don't mind paying per use.</p></details>
       <details><summary>Does my ChatGPT Plus subscription work?<svg aria-hidden="true"><use href="#plus"/></svg></summary><p>Not directly. Overlay uses the OpenAI API, which needs a key from <a href="https://platform.openai.com/api-keys">platform.openai.com</a> with its own pay-as-you-go billing. A ChatGPT Plus subscription doesn't include API use.</p></details>
       <details><summary>Do I need the internet?<svg aria-hidden="true"><use href="#plus"/></svg></summary><p>Only to download Overlay, Ollama and the models once. After that, Ollama and local whisper run fully offline. The cloud options (Gemini, ChatGPT, Claude, Groq, OpenRouter) need a connection.</p></details>
-      <details><summary>How is the popup hidden from screen sharing?<svg aria-hidden="true"><use href="#plus"/></svg></summary><p>It uses a standard macOS feature: a window marked as protected (<code>NSWindow.sharingType = none</code>) is left out by the window server of every capture, including screen shares, recordings and screenshots. Password managers and teleprompter apps use the same thing. You can turn it off with one switch.</p></details>
+      <details><summary>Where did the answer popup go?<svg aria-hidden="true"><use href="#plus"/></svg></summary><p>Version 1.9.0 retired it, along with auto-answer, screenshots and the browser extension. Overlay is now a practice tool: a full-screen mock interview with an AI interviewer who talks to you, so you walk into the real one prepared.</p></details>
+      <details><summary>Where does the interviewer's voice come from?<svg aria-hidden="true"><use href="#plus"/></svg></summary><p>A small voice model (Kokoro, about 160 MB) that Overlay downloads once and runs on your Mac. No audio is sent anywhere, and it works offline.</p></details>
       <details><summary>Which Macs does it run on?<svg aria-hidden="true"><use href="#plus"/></svg></summary><p>macOS 13 or later on Apple silicon (M1 and newer). For local AI, a 16 GB Mac runs 7B models comfortably, and an 8 GB Mac can use a smaller model such as <code>qwen2.5:3b</code>. Intel Macs can build it from source.</p></details>
-      <details><summary>Is my microphone always on?<svg aria-hidden="true"><use href="#plus"/></svg></summary><p>No. The microphone is used only while an interview runs, or while you answer out loud in practice. The mic button turns it fully off mid-call, and the macOS mic indicator goes off with it.</p></details>
+      <details><summary>Is my microphone always on?<svg aria-hidden="true"><use href="#plus"/></svg></summary><p>No. The microphone is used only during a mock interview, or while you answer out loud in practice, and only your answers are transcribed. The macOS mic indicator goes off when it ends.</p></details>
       <details><summary>Why does macOS say it can't verify the app?<svg aria-hidden="true"><use href="#plus"/></svg></summary><p>Overlay isn't notarized by Apple, which needs a paid developer account. Allow it once in System Settings, Privacy and Security, then Open Anyway. The Terminal install command skips this step.</p></details>
       <details><summary>Can I read the code?<svg aria-hidden="true"><use href="#plus"/></svg></summary><p>Yes, it's public on <a href="https://github.com/Gaurav06120714/overlay-ai">GitHub</a> so you can see exactly what the app does with your data: Electron and TypeScript, with unit, end-to-end and full feature tests that run on the real app before each release. Reading it is welcome. Copying, modifying or republishing it is not allowed without permission (see the <a href="https://github.com/Gaurav06120714/overlay-ai/blob/main/LICENSE">license</a>).</p></details>
     </div>
     <aside class="honest" aria-label="Use it honestly">
       <svg aria-hidden="true"><use href="#warn"/></svg>
-      <p><b>Use it honestly.</b> Overlay is great for practice, meetings and calls. Using hidden AI help in a live interview or exam usually breaks its rules and can cost you the offer. You're responsible for how you use it.</p>
+      <p><b>Built for practice.</b> Overlay prepares you before the interview. Using AI help during a live interview or exam usually breaks its rules and can cost you the offer.</p>
     </aside>
   </div>
 </section>
@@ -96,13 +96,12 @@
   <div class="wrap">
     <div class="foot-brand">
       <a class="logo" href="/"><svg aria-hidden="true"><use href="#mark"/></svg>Overlay</a>
-      <p>Answers on your screen, nothing on theirs. A free Mac app, plus a coding hub on the web.</p>
+      <p>Mock interviews that talk back. A free Mac app, plus a coding hub on the web.</p>
     </div>
     <nav class="foot-col" aria-label="Product">
       <h3>Product</h3>
       <a href="/features">Features</a>
       <a href="/download">Download</a>
-      <a href="/extension">Browser extension</a>
       <a href="/app">Practise interviews</a>
       <a href="/whats-new">What's new</a>
     </nav>

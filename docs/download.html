@@ -21,7 +21,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700;12..96,800&family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/site.css?v=4">
 <script src="/phone-gate.js"></script>
-<script src="/account.js?v=4" defer></script>
+<script src="/account.js?v=5" defer></script>
 <script src="/site.js?v=3" defer></script>
 </head>
 <body>
@@ -42,7 +42,6 @@
     <nav aria-label="Pages">
       <a href="/features">Features</a>
       <a href="/coding-hub">Coding hub</a>
-      <a href="/extension">Extension</a>
       <a href="/app">Practise</a>
       <a href="/faq">FAQ</a>
       <a href="/whats-new">What's new</a>
@@ -103,7 +102,6 @@
                   <li>In Overlay, open <b>AI models</b> and choose <b>Ollama</b>.</li>
                   <li>Click <b>Install Ollama</b> (one click with Homebrew), or get it from <a href="https://ollama.com/download">ollama.com</a>. Then <b>Start Ollama</b>.</li>
                   <li>Download a model: <b>qwen2.5-coder:7b</b> (4.7 GB) for 16 GB Macs, or <b>qwen2.5:3b</b> (1.9 GB) for 8 GB Macs.</li>
-                  <li>Optional: <b>gemma3:4b</b> (3.3 GB) so Overlay can read screenshots.</li>
                 </ol>
                 <p class="note">Works with no internet and no account. Nothing leaves your Mac.</p>
               </div>
@@ -124,7 +122,7 @@
                   <li>Paste the key and click <b>Save</b>. It's encrypted with your Mac's Keychain.</li>
                   <li>Pick a model, for example a <b>Flash</b> model for speed.</li>
                 </ol>
-                <p class="note">Generous free limits and it reads screenshots. On the free tier Google may use prompts to improve its products.</p>
+                <p class="note">Generous free limits. On the free tier Google may use prompts to improve its products.</p>
               </div>
               <div class="appshot" aria-hidden="true">
                 <div class="ttl">AI models · Your own key</div>
@@ -203,14 +201,14 @@
       <li>
         <div>
           <h3>Turn on listening</h3>
-          <p>In <b>Listening</b>, choose <b>Local whisper</b>, click <b>Install</b> and <b>Download</b> the 148 MB speech model. Then allow <b>Microphone</b> (your voice) and <b>Screen Recording</b> (to hear the other side and read screenshots), and restart Overlay. Prefer to type? Set listening to Off.</p>
-          <span class="path"><b>Listening</b> → Local whisper → allow Microphone and Screen Recording</span>
+          <p>In <b>Listening</b>, click <b>Install</b> and <b>Download</b> the 148 MB speech model, then allow the <b>Microphone</b> so the interviewer can hear your answers.</p>
+          <span class="path"><b>Listening</b> → Install → allow Microphone</span>
         </div>
       </li>
       <li>
         <div>
-          <h3>Tell it about you, then practice</h3>
-          <p>On the <b>Interview</b> page add your name, the role, the company, your resume and the job post. Click <b>Predict my questions</b>, run a round in <b>Practice</b>, and when you're ready press <b>Start interview</b>. Show or hide Overlay any time with <kbd>⌃</kbd> <kbd>Space</kbd>.</p>
+          <h3>Paste the job, then start</h3>
+          <p>On the <b>Interview</b> page paste the job description and add your name, the role, the company and your resume. Pick the length, the interviewer and the voice (<b>Hear the voice</b> downloads it once, about 160 MB), then press <b>Start mock interview</b>. It opens full screen until the interview ends.</p>
         </div>
       </li>
     </ol>
@@ -235,13 +233,12 @@
   <div class="wrap">
     <div class="foot-brand">
       <a class="logo" href="/"><svg aria-hidden="true"><use href="#mark"/></svg>Overlay</a>
-      <p>Answers on your screen, nothing on theirs. A free Mac app, plus a coding hub on the web.</p>
+      <p>Mock interviews that talk back. A free Mac app, plus a coding hub on the web.</p>
     </div>
     <nav class="foot-col" aria-label="Product">
       <h3>Product</h3>
       <a href="/features">Features</a>
       <a href="/download">Download</a>
-      <a href="/extension">Browser extension</a>
       <a href="/app">Practise interviews</a>
       <a href="/whats-new">What's new</a>
     </nav>

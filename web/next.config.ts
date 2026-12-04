@@ -1,7 +1,7 @@
 import type { NextConfig } from "next";
 
 // Static pages of the Overlay website (../docs/<name>.html, copied into public/ at build).
-const SITE_PAGES = ["features", "coding-hub", "extension", "download", "faq", "whats-new", "app", "privacy", "terms"];
+const SITE_PAGES = ["features", "coding-hub", "download", "faq", "whats-new", "app", "privacy", "terms"];
 
 const nextConfig: NextConfig = {
   // Hide the built-in Next.js dev badge (the black circle/triangle in the corner) so it
@@ -20,6 +20,9 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [
       { source: "/index.html", destination: "/", permanent: true },
+      // The browser extension fed the answer popup, both retired in app 1.9.0.
+      { source: "/extension", destination: "/whats-new", permanent: true },
+      { source: "/extension.html", destination: "/whats-new", permanent: true },
       ...SITE_PAGES.map((p) => ({ source: `/${p}.html`, destination: `/${p}`, permanent: true })),
     ];
   },

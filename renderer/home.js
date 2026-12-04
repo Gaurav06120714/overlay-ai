@@ -17,7 +17,7 @@ function go(name) {
   page = name;
   $$("nav a").forEach(a => a.classList.toggle("active", a.dataset.page === name));
   $$("main > section").forEach(s => (s.hidden = s.id !== `page-${name}`));
-  ({ interview: renderInterview, practice: renderPractice, models: renderModels, listening: renderListening, shortcuts: renderShortcuts, sessions: renderSessions, general: renderGeneral })[name]();
+  ({ interview: renderInterview, practice: renderPractice, models: renderModels, listening: renderListening, sessions: renderSessions, general: renderGeneral })[name]();
 }
 $$("nav a").forEach(a => (a.onclick = () => go(a.dataset.page)));
 document.addEventListener("click", e => {
@@ -41,18 +41,34 @@ function showLengthHints() {
 }
 for (const id of Object.keys(LIMITS)) $(id).addEventListener("input", showLengthHints);
 $("mode").onchange = () => set({ mode: $("mode").value });
-$("autoAnswer").onchange = () => set({ autoAnswer: $("autoAnswer").checked });
+$("roomMinutes").onchange = () => set({ roomMinutes: Number($("roomMinutes").value) });
+$("roomDifficulty").onchange = () => set({ roomDifficulty: $("roomDifficulty").value });
+$("roomVoice").onchange = () => set({ roomVoice: $("roomVoice").value });
 
 async function renderInterview() {
   await refreshInfo();
-  for (const id of ["name", "role", "company", "resume", "jobDescription", "mode"]) if (document.activeElement !== $(id)) $(id).value = S[id];
+  for (const id of ["name", "role", "company", "resume", "jobDescription", "roomMinutes", "roomDifficulty", "roomVoice"]) if (document.activeElement !== $(id)) $(id).value = S[id];
   showLengthHints();
-  $("autoAnswer").checked = S.autoAnswer;
   if (!prepRunning) showPrep(S.prep);
   showResumeInfo();
   renderChecks();
-  $("startHint").innerHTML = `Show / hide the popup any time with <b>${prettyAccelerator(S.shortcuts.toggle)}</b>.`;
 }
+
+// The interviewer's voice: a 161 MB model, downloaded once (here, or when the first interview starts).
+let voiceBusy = false;
+$("voiceSample").onclick = async () => {
+  if (voiceBusy) return;
+  voiceBusy = true; $("voiceSample").disabled = true;
+  $("voiceState").textContent = info.voice.ready ? "Loading the voice…" : `Downloading the voice (${info.voice.mb} MB, once)…`;
+  const r = await overlay.voiceSample(S.roomVoice);
+  voiceBusy = false; $("voiceSample").disabled = false; $("voiceProgress").hidden = true;
+  if (!r.ok) { $("voiceState").innerHTML = `<span class="off">${esc(r.error)}</span>`; return; }
+  info.voice.ready = true; $("voiceState").textContent = ""; renderChecks();
+  const ctx = new AudioContext(), buf = ctx.createBuffer(1, r.audio.length, 24000);
+  buf.copyToChannel(r.audio, 0);
+  const src = ctx.createBufferSource(); src.buffer = buf; src.connect(ctx.destination); src.start();
+  src.onended = () => ctx.close();
+};
 
 function showResumeInfo() {
   const words = S.resume.trim() ? S.resume.trim().split(/\s+/).length : 0;
@@ -85,7 +101,7 @@ document.addEventListener("drop", e => e.preventDefault());
 
 /** The "Ready?" list: what works, what's missing, and a link to fix it. */
 async function renderChecks() {
-  const [ol, perms, known] = await Promise.all([overlay.ollamaStatus(), overlay.permissions(), overlay.knownShortcuts()]);
+  const [ol, perms] = await Promise.all([overlay.ollamaStatus(), overlay.permissions()]);
   const models = ol.running ? (await overlay.ollamaModels()).models : [];
   const checks = [];
   const add = (state, what, fix = "") => checks.push(`<div class="check"><span class="dot ${state}"></span><span class="what">${what}</span>${fix}</div>`);
@@ -105,34 +121,22 @@ async function renderChecks() {
   } else add(info.keys.anthropic ? "on" : "off", info.keys.anthropic ? `AI: Claude · <code>${esc(S.claudeModel)}</code>` : "Claude needs an API key", fix("models"));
 
   const langName = S.language !== "en" ? ` · ${esc(info.languages[S.language] ?? S.language)}` : "";
-  if (S.stt === "local") add(info.localStt.ok ? "on" : "off", info.localStt.ok ? `Listening: local whisper (free, on this Mac)${langName}` : info.localStt.multilingual ? "Other languages need the multilingual speech model" : "Local listening isn't set up", fix("listening", info.localStt.multilingual && info.localStt.binary ? "download" : "set up"));
-  else if (S.stt === "speechmatics") add(info.keys.speechmatics ? "on" : "off", info.keys.speechmatics ? "Listening: Speechmatics" : "Speechmatics needs a key", fix("listening"));
-  else add("warn", "Listening is off: you'll type questions", fix("listening", "change"));
-
+  add(info.localStt.ok ? "on" : "off", info.localStt.ok ? `Listening: local whisper (free, on this Mac)${langName}` : info.localStt.multilingual ? "Other languages need the multilingual speech model" : "Listening to your answers isn't set up yet", info.localStt.ok ? "" : fix("listening", info.localStt.multilingual && info.localStt.binary ? "download" : "set up"));
   // The "allow" link only when there's something to allow.
   add(perms.microphone === "granted" ? "on" : "warn", perms.microphone === "granted" ? "Microphone allowed" : "Microphone permission not given yet", perms.microphone === "granted" ? "" : fix("listening", "allow"));
-  add(perms.screen === "granted" ? "on" : "warn", perms.screen === "granted" ? "Screen Recording allowed (hears the interviewer, reads screenshots)" : "Screen Recording not allowed: Overlay can't hear the interviewer or take screenshots", perms.screen === "granted" ? "" : fix("listening", "allow"));
-  add(S.resume.trim() ? "on" : "warn", S.resume.trim() ? "Resume added" : "No resume yet (optional, but answers get much better with it)");
-  const clash = known[canonicalAccel(S.shortcuts.toggle)];
-  add(clash ? "warn" : "on", clash ? `${prettyAccelerator(S.shortcuts.toggle)} is also used by ${esc(clash)}` : `Show / hide shortcut: ${prettyAccelerator(S.shortcuts.toggle)}`, clash ? fix("shortcuts", "change") : "");
-  add(S.hiddenFromCapture ? "on" : "warn", S.hiddenFromCapture ? "Hidden from screen share" : "Overlay is VISIBLE in screen share", S.hiddenFromCapture ? "" : fix("general", "turn on"));
+  add(info.voice.ready ? "on" : "warn", info.voice.ready ? "Interviewer voice downloaded" : `Interviewer voice: downloads once (${info.voice.mb} MB) when you start, or press Hear the voice`);
+  add(S.resume.trim() ? "on" : "warn", S.resume.trim() ? "Resume added" : "No resume yet (the interviewer asks about your projects when you add one)");
+  add(S.jobDescription.trim() ? "on" : "warn", S.jobDescription.trim() ? "Job description added" : "No job description yet (questions stay general without one)");
 
   $("checks").innerHTML = checks.join("");
+  $("startBtn").disabled = !info.localStt.ok;
+  $("startBtn").title = info.localStt.ok ? "" : "Set up listening first";
   $("startOllamaCheck")?.addEventListener("click", async e => { e.target.disabled = true; e.target.textContent = "Starting…"; await overlay.startOllama(); renderChecks(); });
   $$("#checks .useOverlayCloud").forEach(b => (b.onclick = async () => { await chooseAi("overlay"); renderChecks(); }));
   $("signInCheck")?.addEventListener("click", () => startSignIn($("startHint")));
 }
 
-/** Same normalisation as the main process uses for conflicts. */
-function canonicalAccel(a) {
-  if (!a) return "";
-  const parts = a.split("+"); const key = parts.pop().toUpperCase().replace(/^RETURN$/, "ENTER");
-  const map = { CommandOrControl: "Command", CmdOrCtrl: "Command", Cmd: "Command", Meta: "Command", Ctrl: "Control", Option: "Alt" };
-  const mods = new Set(parts.map(m => map[m] ?? m));
-  return [...["Command", "Control", "Alt", "Shift"].filter(m => mods.has(m)), key].join("+");
-}
-
-$("startBtn").onclick = () => overlay.startInterview();
+$("startBtn").onclick = () => { stopRecording(true); overlay.startInterview(); };
 
 // ================= AI tasks (likely questions, practice) =================
 let taskListener = null;
@@ -192,7 +196,6 @@ async function saveKey(name, inputId) {
 }
 $("anthropicKeySave").onclick = async () => { await saveKey("anthropic", "anthropicKey"); renderModels(); };
 $("cloudKeySave").onclick = async () => { await saveKey(S.cloudPreset, "cloudKey"); renderCloud(); };
-$("speechmaticsKeySave").onclick = async () => { await saveKey("speechmatics", "speechmaticsKey"); renderListening(); };
 
 async function renderModels() {
   await refreshInfo();
@@ -298,15 +301,11 @@ async function renderCloud() {
 }
 
 // ================= Listening page =================
-$$("input[name=stt]").forEach(r => (r.onchange = async () => { await set({ stt: r.value }); renderListening(); }));
 $("language").onchange = async () => { await set({ language: $("language").value }); renderListening(); };
-$("answerInTheirLanguage").onchange = () => set({ answerInTheirLanguage: $("answerInTheirLanguage").checked });
 $("speechQuality").onchange = async () => { await set({ speechQuality: $("speechQuality").value }); renderListening(); };
 
 async function renderListening() {
   await refreshInfo();
-  document.querySelector(`input[name=stt][value=${S.stt}]`).checked = true;
-  $$("[data-stt]").forEach(c => (c.hidden = c.dataset.stt !== S.stt));
   const st = info.localStt;
   $("whisperState").innerHTML = st.binary ? `<span class="on">✓ installed</span>` : st.brew ? `<span class="warn">not installed</span>` : `<span class="off">needs Homebrew (brew.sh)</span>`;
   $("whisperBtn").hidden = !!st.binary || !st.brew;
@@ -318,9 +317,6 @@ async function renderListening() {
   $("speechQuality").value = S.speechQuality;
   $("speechQuality").disabled = S.language === "en";
   $("language").innerHTML = Object.entries(info.languages).map(([code, name]) => `<option value="${code}" ${code === S.language ? "selected" : ""}>${esc(name)}</option>`).join("");
-  $("answerInTheirLanguage").checked = S.answerInTheirLanguage;
-  $("answerInTheirLanguage").disabled = S.language === "en";
-  $("speechmaticsKeyStatus").textContent = info.keys.speechmatics ? "Key saved (encrypted in your Keychain)." : "No key saved.";
   showPermissions(info.permissions);
 }
 $("whisperBtn").onclick = async () => {
@@ -342,87 +338,14 @@ $("modelBtn").onclick = async () => {
 function showPermissions(p) {
   const txt = s => s === "granted" ? `<span class="on">✓ allowed</span>` : s === "denied" ? `<span class="off">blocked</span>` : `<span class="warn">not set</span>`;
   $("permMic").innerHTML = txt(p.microphone);
-  $("permScreen").innerHTML = txt(p.screen);
   $("permMicBtn").hidden = p.microphone === "granted";
-  $("permScreenBtn").hidden = p.screen === "granted";
 }
 $("permMicBtn").onclick = async () => {
-  const p = await overlay.requestPermission("microphone");
+  const p = await overlay.requestPermission();
   if (p.microphone === "denied") overlay.openUrl("x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone");
   showPermissions(p);
 };
-$("permScreenBtn").onclick = async () => showPermissions(await overlay.requestPermission("screen"));
-$("restartLink").onclick = e => { e.preventDefault(); overlay.restart(); };
 setInterval(async () => { if (page === "listening" && document.hasFocus()) showPermissions(await overlay.permissions()); }, 2000);
-
-// ================= Shortcuts page =================
-const ACTION_LABELS = {
-  answer: "Answer now", screenshot: "Add screenshot", chat: "Type a question", mute: "Microphone on / off",
-  hidden: "Hidden from screen share on / off", prev: "Previous answer", next: "Next answer",
-};
-let recording = false;
-
-function recordShortcut(btn) {
-  return new Promise(async resolve => {
-    recording = true;
-    const label = btn.textContent;
-    btn.textContent = "Press keys…"; btn.classList.add("recording");
-    await overlay.suspendShortcuts(); // so pressing an existing shortcut doesn't fire it
-    const done = acc => {
-      document.removeEventListener("keydown", onKey, true);
-      document.removeEventListener("mousedown", onClickAway, true);
-      window.removeEventListener("blur", onBlur);
-      recording = false;
-      btn.classList.remove("recording"); btn.textContent = label;
-      resolve(acc); // null = cancelled; the caller re-enables all shortcuts either way
-    };
-    const onKey = e => {
-      e.preventDefault(); e.stopPropagation();
-      const acc = toAccelerator(e);
-      if (acc === null && e.code !== "Escape") return;
-      done(e.code === "Escape" ? null : acc);
-    };
-    // Clicking elsewhere or leaving the window cancels, so shortcuts are never left switched off.
-    const onClickAway = e => { if (e.target !== btn) done(null); };
-    const onBlur = () => done(null);
-    document.addEventListener("keydown", onKey, true);
-    document.addEventListener("mousedown", onClickAway, true);
-    window.addEventListener("blur", onBlur);
-  });
-}
-
-function stateText(i) {
-  if (i.status === "duplicate") return `<span class="off">already used for "${esc(ACTION_LABELS[i.conflict] ?? "Show / hide")}": pick other keys</span>`;
-  const clash = i.conflict ? ` <span class="warn">also used by ${esc(i.conflict)}</span>` : "";
-  return ({ ok: '<span class="on">✓ active</span>', waiting: '<span class="muted">active during interviews</span>', taken: '<span class="off">taken by another app</span>', invalid: '<span class="off">not allowed</span>', off: '<span class="muted">off</span>' })[i.status] + clash;
-}
-
-async function renderShortcuts(states) {
-  await refreshInfo();
-  states ??= await overlay.applyShortcuts();
-  const known = await overlay.knownShortcuts();
-  $$(".preset").forEach(b => {
-    b.classList.toggle("selected", b.dataset.accel === S.shortcuts.toggle);
-    const clash = known[canonicalAccel(b.dataset.accel)];
-    b.textContent = prettyAccelerator(b.dataset.accel).replace("Space", " Space") + (clash ? ` · used by ${clash}` : "");
-  });
-  $("toggleState").innerHTML = `Now: <b>${prettyAccelerator(S.shortcuts.toggle)}</b> · ${stateText(states.toggle)} <button id="recordToggle" class="keycap">Record your own</button>`;
-  $("recordToggle").onclick = async e => changeShortcut("toggle", e.currentTarget);
-  const list = $("shortcutList"); list.innerHTML = "";
-  for (const [action, label] of Object.entries(ACTION_LABELS)) {
-    const row = document.createElement("div");
-    row.className = "sc";
-    row.innerHTML = `<span>${label}</span><button class="keycap">${prettyAccelerator(S.shortcuts[action])}</button><span class="state">${stateText(states[action])}</span>`;
-    row.querySelector("button").onclick = e => changeShortcut(action, e.currentTarget);
-    list.append(row);
-  }
-}
-async function changeShortcut(action, btn) {
-  const acc = await recordShortcut(btn);
-  renderShortcuts(acc === null ? await overlay.applyShortcuts() : await overlay.setShortcut(action, acc));
-}
-$$(".preset").forEach(b => (b.onclick = async () => renderShortcuts(await overlay.setShortcut("toggle", b.dataset.accel))));
-$("resetShortcuts").onclick = async () => { await set({ shortcuts: info.defaults }); renderShortcuts(); };
 
 // ================= Sessions page =================
 let current = null;
@@ -432,7 +355,7 @@ async function renderSessions(select) {
   mtimes = Object.fromEntries(sessions.map(s => [s.name, s.mtime]));
   const list = $("sessionList");
   list.innerHTML = sessions.length ? "" : `<p class="muted" style="padding:8px">No interviews yet.</p>`;
-  if (!sessions.length) $("sessionView").innerHTML = `<p class="muted">Your interviews are saved here automatically: the transcript, every answer, and an AI recap. Start one from the Interview page.</p>`;
+  if (!sessions.length) $("sessionView").innerHTML = `<p class="muted">Your mock interviews are saved here automatically: the transcript, every answer, and an AI recap. Start one from the Interview page.</p>`;
   for (const s of sessions) {
     const a = document.createElement("a");
     a.innerHTML = `${esc(s.name.replace(/\.md$/, "").replace(/^\d{4}-\d\d-\d\d \d\d-\d\d ?/, "") || "Interview")}<div class="when">${new Date(s.mtime).toLocaleString()}</div>`;
@@ -538,16 +461,7 @@ async function renderGeneral() {
   $("syncSessions").checked = S.syncSessions;
   $("shareUsage").checked = S.shareUsage !== false;
   showSync(await overlay.syncStatus());
-  $("hiddenFromCapture").checked = S.hiddenFromCapture;
   $("showTray").checked = S.showTray;
-  $("opacity").value = S.opacity;
-  $("opacityVal").textContent = `${Math.round(S.opacity * 100)}%`;
-  $("useBrowser").checked = S.useBrowser;
-  $("useLibrary").checked = S.useLibrary;
-  $("libraryUrl").value = S.libraryUrl;
-  $("libraryToken").placeholder = info.keys.library ? "saved · paste a new one to replace it" : "paste your token";
-  showBridge(await overlay.bridgeInfo());
-  showLibrary(await overlay.libraryStatus());
   showAccount(await overlay.accountInfo());
 }
 
@@ -578,25 +492,19 @@ function showAccount(a) {
   showSideAccount(a);
   const u = a.account;
   $("acctOut").hidden = !!u; $("acctIn").hidden = !u;
-  $("libraryManual").hidden = !!u; // the account supplies the server and token
   if (!u) return;
   const name = u.name || u.handle || u.email;
   $("acctAv").textContent = (name[0] || "?").toUpperCase();
   $("acctName").textContent = name;
   $("acctEmail").textContent = u.email;
-  $("libraryUrl").value = S.libraryUrl;
-  $("libraryToken").placeholder = "saved · from your sign-in";
 }
 overlay.on("account", a => { S.account = a.account; S.libraryUrl = a.account ? a.site : S.libraryUrl; $("signInState").textContent = ""; if (page === "general") showAccount(a); else showSideAccount(a); if (page === "models") renderModels(); if (page === "interview") renderChecks(); });
-overlay.on("library", l => { if (page === "general") showLibrary(l); });
 $("signIn").onclick = () => startSignIn($("signInState"));
 $("signOut").onclick = async () => {
   $("signOut").disabled = true;
   const a = await overlay.signOut();
   S.account = null; S.libraryUrl = (await overlay.getSettings()).libraryUrl;
-  $("libraryUrl").value = S.libraryUrl;
-  $("libraryToken").placeholder = "paste your token";
-  showAccount(a); showLibrary(await overlay.libraryStatus());
+  showAccount(a);
   $("signOut").disabled = false;
 };
 $("openHub").onclick = () => overlay.openUrl(`${site}/dashboard`);
@@ -608,38 +516,7 @@ function showSync(st) {
 }
 overlay.on("sync", st => { if (page === "general") showSync(st); });
 
-// ---- browser extension ----
-const ago = t => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? "just now" : m < 60 ? `${m} min ago` : `${Math.round(m / 60)} h ago`; };
-function showBridge(b) {
-  $("bridgeKey").value = b.key;
-  $("bridgeState").innerHTML = b.error ? `<span class="off">${esc(b.error)}</span>`
-    : b.last ? `<span class="on">✓</span> last question: ${esc(b.last.source)} · ${esc(b.last.title)} · ${ago(b.last.at)}`
-    : "Ready. Waiting for the extension (nothing received yet).";
-}
-overlay.on("bridge", b => { if (page === "general") showBridge(b); });
-$("useBrowser").onchange = () => set({ useBrowser: $("useBrowser").checked });
-$("copyBridgeKey").onclick = async () => { await overlay.copy($("bridgeKey").value); $("copyBridgeKey").textContent = "Copied"; setTimeout(() => ($("copyBridgeKey").textContent = "Copy key"), 1500); };
-$("newBridgeKey").onclick = async () => showBridge(await overlay.bridgeNewKey());
-$("getExtension").onclick = e => { e.preventDefault(); overlay.openUrl("https://github.com/Gaurav06120714/overlay-ai/releases/latest/download/Overlay-Extension.zip"); };
-
-// ---- your solved problems ----
-function showLibrary(l) {
-  $("libraryState").innerHTML = l.error ? `<span class="off">${esc(l.error)}</span>`
-    : !l.connected ? "Not connected."
-    : `<span class="on">✓ Connected</span> · ${l.solutionsAvailable ? `${l.solved} solved problem${l.solved === 1 ? "" : "s"} with your code` : "this server doesn't share solutions yet, so only your stats are used"}${l.record ? ` · ${esc(l.record.split(".")[0].replace(/^Their coding practice record: /, ""))}` : ""}`;
-}
-$("useLibrary").onchange = () => set({ useLibrary: $("useLibrary").checked });
-$("libraryTest").onclick = async () => {
-  $("libraryTest").disabled = true; $("libraryState").textContent = "Connecting…";
-  await set({ libraryUrl: $("libraryUrl").value.trim() });
-  if ($("libraryToken").value.trim()) { info.keys = await overlay.setKey("library", $("libraryToken").value.trim()); $("libraryToken").value = ""; }
-  showLibrary(await overlay.libraryTest());
-  $("libraryToken").placeholder = info.keys.library ? "saved · paste a new one to replace it" : "paste your token";
-  $("libraryTest").disabled = false;
-};
-$("hiddenFromCapture").onchange = () => set({ hiddenFromCapture: $("hiddenFromCapture").checked });
 $("showTray").onchange = () => set({ showTray: $("showTray").checked });
-$("opacity").oninput = () => { $("opacityVal").textContent = `${Math.round($("opacity").value * 100)}%`; set({ opacity: Number($("opacity").value) }); };
 $("quitBtn").onclick = () => overlay.quit();
 
 // ================= events from the main process =================
@@ -647,6 +524,7 @@ overlay.on("progress", (kind, fraction, status) => {
   if (kind === "whisper") { $("sttLog").textContent = status; return; }
   if (kind === "ollama-install") { $("ollamaLog").textContent = status; return; }
   if (kind === "update") { $("updateProgress").firstElementChild.style.width = `${Math.round(fraction * 100)}%`; $("updateBtn").textContent = `Downloading… ${Math.round(fraction * 100)}%`; return; }
+  if (kind === "voice") { $("voiceProgress").hidden = false; $("voiceProgress").firstElementChild.style.width = `${Math.round(fraction * 100)}%`; $("voiceState").textContent = `Downloading the voice (once): ${Math.round(fraction * 100)}%`; return; }
   const bar = $(kind === "ollama" ? "ollamaProgress" : "speechProgress");
   bar.firstElementChild.style.width = `${Math.round(Math.max(0, fraction) * 100)}%`;
   if (kind === "ollama" && status) $("ollamaLog").textContent = `${status}${fraction > 0 ? ` ${Math.round(fraction * 100)}%` : ""}`;
@@ -661,6 +539,7 @@ overlay.on("interview-ended", async file => {
   if (current === file && !md.includes("\n## Recap\n") && /^### \d+\.|\*\*Them:\*\*/m.test(md)) $("recapBtn").click();
 });
 overlay.on("settings-changed", s => { S = s; });
+overlay.on("go", name => go(name)); // the menu bar's "Start mock interview"
 overlay.on("fullscreen", on => document.body.classList.toggle("fullscreen", !!on));
 window.addEventListener("focus", () => { if (page === "interview") renderChecks(); });
 

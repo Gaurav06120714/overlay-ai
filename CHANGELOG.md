@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.9.0 (2026-12-04)
+
+- **Mock interviews with an interviewer who talks.** Paste the job description, pick 15, 30 or 45 minutes, a
+  Friendly, Normal or Tough interviewer and a voice (Maya or Daniel), and press **Start mock interview**. The
+  interview opens full screen and runs like a real one: introduction, your experience, the role, behavioral
+  questions and your questions for them, with follow-ups on what you said.
+- **Natural voices on your Mac.** The interviewer speaks with Kokoro, a voice model that runs on your Mac
+  (161 MB, downloaded once with **▶ Hear the voice**). Captions show every word.
+- **Answer out loud.** A 2-second pause or **Space** ends your answer; say "could you repeat that?" or press
+  **Repeat** any time. Stay quiet and the interviewer checks in.
+- **Full screen until it ends.** The Dock, menu bar and ⌘Tab are off during the interview, and leaving the
+  window is noted in the session.
+- When it ends, the session opens with the summary card and AI recap, as before.
+- **Retired:** the answer popup, auto-answer, hidden-from-screen-share, screenshots, keyboard shortcuts and the
+  browser extension. Overlay is now a practice tool.
+
+## overlayai.dev (2026-12-04, 1.9.0)
+
+- The site now describes Overlay as a mock interview app. The browser extension page redirects to What's new.
+
 ## 1.8.0 (2026-12-04)
 
 - **A summary after every call.** When an interview ends, the AI recap writes itself and the session opens with a
