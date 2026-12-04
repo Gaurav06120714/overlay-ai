@@ -13,6 +13,7 @@ import { StudyBuddy } from "@/components/StudyBuddy";
 import { OverlayLoader } from "@/components/OverlayLoader";
 import { apiFetch } from "@/utils/api";
 import { useAuthUserStatus } from "@/lib/useAuthUser";
+import { AppNotices } from "@/components/AppNotices";
 
 export default function AppLayout({
   children,
@@ -154,10 +155,10 @@ export default function AppLayout({
             <svg className="ico"><use href="#ic-settings"/></svg>
             Settings
           </Link>
-          <a href="mailto:hello@overlayai.dev" className="support-link" style={{ marginTop: 'auto', opacity: 0.7, fontSize: 13, display: 'flex', alignItems: 'center', gap: 12, padding: '10px 16px', color: 'var(--text)', textDecoration: 'none' }}>
+          <Link href="/help" className={`support-link${pathname === "/help" ? " active" : ""}`} style={{ marginTop: 'auto', opacity: pathname === "/help" ? 1 : 0.7, fontSize: 13, display: 'flex', alignItems: 'center', gap: 12, padding: '10px 16px', color: 'var(--text)', textDecoration: 'none' }}>
             <svg className="ico sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
-            Contact Support
-          </a>
+            Help &amp; feedback
+          </Link>
         </div>
         <div className="side-foot">
           {user.avatarUrl ? (
@@ -209,6 +210,7 @@ export default function AppLayout({
             else if (pathname === "/rewards") title = "Rewards";
             else if (pathname === "/gift") title = "Rewards"; // the page's own header says Gift coins
             else if (pathname === "/leaderboard") title = "Rewards";
+            else if (pathname === "/help") title = "Help & feedback";
 
             return (
               <>
@@ -234,6 +236,7 @@ export default function AppLayout({
 
         {/* CONTENT */}
         <div className="content">
+          <AppNotices />
           {children}
         </div>
       </div>
