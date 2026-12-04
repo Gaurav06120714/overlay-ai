@@ -223,6 +223,8 @@ svg.ico.sm{width:14px;height:14px}
 
 /* Grid Layouts */
 .grid{display:grid;gap:14px}
+/* Wide children (the 12-month heatmap) scroll inside their card instead of widening the page. */
+.grid>*{min-width:0}
 .g-3{grid-template-columns:1fr 1.3fr 1fr}
 .g-2{grid-template-columns:1.3fr 1fr}
 .panel{background:var(--card);border:1px solid var(--border);border-radius:var(--r);padding:18px}
