@@ -46,6 +46,8 @@ describe('sendReleaseMails', () => {
     expect(h.sendMail.mock.calls[0][0]).toMatchObject({ to: 'a@example.com', subject: RELEASE.subject });
     expect(h.sendMail.mock.calls[0][0].html).toContain(`Overlay ${RELEASE.id}`);
     expect(await sendReleaseMails()).toBe(0);
+    const { adminPrisma } = await import('../../lib/prisma');
+    expect(vi.mocked(adminPrisma.user.findMany).mock.calls[0][0]).toMatchObject({ where: { createdAt: { lt: new Date(RELEASE.releasedAt) } } });
     vi.useRealTimers();
   });
 

@@ -23,6 +23,8 @@ export const RELEASE = {
   id: '1.7.0',
   // Not before this day (UTC), so a release that follows the last one closely doesn't mean two mails in a day.
   sendFrom: '2026-12-04',
+  // When this release went live: people who signed up after it already had these items in their welcome mail.
+  releasedAt: '2026-12-03T18:16:00Z',
   subject: 'New in Overlay: practise on the web for free, your readiness score, a weekly progress mail',
   items: [
     '<b>Practise on the web with free AI.</b> Signed in, the Practise page on overlayai.dev grades your answers with no key to set up, and they show up on your <b>Interviews</b> page next to your Mac practice.',
@@ -188,7 +190,7 @@ const RELEASE_PER_DAY = 80;
 
 /**
  * Shortly after each deploy and daily: the RELEASE mail to everyone who hasn't had this release yet. People who
- * signed up in the last 3 days are skipped (their welcome mail already lists what's new). Never throws.
+ * signed up after the release went live are skipped (their welcome mail already lists what's new). Never throws.
  */
 export async function sendReleaseMails(): Promise<number> {
   let sent = 0;
@@ -198,7 +200,7 @@ export async function sendReleaseMails(): Promise<number> {
     const day = `mail3:release:day:${new Date().toISOString().slice(0, 10)}`;
     let used = Number(await redis.get(day)) || 0;
     const users = await adminPrisma.user.findMany({
-      where: { email: { not: null }, createdAt: { lt: new Date(Date.now() - 3 * 86400_000) } },
+      where: { email: { not: null }, createdAt: { lt: new Date(RELEASE.releasedAt) } },
       select: { id: true }, orderBy: { createdAt: 'asc' },
     });
     for (const u of users) {
