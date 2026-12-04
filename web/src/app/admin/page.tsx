@@ -233,7 +233,7 @@ const CSS = `
 .cc.gated { grid-template-columns: 1fr; }
 .cc *, .cc *::before, .cc *::after { box-sizing: border-box; }
 .cc h1, .cc h2, .cc h3 { color: var(--ink); }
-.cc a { color: var(--accent); }
+.cc a:not([class]) { color: var(--accent); }
 
 .cc-side { position: sticky; top: 0; height: 100dvh; background: var(--side); border-right: 1px solid var(--line); display: flex; flex-direction: column; overflow: hidden; z-index: 30; }
 .cc-brand { display: flex; align-items: center; gap: 10px; padding: 16px 14px 12px; font: 700 15px var(--font-display, inherit); white-space: nowrap; }
