@@ -3,8 +3,6 @@ import { Request } from 'express';
 import { adminPrisma } from '../lib/prisma';
 import logger from '../lib/logger';
 import { countryOf } from './telemetry';
-import { createMailTransport } from '../lib/mailTransport';
-import { env } from '../config/env';
 
 export function securityEvent(kind: string, userId: string | null, req: Request | null, details: Record<string, unknown> = {}, severity: 'info' | 'warning' | 'critical' = 'info'): void {
   try {
@@ -23,7 +21,8 @@ const deviceClass = (ua: string) => `${/Mac|Macintosh/.test(ua) ? 'mac' : /Windo
  *  • new network AND new kind of device compared with the last 20 sign-ins,
  *  • a country never seen for this account,
  *  • one IP signing in to many different accounts in 24 h (account farming / abuse).
- * Returns the reasons (empty = looks normal). Never throws.
+ * Returns the reasons (empty = looks normal). Never throws. Flagged sign-ins go to admin → Security only: the person
+ * already gets the designed "You signed in to Overlay" mail for every sign-in (lifecycleMail.service).
  */
 export async function inspectLogin(userId: string, req: Request): Promise<string[]> {
   try {
@@ -31,10 +30,9 @@ export async function inspectLogin(userId: string, req: Request): Promise<string
     const ua = String(req.headers['user-agent'] || '');
     const country = countryOf(req);
     const since = new Date(Date.now() - 24 * 3600_000);
-    const [prev, sameIpAccounts, u] = await Promise.all([
+    const [prev, sameIpAccounts] = await Promise.all([
       adminPrisma.auditLog.findMany({ where: { userId, action: 'login' }, orderBy: { createdAt: 'desc' }, skip: 1, take: 20, select: { ip: true, metadata: true } }),
       ip ? adminPrisma.auditLog.findMany({ where: { ip, action: 'login', createdAt: { gte: since } }, distinct: ['userId'], select: { userId: true } }) : Promise.resolve([]),
-      adminPrisma.user.findUnique({ where: { id: userId }, select: { email: true, displayName: true, country: true } }),
     ]);
     const reasons: string[] = [];
     if (prev.length >= 2) {
@@ -45,21 +43,10 @@ export async function inspectLogin(userId: string, req: Request): Promise<string
       if (country && countries.size && !countries.has(country)) reasons.push(`new country (${country})`);
     }
     if (sameIpAccounts.length >= 5) reasons.push(`${sameIpAccounts.length} accounts signed in from this IP in 24 h`);
-    if (reasons.length) {
-      securityEvent('suspicious_login', userId, req, { reasons, country }, sameIpAccounts.length >= 5 ? 'critical' : 'warning');
-      void alertOwner(u?.email ?? null, u?.displayName ?? null, reasons, ip);
-    }
+    if (reasons.length) securityEvent('suspicious_login', userId, req, { reasons, country }, sameIpAccounts.length >= 5 ? 'critical' : 'warning');
     return reasons;
   } catch (err) {
     logger.warn({ err }, 'login inspection failed');
     return [];
   }
-}
-
-async function alertOwner(email: string | null, name: string | null, reasons: string[], ip: string | null): Promise<void> {
-  const t = createMailTransport();
-  if (!t || !email) return;
-  const text = `Hi ${name || 'there'},\n\nWe noticed a sign-in to your Overlay account that looks different from usual (${reasons.join('; ')}${ip ? `, IP ${ip}` : ''}).\n\nIf this was you, you can ignore this email. If not, sign out everywhere from Settings → Signed-in apps and devices, and reply to this email.\n\nOverlay`;
-  await t.sendMail({ from: env.MAIL_FROM || 'Overlay <hello@overlayai.dev>', to: email, subject: 'Unusual sign-in to your Overlay account', text, html: text.replace(/\n/g, '<br>') })
-    .catch((err: unknown) => logger.warn({ err }, 'suspicious-login mail failed'));
 }

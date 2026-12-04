@@ -2,3 +2,5 @@ node_modules/
 dist/
 release/
 .env
+# Local Redis snapshots
+dump.rdb

@@ -1,6 +1,6 @@
 "use client";
 
-// admin.overlayai.dev — the Overlay control centre. A shell (sidebar, sign-in + 2FA gates, theme) around
+// admin.overlayai.dev — the Overlay control centre. A shell (sidebar, sign-in + 2FA gates) around
 // sections that each call permission-checked /api/admin endpoints. Nothing here grants access: the server
 // decides who can see and change what (RBAC in server/src/console/rbac.ts); the sidebar only hides what
 // your role can't open.
@@ -53,7 +53,6 @@ function Shell() {
   const [section, setSection] = useState("overview");
   const [collapsed, setCollapsed] = useState(false);
   const [mobileNav, setMobileNav] = useState(false);
-  const [theme, setTheme] = useState<"dark" | "light">("dark");
   const [openUser, setOpenUser] = useState<string | null>(null);
   const [maint, setMaint] = useState<{ enabled: boolean; mode: string } | null>(null);
   const [search, setSearch] = useState("");
@@ -74,7 +73,6 @@ function Shell() {
   useEffect(() => {
     loadMe();
     try {
-      const t = localStorage.getItem("cc-theme"); if (t === "light" || t === "dark") setTheme(t);
       setCollapsed(localStorage.getItem("cc-collapsed") === "1");
     } catch { /* private mode */ }
     const onHash = () => { const h = readHash(); if (h) setSection(h.split("/")[0]); };
@@ -94,7 +92,6 @@ function Shell() {
 
   const go = (id: string) => { setSection(id); setMobileNav(false); history.replaceState(null, "", `#${id}`); window.scrollTo({ top: 0 }); };
   const onUser = useCallback((id: string) => setOpenUser(id), []);
-  const toggleTheme = () => { const t = theme === "dark" ? "light" : "dark"; setTheme(t); try { localStorage.setItem("cc-theme", t); } catch { /* */ } };
   const toggleCollapse = () => { setCollapsed(!collapsed); try { localStorage.setItem("cc-collapsed", collapsed ? "0" : "1"); } catch { /* */ } };
 
   const loginHref = typeof window !== "undefined" && location.hostname.startsWith("admin.")
@@ -146,7 +143,7 @@ function Shell() {
   }
 
   return (
-    <div className={`cc ${collapsed ? "collapsed" : ""} ${gate !== "ok" ? "gated" : ""}`} data-theme={theme}>
+    <div className={`cc ${collapsed ? "collapsed" : ""} ${gate !== "ok" ? "gated" : ""}`}>
       <UiProvider>
       {gate === "ok" && me && (
         <>
@@ -171,7 +168,6 @@ function Shell() {
               ))}
             </nav>
             <div className="cc-me">
-              <button className="cc-link" onClick={toggleTheme} title="Theme"><i aria-hidden="true">{theme === "dark" ? "☾" : "☀"}</i><span className="cc-hide">{theme === "dark" ? "Dark" : "Light"} theme</span></button>
               <div className="cc-hide cc-who"><b>{me.email}</b><small>{ROLE_LABEL[me.role] ?? me.role}{me.twoFactor.enabled ? " · 2FA on" : ""}</small></div>
             </div>
           </aside>
@@ -212,16 +208,9 @@ function KeyNav({ onSlash }: { onSlash: () => void }) {
 }
 
 const CSS = `
+/* Light only, like the rest of overlayai.dev. */
 .cc {
-  --bg: #0B0D12; --side: #0E1117; --card: #13161D; --raised: #1A1E27; --hover: #1F2430; --line: #232835; --line-2: #2E3443;
-  --ink: #E8EAF0; --ink-2: #B4BAC7; --muted: #8B93A3; --faint: #646C7C; --accent: #6E8BFF; --on-accent: #0B0D12;
-  --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b; --s6: #0aac23; --s7: #9887ef; --s8: #eb6263; --neutral: #4A5163;
-  --good: #3DD68C; --good-bg: rgba(61,214,140,.12); --warn: #F5B544; --warn-bg: rgba(245,181,68,.12); --bad: #F2666A; --bad-bg: rgba(242,102,106,.13);
-  --info: #8EA4FF; --info-bg: rgba(110,139,255,.14);
   --border: var(--line); --border-2: var(--line-2); --paper: var(--bg); --brand: var(--accent);
-  color-scheme: dark;
-}
-.cc[data-theme="light"] {
   --bg: #F6F7F9; --side: #FFFFFF; --card: #FFFFFF; --raised: #F0F2F5; --hover: #EBEEF3; --line: #E3E6EC; --line-2: #D3D8E0;
   --ink: #12151C; --ink-2: #3A4150; --muted: #5B6170; --faint: #808797; --accent: #2B45D4; --on-accent: #fff;
   --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s5: #ee7fac; --s6: #008a17; --s7: #6a4ce2; --s8: #ec4647; --neutral: #C5CAD3;
