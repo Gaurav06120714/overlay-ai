@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.0.2 (2026-12-04)
+
+- The update bar is simpler: after an update it says which version you're on, without a link to a release page.
+
 ## 2.0.1 (2026-12-04)
 
 - **Week plans name the question.** Tasks say which question to redo by its words, such as "the question

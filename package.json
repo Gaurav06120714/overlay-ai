@@ -1,7 +1,7 @@
 {
   "name": "overlay-ai",
   "productName": "Overlay",
-  "version": "2.0.1",
+  "version": "2.0.2",
   "author": "Gaurav",
   "description": "Full-screen AI mock interviews with a spoken interview panel, an honest review and a week plan. Free local AI with Ollama, whisper.cpp and Kokoro.",
   "license": "SEE LICENSE IN LICENSE",
