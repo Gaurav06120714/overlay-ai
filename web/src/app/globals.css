@@ -855,7 +855,9 @@ html[data-theme="dark"] .gh svg { fill: #fff; }
 .send-btn:hover:not(:disabled) { background: var(--accent-2); }
 .send-btn:disabled { opacity: 0.5; cursor: not-allowed; }
 
-.members-panel { width: 240px; flex: none; border-left: 1px solid var(--border); background: var(--card); display: flex; flex-direction: column; }
+/* A drawer on the right of the room, opened with the Members button (it used to sit under the chat). */
+.members-panel { width: 260px; position: absolute; right: 0; top: 0; bottom: 0; z-index: 10; background: var(--card); display: flex; flex-direction: column; border-left: 1px solid var(--border); box-shadow: -4px 0 24px rgba(0,0,0,0.08); transform: translateX(100%); visibility: hidden; transition: transform .3s cubic-bezier(0.16, 1, 0.3, 1), visibility 0s .3s; }
+.members-panel.open { transform: translateX(0); visibility: visible; transition: transform .3s cubic-bezier(0.16, 1, 0.3, 1); }
 .members-header { padding: 16px; border-bottom: 1px solid var(--border); font-size: 14px; font-weight: 700; color: var(--ink-2); text-transform: uppercase; letter-spacing: 0.05em; }
 .members-list { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 4px; }
 .member-item { display: flex; align-items: center; gap: 10px; padding: 8px; border-radius: 8px; transition: 0.15s; }
@@ -868,11 +870,6 @@ html[data-theme="dark"] .gh svg { fill: #fff; }
 .member-name { font-size: 13.5px; font-weight: 600; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .member-role { font-size: 11px; color: var(--muted); text-transform: uppercase; font-weight: 700; margin-top: 2px; }
 .owner-badge { color: var(--amber); }
-
-@media (max-width: 860px) {
-  .members-panel { position: absolute; right: 0; top: 0; bottom: 0; z-index: 10; transform: translateX(100%); transition: 0.3s cubic-bezier(0.16, 1, 0.3, 1); border-left: none; box-shadow: -4px 0 24px rgba(0,0,0,0.1); }
-  .members-panel.open { transform: translateX(0); }
-}
 
 @media (max-width: 640px) {
   .study-rooms { position: relative; }

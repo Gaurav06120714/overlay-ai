@@ -65,7 +65,7 @@ export class PlatformController {
       }
 
       if (!isValid) {
-        res.status(400).json({ error: 'Could not find a valid profile for this username on the selected platform.' });
+        res.status(400).json({ error: `No ${PLATFORM_LABELS[platform] || platform} profile found for "${username}". Check the spelling in your profile link.` });
         return;
       }
 

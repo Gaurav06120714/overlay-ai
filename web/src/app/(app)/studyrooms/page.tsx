@@ -78,6 +78,13 @@ export default function StudyRoomsPage() {
   const [voiceConnecting, setVoiceConnecting] = useState(false);
   const { error: setToast } = useToast();
   const [showLeaveConfirm, setShowLeaveConfirm] = useState(false);
+  // The invite popup: shown right after creating a room, and from the Invite button.
+  const [inviteRoom, setInviteRoom] = useState<ApiRoom | null>(null);
+  const [copied, setCopied] = useState<"" | "code" | "message">("");
+  async function copy(text: string, what: "code" | "message") {
+    try { await navigator.clipboard.writeText(text); setCopied(what); setTimeout(() => setCopied(""), 1800); }
+    catch { setToast("Couldn't copy. Select the code and copy it."); }
+  }
 
   const chatEndRef = useRef<HTMLDivElement>(null);
   const chatScrollRef = useRef<HTMLDivElement>(null);
@@ -316,6 +323,7 @@ export default function StudyRoomsPage() {
       setShowCreate(false);
       setCreateData({ name: "", description: "", pinnedUrl: "" });
       selectRoom(r);
+      setInviteRoom(r);
     } catch (err: any) {
       setToast(err.message || "Failed to create room");
     }
@@ -437,7 +445,11 @@ export default function StudyRoomsPage() {
                 </LiveKitRoom>
               )}
 
-              <button className="btn-outline" onClick={() => setShowMembers(!showMembers)}>
+              <button className="btn-outline" onClick={() => setInviteRoom(activeRoom)}>
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="22" y1="11" x2="16" y2="11"/></svg>
+                Invite
+              </button>
+              <button className="btn-outline" onClick={() => setShowMembers(!showMembers)} aria-expanded={showMembers}>
                 <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
                 Members
               </button>
@@ -623,7 +635,11 @@ export default function StudyRoomsPage() {
               Members — {activeRoom.members?.length || 0}
             </div>
             <div className="members-list">
-              <div style={{ padding: '8px', fontSize: 12, color: 'var(--muted)', fontWeight: 600 }}>Invite Code: <strong style={{color:'var(--ink)'}}>{activeRoom.joinCode}</strong></div>
+              <button type="button" onClick={() => setInviteRoom(activeRoom)} title="Show and copy the invite code"
+                style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px', fontSize: 12, color: 'var(--muted)', fontWeight: 600, background: 'none', border: '1px dashed var(--border-2)', borderRadius: 8, cursor: 'pointer', fontFamily: 'inherit', marginBottom: 6 }}>
+                <span>Invite code: <strong style={{ color: 'var(--ink)', letterSpacing: 1 }}>{activeRoom.joinCode}</strong></span>
+                <span style={{ color: 'var(--accent)' }}>Copy</span>
+              </button>
               
               {activeRoom.members?.map(m => (
                 <div key={m.id} className="member-item">
@@ -701,6 +717,35 @@ export default function StudyRoomsPage() {
               <button type="submit" style={{ padding: '10px 16px', background: 'var(--accent)', border: 'none', borderRadius: 8, cursor: 'pointer', color: '#fff', fontWeight: 600 }}>Join Room</button>
             </div>
           </form>
+        </div>
+      )}
+
+      {/* INVITE MODAL */}
+      {inviteRoom && (
+        <div onClick={() => setInviteRoom(null)} onKeyDown={e => { if (e.key === "Escape") setInviteRoom(null); }}
+          style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', zIndex: 100, display: 'grid', placeItems: 'center', padding: 20 }}>
+          <div role="dialog" aria-modal="true" aria-labelledby="invite-title" onClick={e => e.stopPropagation()}
+            style={{ background: 'var(--card)', padding: 24, borderRadius: 16, width: '100%', maxWidth: 380, boxShadow: '0 10px 40px rgba(0,0,0,0.2)', textAlign: 'center' }}>
+            <h2 id="invite-title" style={{ fontSize: 20, marginBottom: 4 }}>Invite people to {inviteRoom.name}</h2>
+            <p style={{ fontSize: 14, color: 'var(--muted)', marginBottom: 18 }}>They open Study Rooms, choose Join and enter this code.</p>
+            <div style={{ fontFamily: 'var(--mono)', fontSize: 34, fontWeight: 800, letterSpacing: 8, padding: '14px 0', border: '1px dashed var(--border-2)', borderRadius: 12, background: 'var(--paper)', userSelect: 'all' }}>
+              {inviteRoom.joinCode}
+            </div>
+            <div style={{ display: 'grid', gap: 10, marginTop: 18 }}>
+              <button type="button" autoFocus onClick={() => copy(inviteRoom.joinCode, "code")}
+                style={{ padding: '12px 16px', background: 'var(--accent)', border: 'none', borderRadius: 10, cursor: 'pointer', color: '#fff', fontWeight: 700, fontSize: 15, fontFamily: 'inherit' }}>
+                {copied === "code" ? "Copied ✓" : "Copy code"}
+              </button>
+              <button type="button" onClick={() => copy(`Join my study room "${inviteRoom.name}" on Overlay: open https://overlayai.dev/studyrooms, choose Join and enter ${inviteRoom.joinCode}`, "message")}
+                style={{ padding: '11px 16px', background: 'transparent', border: '1px solid var(--border-2)', borderRadius: 10, cursor: 'pointer', color: 'var(--ink)', fontWeight: 600, fontSize: 14, fontFamily: 'inherit' }}>
+                {copied === "message" ? "Copied ✓" : "Copy invite message"}
+              </button>
+              <button type="button" onClick={() => setInviteRoom(null)}
+                style={{ padding: '8px', background: 'none', border: 'none', cursor: 'pointer', color: 'var(--muted)', fontWeight: 600, fontSize: 14, fontFamily: 'inherit' }}>
+                Done
+              </button>
+            </div>
+          </div>
         </div>
       )}
 

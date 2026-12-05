@@ -14,6 +14,13 @@ interface ExistingConnection {
   tokenStatus: string;
 }
 
+/** The username from what was typed: "@name", "name" or a pasted profile link such as leetcode.com/u/name/. */
+function handleOf(typed: string): string {
+  const t = typed.trim().replace(/^@/, '');
+  const m = t.match(/^(?:https?:\/\/)?(?:www\.)?(?:leetcode\.com\/(?:u\/)?|codeforces\.com\/profile\/|codechef\.com\/users\/|hackerrank\.com\/(?:profile\/)?)([^/?#\s]+)/i);
+  return m ? decodeURIComponent(m[1]) : t;
+}
+
 export default function ConnectPage() {
   const router = useRouter();
   
@@ -33,6 +40,8 @@ export default function ConnectPage() {
 
   const [existingConnections, setExistingConnections] = useState<ExistingConnection[]>([]);
   const [isLoadingConnections, setIsLoadingConnections] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -49,28 +58,24 @@ export default function ConnectPage() {
 
   const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api';
 
-  // Load existing connections on mount
-  useEffect(() => {
-    const fetchConnections = async () => {
-      try {
-        const res = await apiFetch(`${API_URL}/platforms`, {
-          credentials: 'include'
-        });
+  // The connected platforms, from the server. If this fails we say so, instead of showing every
+  // platform as unconnected (which invited people to "connect" ones they already had).
+  const fetchConnections = async () => {
+    try {
+      const res = await apiFetch(`${API_URL}/platforms`, { credentials: 'include' });
+      if (!res.ok) throw new Error(String(res.status));
+      const data = await res.json();
+      setExistingConnections(data.connections || data || []);
+      setLoadFailed(false);
+    } catch (err) {
+      console.error('Failed to load existing connections', err);
+      setLoadFailed(true);
+    } finally {
+      setIsLoadingConnections(false);
+    }
+  };
 
-        if (res.ok) {
-          const data = await res.json();
-          const connections: ExistingConnection[] = data.connections || data || [];
-          setExistingConnections(connections);
-        }
-      } catch (err) {
-        console.error('Failed to load existing connections', err);
-      } finally {
-        setIsLoadingConnections(false);
-      }
-    };
-
-    fetchConnections();
-  }, [router, API_URL]);
+  useEffect(() => { fetchConnections(); }, [API_URL]);
 
   const connectedPlatformIds = new Set(existingConnections.map(c => c.platform));
 
@@ -97,56 +102,56 @@ export default function ConnectPage() {
       return;
     }
 
-    // Validate all selected platforms have a username
+    // Check every username first, and say which one is wrong under its own box.
+    const handles: Record<string, string> = {};
+    const problems: Record<string, string> = {};
     for (const platformId of selectedPlatforms) {
-      if (!usernames[platformId]?.trim()) {
-        const name = platforms.find(p => p.id === platformId)?.name;
-        setError(`Please enter your ${name} username.`);
-        return;
-      }
+      const handle = handleOf(usernames[platformId] ?? '');
+      if (!handle) problems[platformId] = 'Enter your username.';
+      else if (/\s/.test(handle)) problems[platformId] = 'Usernames have no spaces. Copy it from your profile link.';
+      else handles[platformId] = handle;
     }
+    setFieldErrors(problems);
+    if (Object.keys(problems).length) { setError(''); return; }
 
-    try {
-      setIsSubmitting(true);
-      setError('');
-      setSuccess('');
+    setIsSubmitting(true);
+    setError('');
+    setSuccess('');
 
-      const results = [];
-
-      for (const platform of selectedPlatforms) {
+    // Connect each platform on its own: one wrong username no longer stops the others.
+    const connected: string[] = [];
+    const failed: Record<string, string> = {};
+    for (const platform of selectedPlatforms) {
+      try {
         const res = await apiFetch(`${API_URL}/platforms/connect`, {
           method: 'POST',
           credentials: 'include',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            platform,
-            username: usernames[platform].trim(),
-            sessionToken: sessionTokens[platform].trim() || undefined
-          })
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ platform, username: handles[platform], sessionToken: sessionTokens[platform].trim() || undefined }),
         });
-
         if (!res.ok) {
-          const data = await res.json();
-          throw new Error(data.error || `Failed to connect ${platform}`);
-        }
-
-        results.push(platform);
+          const data = await res.json().catch(() => ({}));
+          failed[platform] = data.error || 'Could not connect. Try again.';
+        } else connected.push(platform);
+      } catch {
+        failed[platform] = 'Could not reach the server. Try again.';
       }
-
-      if (results.length > 0) track("connect_platform"); // funnel: user connected a platform
-      setSuccess(`Connected ${results.length} platform${results.length > 1 ? 's' : ''}! Redirecting to dashboard...`);
-
-      setTimeout(() => {
-        router.push('/dashboard');
-      }, 1500);
-
-    } catch (err: any) {
-      setError(err.message);
-    } finally {
-      setIsSubmitting(false);
     }
+
+    await fetchConnections();
+    setSelectedPlatforms(new Set(Object.keys(failed)));
+    setFieldErrors(failed);
+    setIsSubmitting(false);
+
+    const names = (ids: string[]) => ids.map(id => platforms.find(p => p.id === id)?.name ?? id).join(', ');
+    if (connected.length) track("connect_platform"); // funnel: user connected a platform
+    if (Object.keys(failed).length) {
+      if (connected.length) setSuccess(`Connected ${names(connected)}.`);
+      setError(`${names(Object.keys(failed))} didn't connect. Fix the username below and try again.`);
+      return;
+    }
+    setSuccess(`Connected ${names(connected)}! Taking you to your dashboard...`);
+    setTimeout(() => router.push('/dashboard'), 1500);
   };
 
   const handleDisconnect = async (platform: string) => {
@@ -182,6 +187,16 @@ export default function ConnectPage() {
       <p style={{ color: 'var(--muted)', fontSize: 15, marginBottom: 24 }}>
         Link your competitive-programming profiles. We pull your public stats instantly — no passwords needed.
       </p>
+
+      {loadFailed && (
+        <div className="panel" role="alert" style={{ marginBottom: 24, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+          <span style={{ fontSize: 14 }}>Couldn&apos;t load the platforms you&apos;ve already connected.</span>
+          <button type="button" onClick={() => { setIsLoadingConnections(true); fetchConnections(); }}
+            style={{ padding: '8px 14px', fontSize: 13, fontWeight: 600, fontFamily: 'inherit', border: '1px solid var(--border-2)', borderRadius: 8, background: 'var(--card)', cursor: 'pointer' }}>
+            Try again
+          </button>
+        </div>
+      )}
 
       {/* ─── EXISTING CONNECTIONS ─── */}
       {existingConnections.length > 0 && (
@@ -252,7 +267,7 @@ export default function ConnectPage() {
       )}
 
       {/* ─── ADD NEW CONNECTIONS ─── */}
-      {unconnectedPlatforms.length > 0 ? (
+      {loadFailed ? null : unconnectedPlatforms.length > 0 ? (
         <div className="panel">
           <h2 className="h" style={{ marginBottom: 16 }}>
             {existingConnections.length > 0 ? 'Add more platforms' : 'Select platforms to connect'}
@@ -293,8 +308,21 @@ export default function ConnectPage() {
                     placeholder="e.g. yourhandle"
                     autoComplete="off" 
                     value={usernames[p.id]}
-                    onChange={(e) => setUsernames(prev => ({ ...prev, [p.id]: e.target.value }))}
+                    aria-invalid={!!fieldErrors[p.id]}
+                    aria-describedby={fieldErrors[p.id] ? `err-${p.id}` : undefined}
+                    onChange={(e) => {
+                      setUsernames(prev => ({ ...prev, [p.id]: e.target.value }));
+                      setFieldErrors(prev => { const { [p.id]: _, ...rest } = prev; return rest; });
+                    }}
                   />
+                </div>
+                {fieldErrors[p.id] && (
+                  <div id={`err-${p.id}`} role="alert" style={{ marginTop: 8, fontSize: 13, fontWeight: 600, color: '#B42318' }}>
+                    {fieldErrors[p.id]}
+                  </div>
+                )}
+                <div style={{ fontSize: 12, color: 'var(--faint)', marginTop: 6 }}>
+                  The name in your profile link, {p.url.replace('…', 'yourname')}. You can paste the whole link.
                 </div>
 
                 {p.id === 'leetcode' && (
