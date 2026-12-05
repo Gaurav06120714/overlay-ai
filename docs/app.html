@@ -49,6 +49,8 @@
   .question { font: 650 21px/1.35 var(--display); margin: 6px 0 12px; }
   .score { font: 800 44px/1 var(--display); color: var(--accent-deep); }
   .hist { display: grid; gap: 8px; margin-top: 8px; } .hist div { display: flex; gap: 10px; font-size: 14.5px; border-top: 1px solid var(--line); padding-top: 8px; } .hist b { min-width: 46px; } .hist span { color: var(--ink-2); }
+  .own { margin-top: 16px; border-top: 1px solid var(--line); padding-top: 12px; } .own summary { cursor: pointer; font-weight: 600; } .own textarea.t { min-height: 100px; }
+  .sum { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 4px; } .sum .chip2 { border: 1px solid var(--line-2); border-radius: 10px; padding: 8px 12px; background: #fff; font: 500 14px var(--body); color: var(--ink); cursor: pointer; text-align: left; } .sum .chip2 b { display: block; font: 700 18px var(--display); } .sum .chip2:hover { border-color: var(--accent); } .sum .chip2.static { cursor: default; } .sum .chip2.static:hover { border-color: var(--line-2); }
   .console { background: #12151C; color: #E9ECF2; border-radius: 10px; padding: 12px 14px; font: 13px/1.55 var(--mono); white-space: pre-wrap; min-height: 80px; max-height: 280px; overflow: auto; }
   .pass { color: #7EE2A8; } .fail { color: #FF8F85; }
   .week { border-top: 1px solid var(--line); padding: 12px 0; } .week:first-of-type { border-top: 0; }
@@ -110,6 +112,7 @@
         <label class="f">Language you code in
           <select class="t" id="lang"><option>Python</option><option>JavaScript</option><option>Java</option><option>C++</option></select>
         </label>
+        <label class="f">Job description (optional) <textarea class="t" id="jd" rows="4" placeholder="Paste the job posting: questions and plans follow what it asks for"></textarea></label>
       </div>
       <div class="card">
         <h2>Your resume</h2>
@@ -133,12 +136,18 @@
       <div id="qBox" hidden>
         <p class="question" id="question"></p>
         <textarea class="t" id="answer" placeholder="Type your answer, or press Speak and answer out loud"></textarea>
-        <div class="row"><button class="b" id="speak">🎙 Speak</button><button class="b" id="hint">💡 Hint</button><button class="b p" id="grade">Grade my answer</button><span class="muted" id="ivState"></span></div>
+        <div class="row"><button class="b" id="speak">🎙 Speak</button><button class="b" id="ivHint">💡 Hint</button><button class="b p" id="grade">Grade my answer</button><button class="b" id="ivRetry" hidden>↺ Try again</button><span class="muted" id="ivState"></span></div>
         <div class="out md" id="hintBox" hidden></div>
       </div>
       <div class="out md" id="feedback"></div>
+      <details class="own" id="ownBox">
+        <summary>Practise your own questions</summary>
+        <p class="muted">Paste questions, one per line. They're asked first, in order.</p>
+        <textarea class="t" id="ownQuestions" placeholder="Tell me about yourself&#10;Why do you want to join us?"></textarea>
+        <div class="row"><button class="b" id="ownStart">Practise these</button><span class="muted" id="ownState"></span></div>
+      </details>
     </div>
-    <div class="card"><h2>Your answers</h2><div class="hist" id="ivHist"><p class="muted">Nothing yet.</p></div></div>
+    <div class="card"><h2>Your answers</h2><div id="ivSum"></div><div class="hist" id="ivHist"><p class="muted">Nothing yet.</p></div></div>
   </section>
 
   <!-- coding -->
@@ -176,6 +185,6 @@
 </main>
 
 <footer><div class="bar"><span>© 2026 Gaurav. All rights reserved.</span><span class="end"><a href="/">Home</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/faq">FAQ</a></span></div></footer>
-<script src="/app.js?v=4"></script>
+<script src="/app.js?v=5"></script>
 </body>
 </html>

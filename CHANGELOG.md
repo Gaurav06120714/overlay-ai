@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.0.4 (2026-12-05)
+
+- **Progress by interview type.** Your progress shows how many answers you've given in each type and,
+  after six, whether your scores are going up or down. It names your weakest type, and clicking any type
+  starts practising it.
+- **Updates on shared Wi-Fi.** On a college or office network, GitHub's limit on update checks is shared by
+  everyone, so Overlay could miss new versions. It now falls back to the release page, which has no limit.
+
 ## 2.0.3 (2026-12-05)
 
 - **System design and HR rounds.** Practice has two new kinds of questions: system design (a URL

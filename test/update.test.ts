@@ -4,7 +4,7 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { isNewer, currentBundle, installFromDmg, removeOldBundle, latestRelease } from "../electron/update";
+import { isNewer, currentBundle, installFromDmg, removeOldBundle, latestRelease, latestFromPage } from "../electron/update";
 
 test("version comparison", () => {
   assert.equal(isNewer("1.4.0", "1.3.1"), true);
@@ -28,6 +28,14 @@ test("live: GitHub reports the latest release with its DMG", async t => {
   assert.match(rel.version, /^\d+\.\d+\.\d+$/);
   assert.match(rel.dmg, /^https:\/\/github\.com\/.+\/Overlay\.dmg$/);
   assert.ok(rel.size > 50_000_000, "the DMG is the real app, not a stub");
+});
+
+test("live: without the API (rate-limited network) the release page still finds the latest DMG", async t => {
+  const rel = await latestFromPage().catch(() => null);
+  if (!rel) return t.skip("GitHub not reachable");
+  assert.match(rel.version, /^\d+\.\d+\.\d+$/);
+  assert.match(rel.dmg, /\/releases\/download\/v[\d.]+\/Overlay\.dmg$/);
+  assert.ok(rel.size > 50_000_000, "the size comes from the real download");
 });
 
 // Installs the freshly built DMG over a fake "installed" app in a temp folder: never touches /Applications.

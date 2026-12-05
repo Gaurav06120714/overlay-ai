@@ -72,7 +72,8 @@
   const ctx = () => {
     const p = D.profile;
     return [`Target role: ${p.role || "software engineer"}${p.company ? ` at ${p.company}` : ""}.`, `Level: ${p.level}. Preferred language: ${p.lang}.`,
-      p.resume ? `Candidate's resume:\n${p.resume.slice(0, RESUME_MAX)}` : "No resume given."].join("\n");
+      p.resume ? `Candidate's resume:\n${p.resume.slice(0, RESUME_MAX)}` : "No resume given.",
+      p.jd ? `Job description (ask about what it looks for):\n${p.jd.slice(0, 6000)}` : ""].filter(Boolean).join("\n");
   };
 
   // ---------------- status + tabs ----------------
@@ -82,6 +83,7 @@
     $("status").innerHTML = [
       acct?.server ? `<span class="chip ok">Signed in as ${esc(acct.name || acct.email)} · free AI on</span>` : `<span class="chip warn">Not signed in</span>`,
       D.profile.resume ? `<span class="chip ok">Resume: ${D.profile.resume.split(/\s+/).length} words</span>` : `<span class="chip warn">No resume yet</span>`,
+      D.profile.jd ? `<span class="chip ok">Job description added</span>` : "",
     ].join("");
   }
   function tab(name) {
@@ -94,11 +96,11 @@
   // ---------------- profile ----------------
   function loadProfile() {
     const p = D.profile;
-    $("role").value = p.role; $("company").value = p.company; $("level").value = p.level; $("lang").value = p.lang; $("resume").value = p.resume;
+    $("role").value = p.role; $("company").value = p.company; $("level").value = p.level; $("lang").value = p.lang; $("resume").value = p.resume; $("jd").value = p.jd || "";
     $("resumeInfo").textContent = p.resume ? `${p.resume.split(/\s+/).length} words saved.` : "";
   }
   $("saveProfile").onclick = () => {
-    D.profile = { role: $("role").value.trim(), company: $("company").value.trim(), level: $("level").value, lang: $("lang").value, resume: $("resume").value.trim() };
+    D.profile = { role: $("role").value.trim(), company: $("company").value.trim(), level: $("level").value, lang: $("lang").value, resume: $("resume").value.trim(), jd: $("jd").value.trim() };
     save(); status(); $("profileState").textContent = "Saved."; setTimeout(() => ($("profileState").textContent = ""), 2000);
   };
   $("resumeFile").onchange = async e => {
@@ -128,31 +130,46 @@
     hr: "Ask an HR-round question: why this company and role, strengths and weaknesses, salary expectations, notice period, relocation, or a gap or switch in their resume.",
   };
   let current = null;
+  let own = []; // your own questions, asked before the AI's
+  const showQ = q => { $("question").textContent = q; if ($("speakQ").checked && "speechSynthesis" in window) speechSynthesis.speak(new SpeechSynthesisUtterance(q)); };
+  const freshRound = () => { $("ivState").textContent = ""; $("feedback").innerHTML = ""; $("hintBox").hidden = true; $("ivRetry").hidden = true; $("qBox").hidden = false; $("answer").value = ""; };
   $("nextQ").onclick = async () => {
     const type = $("ivType").value;
-    $("nextQ").disabled = true; $("ivState").textContent = ""; $("feedback").innerHTML = ""; $("hintBox").hidden = true; $("qBox").hidden = false; $("question").textContent = "Thinking of a question…"; $("answer").value = "";
+    freshRound();
+    if (own.length) {
+      current = { q: own.shift(), type, t0: Date.now() };
+      $("ivState").textContent = own.length ? `Your question · ${own.length} more after this` : "Your last question; then the AI asks.";
+      return showQ(current.q);
+    }
+    $("nextQ").disabled = true; $("question").textContent = "Thinking of a question…";
     try {
       const asked = D.interviews.slice(-12).map(x => `- ${x.q}`).join("\n") || "(none)";
       const q = (await ai(`${ctx()}\n\nQuestions already asked (don't repeat):\n${asked}\n\nAsk the next question.`, {
         system: `You are a friendly but rigorous interviewer. ${FOCUS[type]} Tailor it to the candidate's resume and target role. Ask exactly one question in one or two sentences. Reply with the question only.`,
       })).trim().replace(/^"|"$/g, "");
       current = { q, type, t0: Date.now() };
-      $("question").textContent = q;
-      if ($("speakQ").checked && "speechSynthesis" in window) speechSynthesis.speak(new SpeechSynthesisUtterance(q));
+      showQ(q);
     } catch (e) { $("question").innerHTML = `<span class="err">${esc(e.message)}</span>`; }
     $("nextQ").disabled = false;
   };
   // Stuck: what a strong answer covers, without writing it for them.
-  $("hint").onclick = async () => {
+  $("ivHint").onclick = async () => {
     if (!current) return;
-    $("hint").disabled = true; $("hintBox").hidden = false; $("hintBox").innerHTML = `<p class="muted">Thinking of a hint…</p>`;
+    $("ivHint").disabled = true; $("hintBox").hidden = false; $("hintBox").innerHTML = `<p class="muted">Thinking of a hint…</p>`;
     try {
       await ai(`${ctx()}\n\nQuestion: ${current.q}`, {
         system: "You are an interview coach. The candidate is stuck. Give a hint, not the answer: 3 short bullet points on what a strong answer covers and in what order, which experience from their resume to use for a story question, or the key idea (no code) for a technical one. Only facts from the resume. Under 70 words.",
         onText: t => ($("hintBox").innerHTML = md(t)),
       });
     } catch (e) { $("hintBox").innerHTML = `<span class="err">${esc(e.message)}</span>`; }
-    $("hint").disabled = false;
+    $("ivHint").disabled = false;
+  };
+  // Same question again after the feedback, to see the new score.
+  $("ivRetry").onclick = () => { if (!current) return; current = { ...current, t0: Date.now() }; freshRound(); showQ(current.q); $("answer").focus(); };
+  $("ownStart").onclick = () => {
+    own = $("ownQuestions").value.split("\n").map(l => l.replace(/^\s*(?:[-*•]|\d+[.)])\s*/, "").trim()).filter(l => l.length > 3);
+    if (!own.length) { $("ownState").textContent = "Paste at least one question."; return; }
+    $("ownBox").open = false; $("nextQ").click();
   };
   $("grade").onclick = async () => {
     if (!current) return;
@@ -166,7 +183,7 @@
       });
       const score = Number((text.match(/score:?\**\s*(\d{1,2})\s*\/\s*10/i) || [])[1] || NaN);
       D.interviews.push({ q: current.q, type: current.type, score: Number.isFinite(score) ? Math.min(10, score) : null, at: Date.now(), secs: Math.min(3600, Math.round((Date.now() - (current.t0 || Date.now())) / 1000)) });
-      save(); history_(); syncInterviews(); $("ivState").textContent = "";
+      save(); history_(); syncInterviews(); $("ivState").textContent = ""; $("ivRetry").hidden = false;
     } catch (e) { $("ivState").innerHTML = `<span class="err">${esc(e.message)}</span>`; }
     $("grade").disabled = false;
   };
@@ -201,7 +218,28 @@
     }
   }
 
+  const TYPE_NAME = { general: "General", behavioral: "Behavioral", technical: "Technical", coding: "Coding approach", system_design: "System design", hr: "HR round" };
+  /** Days in a row with a graded answer, up to today (or yesterday, so the streak holds until tonight). */
+  function streak() {
+    const days = new Set(D.interviews.filter(x => x.score != null).map(x => day(x.at)));
+    const d = new Date(); if (!days.has(day(d))) d.setDate(d.getDate() - 1);
+    let n = 0; while (days.has(day(d))) { n++; d.setDate(d.getDate() - 1); }
+    return n;
+  }
+  function summary() {
+    const scored = D.interviews.filter(x => x.score != null);
+    if (!scored.length) { $("ivSum").innerHTML = ""; return; }
+    const mean = a => a.reduce((s, x) => s + x, 0) / a.length;
+    const types = Object.keys(TYPE_NAME).map(t => ({ t, s: scored.filter(x => (x.type || "general") === t).map(x => x.score) })).filter(x => x.s.length);
+    const weakest = types.length > 1 ? types.reduce((a, b) => (mean(b.s) < mean(a.s) ? b : a)).t : null;
+    const n = streak();
+    $("ivSum").innerHTML = `<div class="sum"><span class="chip2 static"><b>${n} 🔥</b>day streak</span>` +
+      types.map(x => `<button class="chip2" data-type="${x.t}" title="Practise ${TYPE_NAME[x.t]}"><b>${mean(x.s).toFixed(1)}</b>${TYPE_NAME[x.t]} · ${x.s.length}${x.t === weakest ? " · weakest" : ""}</button>`).join("") + `</div>` +
+      (types.length ? `<p class="muted">Average score by type. Click one to practise it.</p>` : "");
+    $("ivSum").querySelectorAll("[data-type]").forEach(b => (b.onclick = () => { $("ivType").value = b.dataset.type; $("nextQ").click(); $("qBox").scrollIntoView({ block: "center", behavior: "smooth" }); }));
+  }
   function history_() {
+    summary();
     const h = D.interviews.slice().reverse();
     const scored = D.interviews.filter(x => x.score != null);
     const avg = scored.length ? (scored.reduce((s, x) => s + x.score, 0) / scored.length).toFixed(1) : "–";

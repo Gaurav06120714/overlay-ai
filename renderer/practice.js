@@ -163,6 +163,13 @@ function streak(runs) {
 }
 const mean = a => a.reduce((s, x) => s + x, 0) / a.length;
 
+/** "4 answers", or from 6 answers on how the last 3 compare with the first 3 ("↑1.2"; scores run oldest → newest). */
+function modeTrend(s) {
+  const n = `${s.length} answer${s.length > 1 ? "s" : ""}`;
+  if (s.length < 6) return n;
+  const d = mean(s.slice(-3)) - mean(s.slice(0, 3));
+  return `<span title="${n}: your last 3 against your first 3">${d >= 0 ? "↑" : "↓"} ${Math.abs(d).toFixed(1)}</span>`;
+}
 async function renderProgress() {
   const el = $("progress");
   const runs = (await overlay.practiceHistory()).map(r => ({ ...r, scored: r.rounds.filter(x => x.score != null) })).filter(r => r.scored.length).sort((a, b) => a.started - b.started);
@@ -192,7 +199,8 @@ async function renderProgress() {
     <h3>Average score per practice run</h3>
     ${chart(runs.slice(-30), avgs.slice(-30))}
     <div class="weak">
-      <div><h3>By interview type</h3><div class="bars">${byMode.map(x => `<div class="bar"><span>${MODE_NAME[x.m]}</span><span class="track"><span class="fill" style="width:${mean(x.s) * 10}%"></span></span><span class="v">${mean(x.s).toFixed(1)}</span></div>`).join("")}</div></div>
+      <div><h3>By interview type</h3><div class="bars">${byMode.map(x => `<div class="bar"><button class="link" data-mode="${x.m}" title="Practise ${MODE_NAME[x.m]} questions">${MODE_NAME[x.m]}</button><span class="track"><span class="fill" style="width:${mean(x.s) * 10}%"></span></span><span class="v">${mean(x.s).toFixed(1)}</span><span class="n">${modeTrend(x.s)}</span></div>`).join("")}</div>
+        ${byMode.length > 1 ? `<p class="muted">Weakest: ${MODE_NAME[byMode.reduce((a, b) => (mean(b.s) < mean(a.s) ? b : a)).m]}. Click a type to practise it.</p>` : ""}</div>
       <div><h3>Worth another go</h3>${lowest.length ? `<ol class="lowq">${lowest.map(x => `<li>${esc(x.question)} <span class="s">· ${x.score}/10</span></li>`).join("")}</ol>
         <button id="retryLow">Practice these again</button>` : `<p class="muted">Every question's latest score is 7 or more. Nice.</p>`}</div>
     </div>
@@ -201,6 +209,7 @@ async function renderProgress() {
       ${answers.slice().reverse().map(x => `<tr><td>${new Date(x.started).toLocaleDateString()}</td><td>${MODE_NAME[x.mode] ?? "General"}</td><td>${esc(x.question)}</td><td class="n">${x.score}</td><td class="n">${x.seconds ? mmss(x.seconds) : "–"}</td></tr>`).join("")}
       </tbody></table></details>`;
   if (lowest.length) $("retryLow").onclick = () => startPractice(lowest.map(x => x.question));
+  el.querySelectorAll("[data-mode]").forEach(b => (b.onclick = async () => { await set({ mode: b.dataset.mode }); $("mode").value = S.mode; startPractice([]); }));
   wireChart(runs.slice(-30), avgs.slice(-30));
 }
 
