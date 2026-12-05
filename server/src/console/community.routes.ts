@@ -12,6 +12,7 @@ import { flagsFor } from './flags';
 import { getSetting, Maintenance, Release } from './settings';
 import { parseAttachments } from './manage.routes';
 import { GIFT_PROVIDER } from '../services/plan.service';
+import { sendTicketMail } from '../services/ticketMail.service';
 
 const router = Router();
 const str = (v: unknown, max = 200) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
@@ -85,6 +86,7 @@ router.post('/support/tickets', ticketLimiter, optionalAuth, async (req, res) =>
       appVersion: label(b.appVersion, 24), messages: { create: { authorId: userId, body, attachments: { create: files } } },
     },
   });
+  void sendTicketMail('received', t.id);
   res.status(201).json({ ok: true, id: t.id, number: t.number });
 });
 

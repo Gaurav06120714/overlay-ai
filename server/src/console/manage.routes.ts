@@ -12,6 +12,7 @@ import { clearFlagCache, bucket } from './flags';
 import { securityEvent } from './security';
 import { deliverAnnouncement } from './announce';
 import { GIFT_PROVIDER } from '../services/plan.service';
+import { sendTicketMail } from '../services/ticketMail.service';
 
 const router = Router();
 const PAGE = 25;
@@ -364,6 +365,7 @@ router.post('/support/:id/reply', requirePerm('support.write'), async (req, res)
   if (!internal && t.userId) {
     await adminPrisma.notification.create({ data: { userId: t.userId, type: 'system', title: `Reply to your ticket #${t.number}`, body: body.slice(0, 180) } }).catch(() => {});
   }
+  if (!internal && body) void sendTicketMail('reply', t.id, body); // guests too: mail is their only way to hear back
   auditAdmin(req, internal ? 'ticket.note' : 'ticket.reply', { type: 'ticket', id: t.id }, { status: t.status }, { status });
   res.json({ ok: true });
 });
@@ -382,8 +384,9 @@ router.patch('/support/:id', requirePerm('support.write'), async (req, res) => {
   if (['support', 'bug', 'billing', 'account', 'other'].includes(b.category)) data.category = b.category;
   if (b.assigneeId === null || typeof b.assigneeId === 'string') data.assigneeId = b.assigneeId || null;
   const after = await adminPrisma.supportTicket.update({ where: { id: t.id }, data });
-  if (t.userId && after.status !== t.status && ['resolved', 'closed'].includes(after.status)) {
-    await adminPrisma.notification.create({ data: { userId: t.userId, type: 'system', title: `Your ticket #${t.number} is ${after.status}`, body: t.subject.slice(0, 180) } }).catch(() => {});
+  if (after.status !== t.status && ['resolved', 'closed'].includes(after.status)) {
+    if (t.userId) await adminPrisma.notification.create({ data: { userId: t.userId, type: 'system', title: `Your ticket #${t.number} is ${after.status}`, body: t.subject.slice(0, 180) } }).catch(() => {});
+    void sendTicketMail('resolved', t.id);
   }
   const pick = (x: typeof t) => ({ status: x.status, priority: x.priority, category: x.category, assigneeId: x.assigneeId });
   auditAdmin(req, 'ticket.update', { type: 'ticket', id: t.id }, pick(t), pick(after));
