@@ -265,6 +265,7 @@ ipcMain.handle("settings:set", (_e, patch: Partial<Settings>) => {
   const s = updateSettings(patch);
   if (patch.showTray !== undefined) refreshTray();
   if (patch.syncSessions) scheduleSync(0);
+  else if (patch.role !== undefined) scheduleSync();
   toHome("settings-changed", s);
   return s;
 });
@@ -700,7 +701,7 @@ async function runSync() {
   if (!s.account || !s.syncSessions || !token) return;
   let state: SyncState = { account: "", sent: {} };
   try { state = JSON.parse(fs.readFileSync(syncFile(), "utf8")); } catch { /* first sync */ }
-  const r = await push(SITE, token, s.account.email || s.account.handle, collect(sessionsDir(), readHistory()), state);
+  const r = await push(SITE, token, s.account.email || s.account.handle, collect(sessionsDir(), readHistory()), state, fetch, s.role);
   try { fs.writeFileSync(syncFile(), JSON.stringify(r.state)); } catch { /* resent next time: harmless */ }
   syncStatus = { at: Date.now(), sent: r.sent, error: r.error ?? "" };
   if (r.error) console.warn("[sync]", r.error);

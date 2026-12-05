@@ -29,14 +29,22 @@ export const Item = z.object({
   recap: z.string().max(12000).nullish(),
   review: Review.nullish(),
 });
-const Body = z.object({ items: z.array(Item).min(1).max(50) });
+// role: the target role from the app's settings ("" when cleared), kept in User.settings.targetRole so the website
+// weights readiness the same way the app does. Absent = leave it as it is (older apps don't send it).
+const Body = z.object({ items: z.array(Item).max(50), role: z.string().max(120).optional() });
 
-/** POST /api/interviews/sync — create or update up to 50 items (keyed by the app's clientId). */
+/** POST /api/interviews/sync — create or update up to 50 items (keyed by the app's clientId), and the target role. */
 router.post('/sync', rateLimit({ windowSec: 60, max: 30, keyPrefix: 'interview-sync' }), async (req: Request, res: Response) => {
   const parsed = Body.safeParse(req.body);
   if (!parsed.success) { res.status(400).json({ error: 'Invalid sessions', details: parsed.error.issues.slice(0, 3) }); return; }
   const userId = req.user!.userId;
   try {
+    const { role } = parsed.data;
+    if (role !== undefined) {
+      const u = await prisma.user.findUnique({ where: { id: userId }, select: { settings: true } });
+      const settings = { ...((u?.settings as Record<string, unknown> | null) ?? {}), targetRole: role.replace(/[\u0000-\u001f]/g, ' ').trim() };
+      await prisma.user.update({ where: { id: userId }, data: { settings } });
+    }
     await prisma.$transaction(parsed.data.items.map((i) => {
       const data = {
         kind: i.kind, title: i.title || (i.kind === 'practice' ? 'Practice' : 'Interview'), mode: i.mode ?? null,
@@ -52,13 +60,17 @@ router.post('/sync', rateLimit({ windowSec: 60, max: 30, keyPrefix: 'interview-s
   }
 });
 
-/** GET /api/interviews — the newest 300, newest first. */
+/** GET /api/interviews — the newest 300, newest first, and the target role synced from the app. */
 router.get('/', async (req: Request, res: Response) => {
-  const items = await prisma.interviewSession.findMany({
-    where: { userId: req.user!.userId }, orderBy: { startedAt: 'desc' }, take: 300,
-    select: { id: true, kind: true, title: true, mode: true, startedAt: true, durationSec: true, questions: true, avgScore: true, rounds: true, recap: true, review: true },
-  });
-  res.json({ items });
+  const [items, u] = await Promise.all([
+    prisma.interviewSession.findMany({
+      where: { userId: req.user!.userId }, orderBy: { startedAt: 'desc' }, take: 300,
+      select: { id: true, kind: true, title: true, mode: true, startedAt: true, durationSec: true, questions: true, avgScore: true, rounds: true, recap: true, review: true },
+    }),
+    prisma.user.findUnique({ where: { id: req.user!.userId }, select: { settings: true } }),
+  ]);
+  const role = (u?.settings as { targetRole?: unknown } | null)?.targetRole;
+  res.json({ items, role: typeof role === 'string' ? role : '' });
 });
 
 /** DELETE /api/interviews/:id — remove one from the website (the copy on the Mac stays). */

@@ -136,7 +136,7 @@ type ReadinessResult = { score: number | null; band: string | null; confidence: 
 type ReadinessEngine = { readiness: (x: { answers: { mode: string; score: number; started: number }[]; mocks: { score: number; at: number }[]; role: string }) => ReadinessResult };
 
 /** Readiness from the synced scores, by the same engine as the Mac app (/readiness.js, from the site's docs). */
-function Readiness({ items }: { items: Item[] }) {
+function Readiness({ items, role }: { items: Item[]; role: string }) {
   const [r, setR] = useState<ReadinessResult | null>(null);
   useEffect(() => {
     const run = () => {
@@ -145,13 +145,13 @@ function Readiness({ items }: { items: Item[] }) {
       const answers = items.filter((i) => i.kind === "practice").flatMap((p) => (p.rounds || []).filter((x) => x.score != null)
         .map((x) => ({ mode: p.mode || "general", score: x.score as number, started: Date.parse(p.startedAt) })));
       const mocks = items.filter((i) => i.review).map((i) => ({ score: (i.review as Review).score, at: Date.parse(i.startedAt) }));
-      setR(R.readiness({ answers, mocks, role: "" }));
+      setR(R.readiness({ answers, mocks, role }));
     };
     if ((window as unknown as { Readiness?: ReadinessEngine }).Readiness) { run(); return; }
     const s = document.createElement("script");
     s.src = "/readiness.js"; s.async = true; s.onload = run;
     document.head.appendChild(s);
-  }, [items]);
+  }, [items, role]);
   if (!r) return null;
   return (
     <section className="panel">
@@ -162,7 +162,9 @@ function Readiness({ items }: { items: Item[] }) {
           {r.score != null && <div style={{ fontWeight: 600 }}>{r.band} <span style={{ fontWeight: 400, color: "var(--muted)" }}>· {r.profileLabel} interview · {r.confidence} confidence</span></div>}
           {r.reasons.length > 0 && <ul style={{ margin: "6px 0", paddingLeft: 18 }}>{r.reasons.map((x) => <li key={x}>{x}</li>)}</ul>}
           <div style={{ color: r.score == null ? "var(--muted)" : "inherit" }}>{r.next}</div>
-          <div style={{ color: "var(--muted)", fontSize: 12, marginTop: 6 }}>Weighted for a software engineering interview. Overlay for Mac weights it for the role in your profile.</div>
+          <div style={{ color: "var(--muted)", fontSize: 12, marginTop: 6 }}>
+            {role ? <>Weighted for your target role in Overlay for Mac: {role}.</> : <>Weighted for a software engineering interview. Set your target role in Overlay for Mac to weight it for your role.</>}
+          </div>
         </div>
       </div>
     </section>
@@ -173,11 +175,12 @@ export default function InterviewsPage() {
   const [items, setItems] = useState<Item[] | null>(null);
   const [error, setError] = useState("");
   const [open, setOpen] = useState<string | null>(null);
+  const [role, setRole] = useState("");
 
   useEffect(() => {
     apiFetch(`${API_URL}/interviews`, { credentials: "include" })
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
-      .then((d) => setItems(d.items || []))
+      .then((d) => { setRole(typeof d.role === "string" ? d.role : ""); setItems(d.items || []); })
       .catch(() => { setError("Couldn't load your sessions. Refresh to try again."); setItems([]); });
   }, []);
 
@@ -217,7 +220,7 @@ export default function InterviewsPage() {
             <div className="stat"><div className="l">Practice questions answered</div><div className="n">{answered}</div><div className="d">in {practice.length} run{practice.length === 1 ? "" : "s"}</div></div>
             <div className="stat"><div className="l">Mock interviews</div><div className="n">{items.length - practice.length}</div></div>
           </div>
-          <Readiness items={items} />
+          <Readiness items={items} role={role} />
           {reviewed && <ThisWeek item={reviewed} />}
           <Weakest runs={practice} />
           <Trend runs={practice} />

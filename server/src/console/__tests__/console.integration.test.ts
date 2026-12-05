@@ -295,3 +295,20 @@ describe('insights + exports', () => {
     expect((await request(app).get('/api/admin/export/users').set(auth(support))).status).toBe(403);
   });
 });
+
+describe('interview sync: target role', () => {
+  it_('keeps the role the app sends, returns it with the sessions, and leaves it alone when absent', async () => {
+    const item = { clientId: `p:${tag}`, kind: 'practice', title: 'Coding practice', mode: 'coding', startedAt: Date.now(), questions: 1, avgScore: 7, rounds: [{ question: 'q', score: 7, seconds: 30 }] };
+    expect((await request(app).post('/api/interviews/sync').set(auth(other)).send({ items: [item], role: 'Product Manager' })).status).toBe(200);
+    let r = await request(app).get('/api/interviews').set(auth(other));
+    expect([r.body.role, r.body.items.length]).toEqual(['Product Manager', 1]);
+    expect((await request(app).post('/api/interviews/sync').set(auth(other)).send({ items: [item] })).status).toBe(200); // older app
+    expect((await request(app).get('/api/interviews').set(auth(other))).body.role).toBe('Product Manager');
+    expect((await request(app).post('/api/interviews/sync').set(auth(other)).send({ items: [], role: '' })).status).toBe(200); // cleared, nothing else new
+    r = await request(app).get('/api/interviews').set(auth(other));
+    expect([r.body.role, r.body.items.length]).toEqual(['', 1]);
+    expect((await request(app).post('/api/interviews/sync').set(auth(other)).send({ items: [], role: 'x'.repeat(121) })).status).toBe(400);
+    expect((await request(app).get('/api/interviews').set(auth(customer))).body.role).toBe(''); // someone else's role isn't shared
+    await prisma.interviewSession.deleteMany({ where: { userId: other } });
+  });
+});
