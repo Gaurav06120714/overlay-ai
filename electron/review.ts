@@ -20,6 +20,8 @@ export const VERDICTS: Record<Verdict, string> = { strong_hire: "Strong hire", h
 const speech = require("../../renderer/speech-stats.js") as { speakingStats: (answers: Pick<ReviewAnswer, "a" | "sec">[]) => Stats };
 /** Filler words, pace and answer length, from the transcribed answers. */
 export const speakingStats = (answers: ReviewAnswer[]): Stats => speech.speakingStats(answers);
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const Evaluate = require("../../docs/evaluate.js") as { SCORING_RULES: string }; // one scoring scale for every page
 
 export const REVIEW_SYSTEM = `You are the interview panel writing an honest debrief of a mock interview, to help the candidate improve.
 Reply with JSON only, no Markdown, in exactly this shape:
@@ -33,6 +35,8 @@ Rules:
 - "wrong": one sentence on the most important thing that was wrong or missing.
 - "better": the stronger answer itself, word for word as they could say it in about 40 seconds, in the first person (no "For example"). If they said nothing, write it as a template with [placeholders] for the facts only they know. Use only facts from their resume or their own answer; never invent employers, projects, numbers, dates or results. Where a detail would help but isn't known, write a placeholder in square brackets such as [project name] or [result].
 - Judge against the job description and the level of the role. An empty or off-topic answer scores 1-2. Be specific, not generic.
+- Each question's "score" follows the shared scale below (as Practice uses), and "score" overall is out of 100 on the same scale (× 10).
+${Evaluate.SCORING_RULES}
 - "roadmap": exactly 7 days for the coming week, built on this interview's weakest answers and the job description: each day a short focus and 2-3 concrete tasks (redo a named question out loud, study a named topic, prepare a named story). Name questions by their topic, such as "the teammate disagreement question", never by number. Day 7 is a full mock interview.
 - The candidate's words come from speech recognition and may contain mistakes; read them charitably.`;
 

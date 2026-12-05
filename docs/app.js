@@ -175,14 +175,17 @@
     if (!current) return;
     const a = $("answer").value.trim();
     if (!a) { $("ivState").textContent = "Answer first (type or speak)."; return; }
-    $("grade").disabled = true; $("ivState").textContent = "Grading…";
+    $("grade").disabled = true; $("ivState").textContent = "Grading against the rubric…"; $("feedback").innerHTML = "";
     try {
-      const text = await ai(`${ctx()}\n\nQuestion: ${current.q}\n\nCandidate's answer: ${a}`, {
-        system: `You are an interview coach grading one practice answer. Write in Markdown:\n**Score: N/10**\n### What worked\n- 1-3 bullets\n### Improve\n- 1-3 specific bullets\n### Stronger answer\nA better answer they could say in about 45 seconds, using only real facts from their resume (never invent employers, numbers or projects).`,
-        onText: t => ($("feedback").innerHTML = md(t)),
-      });
-      const score = Number((text.match(/score:?\**\s*(\d{1,2})\s*\/\s*10/i) || [])[1] || NaN);
-      D.interviews.push({ q: current.q, type: current.type, score: Number.isFinite(score) ? Math.min(10, score) : null, at: Date.now(), secs: Math.min(3600, Math.round((Date.now() - (current.t0 || Date.now())) / 1000)) });
+      // The shared evaluator (/evaluate.js, also used by the Mac app): a rubric for this type, scored in parts.
+      const p = Evaluate.evalPrompt({ type: current.type, question: current.q, answer: a, context: ctx() });
+      let ev = null;
+      for (let attempt = 0; attempt < 2 && !ev; attempt++) {
+        const text = await ai(p.user, { system: p.system, json: true });
+        try { ev = Evaluate.parseEvaluation(text, current.type, a); } catch (e) { if (attempt) throw e; }
+      }
+      $("feedback").innerHTML = md(Evaluate.evaluationMarkdown(ev));
+      D.interviews.push({ q: current.q, type: current.type, score: ev.overall, at: Date.now(), secs: Math.min(3600, Math.round((Date.now() - (current.t0 || Date.now())) / 1000)) });
       save(); history_(); syncInterviews(); $("ivState").textContent = ""; $("ivRetry").hidden = false;
     } catch (e) { $("ivState").innerHTML = `<span class="err">${esc(e.message)}</span>`; }
     $("grade").disabled = false;

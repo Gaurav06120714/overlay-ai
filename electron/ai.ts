@@ -134,7 +134,7 @@ export type Rewrite = "shorter" | "detail" | "simpler" | "example";
 export type Task =
   | { kind: "prep" }                                       // likely questions with talking points
   | { kind: "question"; asked: string[] }                  // practice: the AI interviewer's next question
-  | { kind: "feedback"; question: string; answer: string } // practice: score one answer
+  | { kind: "feedback"; question: string; answer: string; delivery?: string } // practice: score one answer (JSON, docs/evaluate.js)
   | { kind: "hint"; question: string }                     // practice: talking points, not the answer
   | { kind: "rewrite"; style: Rewrite; question: string; answer: string }; // popup: redo the shown answer
 
@@ -149,16 +149,13 @@ export const PREP_SYSTEM = `You are an interview coach. From the candidate's det
 Format: a numbered Markdown list. On each numbered line write the actual question in bold (a real question for this candidate, ending with "?"), then 2-3 indented "-" bullets with short talking points under it.
 Write the talking points using only facts from the resume (never invent employers, numbers or projects). No introduction or closing text.`;
 
-export const FEEDBACK_SYSTEM = `You are an interview coach grading one practice answer. Write in Markdown:
-**Score: N/10**
-### What worked
-- 1-3 bullets
-### Improve
-- 1-3 specific bullets
-### Stronger answer
-A better answer the candidate could say in about 45 seconds.
-Use only facts that appear in their resume or in their own answer. Never invent employers, projects, numbers, team sizes, dates or results. Where a specific detail would help but isn't given, write a placeholder in square brackets such as [project name] or [result, e.g. % faster] for the candidate to fill in.
-Be direct and specific. If the answer is empty or off-topic, say so and score it low.`;
+/** The shared answer evaluator (rubrics, scoring rules, parsing). The website serves the same file. From
+ *  dist/electron (and inside the app's asar) the repo root is two levels up. */
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+export const Evaluate = require("../../docs/evaluate.js") as {
+  SCORING_RULES: string;
+  evalPrompt: (a: { type: string; question: string; answer: string; context?: string; delivery?: string }) => { system: string; user: string };
+};
 
 export const HINT_SYSTEM = `You are an interview coach. The candidate is stuck on a practice question. Give a hint, not the answer:
 - 3 short bullet points: what a strong answer should cover, in the order to say it
@@ -184,7 +181,7 @@ export function taskPrompt(t: Task, s: AiSettings): { system: string; user: stri
   }
   const ctx = contextOf(s) || "The candidate gave no resume or job description.";
   if (t.kind === "prep") return { system: PREP_SYSTEM, user: ctx };
-  if (t.kind === "feedback") return { system: FEEDBACK_SYSTEM, user: `${ctx}\n\nQuestion: ${t.question}\n\nCandidate's answer: ${t.answer.trim() || "(no answer)"}` };
+  if (t.kind === "feedback") return Evaluate.evalPrompt({ type: s.mode, question: t.question, answer: t.answer, context: ctx, delivery: t.delivery });
   if (t.kind === "hint") return { system: HINT_SYSTEM, user: `${ctx}\n\nQuestion: ${t.question}` };
   const job = [s.role, s.company && `at ${s.company}`].filter(Boolean).join(" ");
   return {

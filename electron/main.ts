@@ -467,7 +467,7 @@ ipcMain.handle("ai:task", async (e, task: Task) => {
   let text = "";
   const t0 = Date.now();
   try {
-    const by = await streamAnswer({ transcript: [], prompt: taskPrompt(task, aiSettings()) }, { settings: aiSettings(), key: getKey },
+    const by = await streamAnswer({ transcript: [], prompt: taskPrompt(task, aiSettings()), json: task.kind === "feedback" }, { settings: aiSettings(), key: getKey },
       t => { text += t; if (!ac.signal.aborted && !e.sender.isDestroyed()) e.sender.send("task:chunk", t); }, ac.signal);
     if (task.kind === "prep") updateSettings({ prep: text.trim() });
     noteAi(`practice_${task.kind}`, t0, true, text.length);

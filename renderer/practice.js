@@ -90,11 +90,22 @@ $("practiceGrade").onclick = async () => {
   speechSynthesis.cancel();
   round.answer = $("practiceAnswer").value.trim();
   showDelivery(round);
-  $("practiceGrade").disabled = true; $("practiceState").textContent = "Grading your answer…";
-  const r = await runTask({ kind: "feedback", question: round.question, answer: round.answer }, t => ($("practiceFeedback").innerHTML = renderMarkdown(t)));
+  $("practiceGrade").disabled = true; $("practiceFeedback").innerHTML = "";
+  // The shared evaluator (docs/evaluate.js): a rubric for this practice type, scored in parts, checked JSON back.
+  const task = { kind: "feedback", question: round.question, answer: round.answer, delivery: deliveryText(round)?.line || "" };
+  let r, ev = null;
+  for (let attempt = 0; attempt < 2 && !ev; attempt++) {
+    let got = 0;
+    $("practiceState").textContent = attempt ? "Grading again…" : "Grading your answer against the rubric…";
+    r = await runTask(task, t => { got += t.length; $("practiceState").textContent = `Grading your answer against the rubric… ${"·".repeat(Math.min(12, got >> 7))}`; });
+    if (!r.ok || lastRound() !== round) break;
+    try { ev = Evaluate.parseEvaluation(r.text, practice?.mode || S.mode, round.answer); } catch (e) { r = { ok: false, error: e.message }; }
+  }
   $("practiceGrade").disabled = false;
-  if (!r.ok) { $("practiceState").textContent = r.error || ""; return; }
-  round.feedback = r.text; round.score = feedbackScore(r.text);
+  if (lastRound() !== round) return;
+  if (!r.ok) { $("practiceState").textContent = r.cancelled ? "" : r.error || ""; return; }
+  round.feedback = Evaluate.evaluationMarkdown(ev); round.score = ev.overall; round.eval = ev;
+  $("practiceFeedback").innerHTML = renderMarkdown(round.feedback);
   $("practiceRetry").hidden = false;
   $("practiceState").textContent = `Answered in ${mmss(round.seconds)} · ${r.by}`;
   $("practiceScore").textContent = averageText();

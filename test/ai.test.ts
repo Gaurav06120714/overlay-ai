@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { streamAnswer, warmOllama, ollamaModels, systemPrompt, userText, taskPrompt, chatModels, CLOUD, REWRITES, LANGUAGES, languageLine, PREP_SYSTEM, FEEDBACK_SYSTEM, HINT_SYSTEM, MAX_RESUME, MAX_JOB, type AiSettings } from "../electron/ai";
+import { streamAnswer, warmOllama, ollamaModels, systemPrompt, userText, taskPrompt, chatModels, CLOUD, REWRITES, LANGUAGES, languageLine, PREP_SYSTEM, HINT_SYSTEM, MAX_RESUME, MAX_JOB, type AiSettings } from "../electron/ai";
 
 const base: AiSettings = {
   provider: "ollama", ollamaModel: "qwen2.5-coder:7b", ollamaVisionModel: "gemma3:4b",
@@ -91,8 +91,10 @@ test("prep and practice prompts carry the resume, the job, the question and the 
   assert.match(q.user, /- Why Acme\?/); assert.match(q.user, /BLE messenger/);
   assert.match(taskPrompt({ kind: "question", asked: [] }, base).user, /\(none yet\)/);
   const f = taskPrompt({ kind: "feedback", question: "Explain a hash map.", answer: "  It maps keys to values.  " }, s);
-  assert.equal(f.system, FEEDBACK_SYSTEM);
+  assert.match(f.system, /grading one coding interview answer/, "the coding rubric, from the practice mode");
+  assert.match(f.system, /"complexity"/);
   assert.match(f.user, /Question: Explain a hash map\.\n\nCandidate's answer: It maps keys to values\.$/);
+  assert.match(taskPrompt({ kind: "feedback", question: "Q", answer: "A", delivery: "120 words a minute" }, s).user, /Measured while they spoke.*120 words a minute/);
   assert.match(taskPrompt({ kind: "feedback", question: "Q", answer: " " }, s).user, /\(no answer\)/);
 });
 
