@@ -4,7 +4,17 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { localSttStatus, startLocalStt, stopLocalStt, pushFrame, flushLocalStt, modelToDownload } from "../electron/stt";
+import { localSttStatus, startLocalStt, stopLocalStt, pushFrame, flushLocalStt, modelToDownload, orphanedServers } from "../electron/stt";
+
+test("only whisper-servers of Overlay whose app is gone are stopped", () => {
+  const ps = [
+    "  8989     1 /opt/homebrew/bin/whisper-server -m /Users/x/Library/Application Support/Overlay/models/ggml-base.en.bin --port 50833",
+    "  9001  4242 /opt/homebrew/bin/whisper-server -m /Users/x/Library/Application Support/Overlay/models/ggml-small.bin --port 50900", // a running Overlay's
+    "  9100     1 /opt/homebrew/bin/whisper-server -m /Users/x/other/ggml-base.bin",                                                  // not Overlay's
+    "  9200     1 /usr/bin/some-daemon",
+  ].join("\n");
+  assert.deepEqual(orphanedServers(ps), [8989]);
+});
 
 /** Speaks `text` into a 16 kHz mono PCM buffer with macOS `say` (written to a file, nothing plays). */
 function speak(text: string, voice?: string): Int16Array {

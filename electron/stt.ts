@@ -1,5 +1,5 @@
 // Local transcription with whisper.cpp. Plain Node (no Electron imports) so tests can run it directly.
-import { spawn, type ChildProcess } from "node:child_process";
+import { spawn, execFileSync, type ChildProcess } from "node:child_process";
 import fs from "node:fs";
 import net from "node:net";
 import os from "node:os";
@@ -54,9 +54,27 @@ function freePort(): Promise<number> {
   });
 }
 
+/** PIDs of whisper-servers running Overlay's models whose Overlay is gone (crashed or force-quit: they were
+ *  handed to launchd, parent 1). A live copy of Overlay's server keeps its parent, so it's never in the list. */
+export function orphanedServers(ps: string): number[] {
+  return ps.split("\n").map(l => l.trim().match(/^(\d+)\s+(\d+)\s+(.*)$/)).filter((m): m is RegExpMatchArray => !!m)
+    .filter(([, , ppid, cmd]) => ppid === "1" && /whisper-server\b/.test(cmd) && cmd.includes("/Overlay/models/"))
+    .map(([, pid]) => Number(pid));
+}
+let swept = false;
+/** Once per run: stop servers left behind by an Overlay that didn't quit cleanly (each holds a model in memory). */
+function sweepOrphans() {
+  if (swept) return;
+  swept = true;
+  try {
+    for (const pid of orphanedServers(execFileSync("ps", ["-A", "-o", "pid=,ppid=,command="], { encoding: "utf8" }))) process.kill(pid);
+  } catch { /* ps unavailable, or the process is already gone */ }
+}
+
 let serverQuality: SpeechQuality = "better";
 function startServer(lang = serverLang || "en", quality: SpeechQuality = serverQuality): Promise<void> {
   if (ready && serverLang === lang && serverQuality === quality) return ready;
+  sweepOrphans();
   if (ready) stopServer(); // the language or model changed: restart with the right model and language
   serverQuality = quality;
   const { binary, model } = localSttStatus(lang, quality);

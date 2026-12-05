@@ -14,6 +14,8 @@
 - Start mock interview stays at the bottom of the window while you fill in the form, and it waits until
   the AI is ready, instead of opening full screen and failing on the first question.
 - ⌘R no longer reloads the window (it could wipe an interview in progress).
+- If Overlay was force-quit or crashed, its speech engine kept running in the background and holding
+  memory. It's now stopped the next time Overlay listens.
 
 ## 2.0.2 (2026-12-04)
 
