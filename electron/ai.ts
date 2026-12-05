@@ -133,7 +133,7 @@ export function userText(req: AskRequest): string {
 export type Rewrite = "shorter" | "detail" | "simpler" | "example";
 export type Task =
   | { kind: "prep" }                                       // likely questions with talking points
-  | { kind: "question"; asked: string[] }                  // practice: the AI interviewer's next question
+  | { kind: "question"; asked: string[]; last?: PracticeLast; followUps?: number } // practice: the next question, adapted to the last answer
   | { kind: "feedback"; question: string; answer: string; delivery?: string } // practice: score one answer (JSON, docs/evaluate.js)
   | { kind: "hint"; question: string }                     // practice: talking points, not the answer
   | { kind: "rewrite"; style: Rewrite; question: string; answer: string }; // popup: redo the shown answer
@@ -184,9 +184,13 @@ export function taskPrompt(t: Task, s: AiSettings): { system: string; user: stri
   if (t.kind === "feedback") return Evaluate.evalPrompt({ type: s.mode, question: t.question, answer: t.answer, context: ctx, delivery: t.delivery });
   if (t.kind === "hint") return { system: HINT_SYSTEM, user: `${ctx}\n\nQuestion: ${t.question}` };
   const job = [s.role, s.company && `at ${s.company}`].filter(Boolean).join(" ");
+  const move = practiceMove(t.last, t.followUps ?? 0);
+  const last = t.last && move !== "new_topic"
+    ? `\n\nTheir last answer (scored ${t.last.score}/10):\nQuestion: ${t.last.question}\nAnswer: ${t.last.answer.slice(0, 1500) || "(none)"}${t.last.missing?.length ? `\nWhat was missing: ${t.last.missing.join("; ")}` : ""}\n\n${MOVES[move]}`
+    : "";
   return {
     system: `You are a friendly but rigorous interviewer${job ? ` hiring for ${job}` : ""}. ${FOCUS[s.mode]}${s.practiceRecord ? " When you ask a technical question, prefer the candidate's least practised topics." : ""} Ask exactly one question, in one or two sentences. Reply with the question only: no greeting, no numbering, no answer.`,
-    user: `${ctx}\n\nQuestions already asked (don't repeat them):\n${t.asked.map(q => `- ${q}`).join("\n") || "(none yet)"}\n\nAsk the next question.`,
+    user: `${ctx}\n\nQuestions already asked (don't repeat them):\n${t.asked.map(q => `- ${q}`).join("\n") || "(none yet)"}${last}\n\nAsk the next question.`,
   };
 }
 
@@ -194,7 +198,50 @@ export function taskPrompt(t: Task, s: AiSettings): { system: string; user: stri
 
 export type Difficulty = "friendly" | "normal" | "tough";
 export type Stage = "opening" | "resume" | "role" | "behavioral" | "their_questions" | "closing";
-export interface RoomTurn { who: "interviewer" | "candidate"; text: string; by?: string }
+export interface RoomTurn { who: "interviewer" | "candidate"; text: string; by?: string; /** interviewer turns: why it was asked */ move?: Move }
+
+// ---------------- adaptive questioning: what to ask next depends on the last answer ----------------
+
+/** probe: dig into what a thin answer left out · deeper: a harder follow-up on a solid answer · new_topic: move on. */
+export type Move = "probe" | "deeper" | "new_topic";
+/** Follow-ups in a row on one topic before moving on, so the interviewer never drills one point forever. */
+export const MAX_FOLLOW_UPS = 2;
+const GAVE_UP = /\b(i don'?t know|not sure|no idea|i forgot|can'?t remember|never (used|heard))\b/i;
+const HAS_RESULT = /\b(result|outcome|ended up|so we|which (cut|saved|improved|reduced|increased)|improved|reduced|increased|saved|grew|percent|%|\d)\b/i;
+const wordCount = (s: string) => s.trim().split(/\s+/).filter(Boolean).length;
+
+/** The next move in the mock interview, from the last answer and the follow-ups already asked on this topic. */
+export function nextMove(turns: RoomTurn[], stage: Stage): Move {
+  if (stage !== "resume" && stage !== "role" && stage !== "behavioral") return "new_topic";
+  const last = turns[turns.length - 1];
+  if (last?.who !== "candidate") return "new_topic";
+  let followUps = 0;
+  for (let i = turns.length - 1; i >= 0; i--) {
+    if (turns[i].who !== "interviewer") continue;
+    if (turns[i].move === "probe" || turns[i].move === "deeper") followUps++; else break;
+  }
+  if (followUps >= MAX_FOLLOW_UPS) return "new_topic";
+  const words = wordCount(last.text);
+  if (GAVE_UP.test(last.text) && words < 40) return followUps ? "new_topic" : "probe"; // one simpler angle, then move on
+  if (words < 30) return "probe";
+  if (stage === "behavioral") return HAS_RESULT.test(last.text) && /\bI\b/.test(last.text) ? "new_topic" : "probe"; // a story needs their own part and the result
+  return words >= 50 ? "deeper" : "new_topic";
+}
+
+/** The last graded practice answer, for the next question to build on. */
+export interface PracticeLast { question: string; answer: string; score: number | null; missing?: string[] }
+/** Practice: follow up on the last graded answer (its score and what the evaluator said was missing). */
+export function practiceMove(last: PracticeLast | undefined, followUps: number): Move {
+  if (!last || last.score == null || followUps >= MAX_FOLLOW_UPS) return "new_topic";
+  if (last.score <= 5) return "probe";
+  return last.score >= 8 ? "deeper" : "new_topic";
+}
+
+const MOVES: Record<Move, string> = {
+  probe: "Their last answer was thin or incomplete. Ask ONE follow-up on the same point that gets at what's missing: how it works, a specific example, what they personally did, or the result. If they said they don't know, try a simpler angle on the same idea. Don't change topic.",
+  deeper: "Their last answer was solid. Ask ONE harder follow-up on the same concept, one level deeper, like a real interviewer drilling down: how it works internally, an edge case, what breaks at scale, or a trade-off. Don't change topic.",
+  new_topic: "Move to a topic you haven't covered yet. If they've been answering well, make it a little harder than the last one; if they've struggled, keep it at the same level.",
+};
 /** `panel`: two interviewers, HR (opening, behavioral, their questions, closing) and an engineer (resume, role). */
 export interface RoomTask { turns: RoomTurn[]; elapsedMin: number; totalMin: number; difficulty: Difficulty; interviewer: string; panel?: { hr: string; tech: string } }
 
@@ -225,9 +272,9 @@ export function roomStage(t: Pick<RoomTask, "turns" | "elapsedMin" | "totalMin">
 
 const STAGES: Record<Stage, string> = {
   opening: "Open the interview: greet the candidate by first name, introduce yourself by name and role, say this will take about {total} minutes, and ask them to tell you a little about themselves.",
-  resume: "Ask about one specific project, internship or experience from their resume. If their last answer was vague or mentioned something interesting, ask one follow-up about it instead of changing topic.",
-  role: "Ask a role-specific question from the job description's requirements (a concept to explain, how they'd approach a problem, a trade-off). If there's no job description, ask about the core skills for the role. One follow-up on their last answer is fine when it was thin.",
-  behavioral: "Ask a behavioral question (teamwork, a disagreement, a failure, ownership, a tight deadline) that expects a real story. Follow up once if they skipped the result or what they personally did.",
+  resume: "This part is about their resume: a specific project, internship or experience from it.",
+  role: "This part is role-specific: questions from the job description's requirements (a concept to explain, how they'd approach a problem, a trade-off), or the core skills for the role if there's no job description.",
+  behavioral: "This part is behavioral: questions (teamwork, a disagreement, a failure, ownership, a tight deadline) that expect a real story.",
   their_questions: "Ask whether they have any questions for you. If they just asked you something, answer it briefly and realistically about the role and team, without inventing specific facts (offer to follow up), then ask if there's anything else.",
   closing: "Close the interview: thank them for their time, say that's all for today and that their review is ready on screen. Don't ask anything.",
 };
@@ -247,6 +294,9 @@ export function roomPrompt(t: RoomTask, s: AiSettings): { system: string; user: 
   const convo = t.turns.slice(-24).map(x => `${label(x)}: ${x.text.trim() || "(said nothing for 30 seconds: check in kindly, offer to rephrase or move on)"}`).join("\n");
   let who = `You are ${t.interviewer}, interviewing a candidate for ${job} in a live spoken mock interview.`;
   let todo = STAGES[stage].replace("{total}", String(t.totalMin));
+  if (stage === "resume" || stage === "role" || stage === "behavioral") todo = `${todo} ${MOVES[nextMove(t.turns, stage)]}`;
+  // Every question so far, past the conversation window too, so a long interview never repeats itself.
+  const asked = t.turns.slice(0, -24).filter(x => x.who === "interviewer").map(x => `- ${x.text.trim().split(/\s+/).slice(-20).join(" ")}`);
   if (t.panel) {
     const hr = t.interviewer === t.panel.hr, other = hr ? t.panel.tech : t.panel.hr;
     who = `You are ${t.interviewer}, ${hr ? "the HR and hiring manager" : "a senior engineer on the team"}, on a two-person panel with ${other} (${hr ? "a senior engineer" : "HR and hiring manager"}), interviewing a candidate for ${job} in a live spoken mock interview. ${hr ? "You cover the introduction, behavioral questions, their questions and the close." : "You cover their resume, projects and the technical side of the role."}`;
@@ -265,7 +315,7 @@ Talk like a real person on a call. Your reply is turned into speech, so:
 - The candidate's words come from speech recognition and may contain mistakes; read them charitably.`,
     user: `${contextOf(s) || "No resume or job description was given."}
 
-${convo ? `The interview so far:\n${convo}\n\n` : ""}About ${left} of ${t.totalMin} minutes left.
+${asked.length ? `Asked earlier (don't repeat these):\n${asked.join("\n")}\n\n` : ""}${convo ? `The interview so far:\n${convo}\n\n` : ""}About ${left} of ${t.totalMin} minutes left.
 What to do now: ${todo}
 Reply with your next turn only.`,
   };

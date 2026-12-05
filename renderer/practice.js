@@ -54,14 +54,20 @@ async function nextQuestion() {
   $("practiceAnswer").value = ""; $("practiceFeedback").innerHTML = ""; $("practiceState").textContent = "";
   $("practiceHintBox").hidden = true; $("practiceRetry").hidden = true; $("practiceDelivery").hidden = true;
   $("practiceGrade").disabled = true; $("practiceHint").disabled = true;
-  let q = practice.queue.shift();
+  let q = practice.queue.shift(), move = "new_topic";
   if (!q) {
+    // Adaptive: a thin answer gets a probing follow-up, a strong one a harder follow-up (at most 2 in a row).
+    const graded = lastRound()?.feedback ? lastRound() : null;
+    const last = graded && { question: graded.question, answer: graded.answer, score: graded.score, missing: graded.eval?.missing || [] };
     $("practiceQuestion").innerHTML = `<span class="muted">The interviewer is thinking…</span>`;
-    const r = await runTask({ kind: "question", asked: practice.rounds.map(x => x.question) }, t => { if (my === questionSeq) $("practiceQuestion").textContent = t; });
+    const r = await runTask({ kind: "question", asked: practice.rounds.map(x => x.question), last, followUps: practice.followUps || 0 }, t => { if (my === questionSeq) $("practiceQuestion").textContent = t; });
     if (my !== questionSeq || !practice) return;
     if (!r.ok) { $("practiceQuestion").innerHTML = `<span class="off">${esc(r.error || "Cancelled.")}</span>`; return; }
     q = r.text.split("\n").find(l => l.trim())?.replace(/^["“\s]+|["”\s]+$/g, "") || r.text;
+    move = r.move || "new_topic";
   }
+  practice.followUps = move === "new_topic" ? 0 : (practice.followUps || 0) + 1;
+  if (move !== "new_topic") $("practiceNum").textContent += move === "deeper" ? " · going deeper" : " · follow-up";
   const round = { question: q, answer: "", feedback: "", score: null, shownAt: Date.now(), seconds: null };
   practice.rounds.push(round);
   $("practiceQuestion").textContent = q;

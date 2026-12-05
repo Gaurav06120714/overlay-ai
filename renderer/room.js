@@ -92,7 +92,7 @@ async function interviewerTurn() {
     return;
   }
   if (r.stage) { $("stage").hidden = false; $("stage").textContent = STAGES[r.stage] ?? ""; }
-  turns.push({ who: "interviewer", text: r.text, by: r.speaker });
+  turns.push({ who: "interviewer", text: r.text, by: r.speaker, move: r.move }); // the move caps follow-ups on one topic
   await playing; // every sentence has been queued by now; wait for the voice to finish
   if (r.stage === "closing") return finish();
   listen();

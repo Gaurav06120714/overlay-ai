@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { getSettings, updateSettings, setKey, getKey, keyStatus, KEY_NAMES, type Settings, type KeyName, type CloudPreset } from "./settings";
-import { streamAnswer, ollamaModels, cloudModels, cloudKeyName, warmOllama, unloadOllama, pullOllama, deleteOllama, ollamaStatus, installOllama, startOllama, taskPrompt, roomPrompt, roomStage, panelSpeaker, contextOf, CLOUD, LANGUAGES, RECAP_SYSTEM, type Task, type RoomTask } from "./ai";
+import { streamAnswer, ollamaModels, cloudModels, cloudKeyName, warmOllama, unloadOllama, pullOllama, deleteOllama, ollamaStatus, installOllama, startOllama, taskPrompt, roomPrompt, roomStage, panelSpeaker, nextMove, practiceMove, contextOf, CLOUD, LANGUAGES, RECAP_SYSTEM, type Task, type RoomTask } from "./ai";
 import { startLocalStt, stopLocalStt, pushFrame, flushLocalStt, localSttStatus, modelDir, downloadSpeechModel, installWhisper, modelToDownload } from "./stt";
 import { readResume, RESUME_TYPES } from "./resume";
 import { keepOnScreen } from "./geometry";
@@ -329,7 +329,9 @@ ipcMain.handle("room:turn", async (_e, t: Pick<RoomTask, "turns" | "elapsedMin">
   const ac = (answering = new AbortController());
   const s = getSettings();
   const panel = s.roomVoice === "panel" ? PANEL : undefined;
-  const task: RoomTask = { turns: (t.turns ?? []).slice(-60).map(x => ({ who: x.who === "candidate" ? "candidate" : "interviewer", text: String(x.text).slice(0, 4000), by: typeof x.by === "string" ? x.by.slice(0, 40) : undefined })),
+  const MOVES_OK = ["probe", "deeper", "new_topic"];
+  const task: RoomTask = { turns: (t.turns ?? []).slice(-60).map(x => ({ who: x.who === "candidate" ? "candidate" : "interviewer", text: String(x.text).slice(0, 4000), by: typeof x.by === "string" ? x.by.slice(0, 40) : undefined,
+    move: MOVES_OK.includes(x.move as string) ? x.move : undefined })),
     elapsedMin: Number(t.elapsedMin) || 0, totalMin: s.roomMinutes, difficulty: s.roomDifficulty, interviewer: "", panel };
   const stage = roomStage(task);
   task.interviewer = panel ? panelSpeaker(stage, panel) : INTERVIEWER[s.roomVoice === "male" ? "male" : "female"];
@@ -353,7 +355,7 @@ ipcMain.handle("room:turn", async (_e, t: Pick<RoomTask, "turns" | "elapsedMin">
     await chain;
     if (interview) answersThisInterview++;
     noteAi("mock_interview", t0, true, text.length);
-    return { ok: true, by, stage, speaker, text: speakable(text.replace(/\s+/g, " ")) };
+    return { ok: true, by, stage, speaker, move: nextMove(task.turns, stage), text: speakable(text.replace(/\s+/g, " ")) };
   } catch (err) {
     if (ac.signal.aborted) return { ok: false, cancelled: true };
     noteAi("mock_interview", t0, false, text.length, "error");
@@ -471,7 +473,7 @@ ipcMain.handle("ai:task", async (e, task: Task) => {
       t => { text += t; if (!ac.signal.aborted && !e.sender.isDestroyed()) e.sender.send("task:chunk", t); }, ac.signal);
     if (task.kind === "prep") updateSettings({ prep: text.trim() });
     noteAi(`practice_${task.kind}`, t0, true, text.length);
-    return { ok: true, by, text: text.trim() };
+    return { ok: true, by, text: text.trim(), ...(task.kind === "question" ? { move: practiceMove(task.last, task.followUps ?? 0) } : {}) };
   } catch (err) {
     if (!ac.signal.aborted) noteAi(`practice_${task.kind}`, t0, false, text.length, "error");
     return ac.signal.aborted ? { ok: false, cancelled: true } : { ok: false, error: (err as Error).message };

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { roomStage, roomPrompt, type AiSettings, type RoomTurn } from "../electron/ai";
+import { roomStage, roomPrompt, nextMove, practiceMove, taskPrompt, type AiSettings, type RoomTurn } from "../electron/ai";
 import { Sentences } from "../electron/voice";
 
 const base: AiSettings = {
@@ -40,6 +40,47 @@ test("mock interview prompt: spoken style, one question, the stage, resume and j
   assert.match(later.user, /You: Tell me about yourself\.\nCandidate: I built a chat app\./);
   assert.match(later.user, /About 28 of 30 minutes left/);
   assert.match(later.user, /resume/);
+});
+
+test("adaptive: a thin answer gets a probe, a solid one goes deeper, and two follow-ups in a row move on", () => {
+  const q = I("Explain how Python dictionaries work.");
+  assert.equal(nextMove([q, C("They store key-value pairs.")], "role"), "probe", "thin: ask how it finds a value");
+  const solid = C("A dict hashes the key with __hash__ to pick a slot in a table, then compares keys with __eq__. Lookups are O(1) on average because the hash points straight at the slot, and the table resizes when it gets about two thirds full so probing stays short. In my chat app I used one to map user ids to sockets.");
+  assert.equal(nextMove([q, solid], "role"), "deeper", "strong: ask what happens when two keys collide");
+  const probing = [q, C("Key-value pairs."), { ...I("How does it find the value for a key?"), move: "probe" as const }, C("It uses hashing.")];
+  assert.equal(nextMove(probing, "role"), "probe", "one follow-up so far: still on topic");
+  const twice = [...probing, { ...I("What happens when two keys hash the same?"), move: "probe" as const }, C("Not sure.")];
+  assert.equal(nextMove(twice, "role"), "new_topic", "never more than two follow-ups in a row");
+  assert.equal(nextMove([q, C("I don't know, I've never used Python much honestly.")], "role"), "probe", "one simpler angle first");
+  assert.equal(nextMove([q, C("Hi")], "opening"), "new_topic", "no follow-ups outside the question stages");
+});
+
+test("adaptive: behavioral stories are probed until they have the candidate's own part and a result", () => {
+  const q = I("Tell me about a time you disagreed with a teammate.");
+  const noResult = C("We had a disagreement about whether to use Redis or Postgres for the leaderboard. We talked about it in our standup and looked at the trade-offs together, then picked one approach that we both agreed on in the end.");
+  assert.equal(nextMove([q, noResult], "behavioral"), "probe");
+  const full = C("My teammate wanted Postgres for the leaderboard and I wanted Redis. I built a quick benchmark with ten thousand fake scores and shared it. Redis was eight times faster, so we used it, and page load dropped from 900 to 120 milliseconds.");
+  assert.equal(nextMove([q, full], "behavioral"), "new_topic");
+});
+
+test("adaptive: the prompt carries the move, and earlier questions beyond the window are listed", () => {
+  const p = roomPrompt({ turns: [I("Explain how Python dictionaries work."), C("They store key-value pairs.")], elapsedMin: 7, totalMin: 15, difficulty: "normal", interviewer: "Daniel" }, base);
+  assert.match(p.user, /thin or incomplete\. Ask ONE follow-up on the same point/);
+  const many = Array.from({ length: 15 }, (_, i) => [I(`Old question number ${i}?`), C("Some answer that is long enough to not be thin at all, with plenty of words in it for the check here, really.")]).flat();
+  const long = roomPrompt({ turns: many, elapsedMin: 7, totalMin: 15, difficulty: "normal", interviewer: "Daniel" }, base);
+  assert.match(long.user, /Asked earlier \(don't repeat these\):\n- Old question number 0\?/);
+});
+
+test("adaptive practice: follow up on a weak graded answer with what was missing, push a strong one", () => {
+  assert.equal(practiceMove(undefined, 0), "new_topic");
+  assert.equal(practiceMove({ question: "Q", answer: "A", score: 4 }, 0), "probe");
+  assert.equal(practiceMove({ question: "Q", answer: "A", score: 9 }, 1), "deeper");
+  assert.equal(practiceMove({ question: "Q", answer: "A", score: 6 }, 0), "new_topic");
+  assert.equal(practiceMove({ question: "Q", answer: "A", score: 3 }, 2), "new_topic", "capped at two");
+  const p = taskPrompt({ kind: "question", asked: ["What is a hash map?"], last: { question: "What is a hash map?", answer: "It stores pairs.", score: 3, missing: ["how hashing finds the bucket"] }, followUps: 0 }, base);
+  assert.match(p.user, /scored 3\/10/);
+  assert.match(p.user, /What was missing: how hashing finds the bucket/);
+  assert.match(p.user, /Ask ONE follow-up on the same point/);
 });
 
 test("voice: streamed text is spoken a sentence at a time, abbreviations don't split", () => {
