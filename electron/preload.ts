@@ -65,5 +65,6 @@ contextBridge.exposeInMainWorld("overlay", {
   savePractice: call("practice:save"),
   recordPractice: call("practice:record"),
   practiceHistory: call("practice:history"),
+  readiness: call("readiness:get"),
   syncStatus: call("sync:status"),
 });

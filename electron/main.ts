@@ -517,7 +517,7 @@ function cleanRun(r: PracticeRun): PracticeRun | null {
   if (!r || typeof r.id !== "string" || !Array.isArray(r.rounds)) return null;
   const num = (n: unknown, max: number) => (typeof n === "number" && Number.isFinite(n) ? Math.max(0, Math.min(max, n)) : null);
   return {
-    id: r.id.slice(0, 40), started: num(r.started, 1e14) ?? Date.now(), mode: ["general", "coding", "behavioral"].includes(r.mode) ? r.mode : "general",
+    id: r.id.slice(0, 40), started: num(r.started, 1e14) ?? Date.now(), mode: ["general", "coding", "behavioral", "system_design", "hr"].includes(r.mode) ? r.mode : "general",
     rounds: r.rounds.slice(0, 200).map(x => ({ question: String(x?.question ?? "").slice(0, 400), score: num(x?.score, 10), seconds: num(x?.seconds, 36000) ?? 0 })),
   };
 }
@@ -534,6 +534,17 @@ ipcMain.handle("practice:record", (_e, run: PracticeRun) => {
   return true;
 });
 ipcMain.handle("practice:history", () => readHistory());
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const Readiness = require("../../docs/readiness.js") as { readiness: (x: { answers: { mode: string; score: number; started: number }[]; mocks: { score: number; at: number }[]; role: string }) => unknown };
+/** Readiness for the target role, from every graded practice answer and every reviewed mock interview. */
+ipcMain.handle("readiness:get", () => {
+  const answers = readHistory().flatMap(r => r.rounds.filter(x => typeof x.score === "number").map(x => ({ mode: r.mode, score: x.score as number, started: r.started })));
+  let files: string[] = [];
+  try { files = fs.readdirSync(sessionsDir()).filter(f => f.endsWith(".review.json")); } catch { /* no sessions yet */ }
+  const mocks = files.map(f => { try { return (JSON.parse(fs.readFileSync(path.join(sessionsDir(), f), "utf8")) as ReviewFile).review; } catch { return undefined; } })
+    .filter((r): r is Review => typeof r?.score === "number").map(r => ({ score: r.score, at: r.at }));
+  return Readiness.readiness({ answers, mocks, role: aiSettings().role });
+});
 
 /** Saves a practice run as a session; the first save picks the file name, later saves pass it back. */
 ipcMain.handle("practice:save", (_e, markdown: string, name?: string) => {

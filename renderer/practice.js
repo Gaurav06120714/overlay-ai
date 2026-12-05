@@ -205,10 +205,19 @@ function modeTrend(s) {
   const d = mean(s.slice(-3)) - mean(s.slice(0, 3));
   return `<span title="${n}: your last 3 against your first 3">${d >= 0 ? "↑" : "↓"} ${Math.abs(d).toFixed(1)}</span>`;
 }
+/** The readiness card: 0–100 with why, or (with too little data) no number and what to practise to get one. */
+function readinessHtml(r) {
+  const role = S.role ? "" : ` <span class="muted">Add your target role in Settings to weight this for your job.</span>`;
+  if (r.score == null) return `<div class="ready"><div class="ready-score none">–</div><div><b>Interview readiness</b><p class="muted">${esc(r.next)}</p>${role}</div></div>`;
+  return `<div class="ready"><div class="ready-score"><b>${r.score}</b><span>/100</span></div><div>
+    <b>Interview readiness · ${esc(r.band)}</b> <span class="muted">· ${esc(r.profileLabel)} interview · ${r.confidence} confidence</span>
+    <ul>${r.reasons.map(x => `<li>${esc(x)}</li>`).join("")}</ul><p>${esc(r.next)}${role}</p></div></div>`;
+}
 async function renderProgress() {
   const el = $("progress");
+  const ready = readinessHtml(await overlay.readiness());
   const runs = (await overlay.practiceHistory()).map(r => ({ ...r, scored: r.rounds.filter(x => x.score != null) })).filter(r => r.scored.length).sort((a, b) => a.started - b.started);
-  if (!runs.length) { el.innerHTML = `<p class="muted">Grade your first practice answer and your scores show up here: a chart over time, your weak spots and how long you take to answer.</p>`; return; }
+  if (!runs.length) { el.innerHTML = `${ready}<p class="muted">Grade your first practice answer and your scores show up here: a chart over time, your weak spots and how long you take to answer.</p>`; return; }
 
   const answers = runs.flatMap(r => r.scored.map(x => ({ ...x, mode: r.mode, started: r.started })));
   const timed = answers.filter(x => x.seconds > 0);
@@ -229,7 +238,7 @@ async function renderProgress() {
   const latest = [...new Map(answers.map(x => [x.question.toLowerCase(), x])).values()];
   const lowest = latest.filter(x => x.score <= 6).sort((a, b) => a.score - b.score).slice(0, 5);
 
-  el.innerHTML = `
+  el.innerHTML = `${ready}
     <div class="stats">${stats.map(([v, l]) => `<div class="stat"><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join("")}</div>
     <h3>Average score per practice run</h3>
     ${chart(runs.slice(-30), avgs.slice(-30))}

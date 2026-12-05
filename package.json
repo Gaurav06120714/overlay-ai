@@ -35,6 +35,7 @@
       "dist/electron/**",
       "renderer/**",
       "docs/evaluate.js",
+      "docs/readiness.js",
       "assets/*.png",
       "package.json",
       "!node_modules/onnxruntime-web/**",
