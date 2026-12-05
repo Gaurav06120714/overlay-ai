@@ -272,6 +272,15 @@ router.put('/maintenance', requirePerm('maintenance.write'), async (req, res) =>
 });
 
 // ── Support centre ─────────────────────────────────────────────────────────────
+/** For the console's sidebar badge and new-ticket alerts: tickets waiting on staff, and the newest one. */
+router.get('/support/waiting', requirePerm('support.read'), async (_req, res) => {
+  const [open, newest] = await Promise.all([
+    adminPrisma.supportTicket.count({ where: { status: 'open' } }),
+    adminPrisma.supportTicket.findFirst({ orderBy: { number: 'desc' }, select: { id: true, number: true, subject: true, createdAt: true } }),
+  ]);
+  res.json({ open, newest });
+});
+
 router.get('/support', requirePerm('support.read'), async (req, res) => {
   const skip = skipOf(req);
   const status = str(req.query.status, 20);
@@ -373,6 +382,9 @@ router.patch('/support/:id', requirePerm('support.write'), async (req, res) => {
   if (['support', 'bug', 'billing', 'account', 'other'].includes(b.category)) data.category = b.category;
   if (b.assigneeId === null || typeof b.assigneeId === 'string') data.assigneeId = b.assigneeId || null;
   const after = await adminPrisma.supportTicket.update({ where: { id: t.id }, data });
+  if (t.userId && after.status !== t.status && ['resolved', 'closed'].includes(after.status)) {
+    await adminPrisma.notification.create({ data: { userId: t.userId, type: 'system', title: `Your ticket #${t.number} is ${after.status}`, body: t.subject.slice(0, 180) } }).catch(() => {});
+  }
   const pick = (x: typeof t) => ({ status: x.status, priority: x.priority, category: x.category, assigneeId: x.assigneeId });
   auditAdmin(req, 'ticket.update', { type: 'ticket', id: t.id }, pick(t), pick(after));
   res.json({ ok: true, ticket: after });

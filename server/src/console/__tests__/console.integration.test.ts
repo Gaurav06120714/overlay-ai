@@ -312,3 +312,26 @@ describe('interview sync: target role', () => {
     await prisma.interviewSession.deleteMany({ where: { userId: other } });
   });
 });
+
+describe('support: new-ticket alerts and resolve notices', () => {
+  it_('staff see waiting tickets and the newest; resolving tells the customer once', async () => {
+    const t = await request(app).post('/api/support/tickets').set(auth(customer)).send({ subject: `Alert test ${tag}`, body: 'help', category: 'support' });
+    expect(t.status).toBe(201);
+    const w = await request(app).get('/api/admin/support/waiting').set(auth(owner));
+    expect(w.status).toBe(200);
+    expect(w.body.open).toBeGreaterThanOrEqual(1);
+    expect([w.body.newest.number, w.body.newest.subject]).toEqual([t.body.number, `Alert test ${tag}`]);
+    // Refused for staff without support access and for customers (401 or 403, depending on the 2FA policy earlier tests set).
+    for (const who of [analyst, customer]) expect([401, 403]).toContain((await request(app).get('/api/admin/support/waiting').set(auth(who))).status);
+
+    const notes = () => prisma.notification.findMany({ where: { userId: customer, title: { contains: `#${t.body.number} is` } } });
+    expect((await request(app).patch(`/api/admin/support/${t.body.id}`).set(auth(owner)).send({ priority: 'high' })).status).toBe(200);
+    expect(await notes()).toHaveLength(0); // no status change, no notice
+    expect((await request(app).patch(`/api/admin/support/${t.body.id}`).set(auth(owner)).send({ status: 'resolved' })).status).toBe(200);
+    expect((await request(app).patch(`/api/admin/support/${t.body.id}`).set(auth(owner)).send({ status: 'resolved' })).status).toBe(200);
+    const n = await notes();
+    expect(n.map((x) => x.title)).toEqual([`Your ticket #${t.body.number} is resolved`]);
+    expect((await request(app).get(`/api/support/tickets/${t.body.id}`).set(auth(customer))).body.ticket.status).toBe('resolved');
+    await prisma.notification.deleteMany({ where: { userId: customer } });
+  });
+});

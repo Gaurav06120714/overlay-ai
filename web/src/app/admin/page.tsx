@@ -6,7 +6,7 @@
 // your role can't open.
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Legacy } from "./legacy";
-import { UiProvider, call, ROLE_LABEL, type Me } from "./ui";
+import { UiProvider, call, useLoad, ROLE_LABEL, type Me } from "./ui";
 import { Account, Audit, Flags, Security, Team, TwoFactorSetup, TwoFactorVerify } from "./sections/security";
 import { Ai, Analytics, Usage, Versions } from "./sections/insights";
 import { Exports, Infra, Maintenance, SyncMonitor } from "./sections/ops";
@@ -91,6 +91,24 @@ function Shell() {
   useEffect(() => { if (me && current && current.id !== section) setSection(current.id); }, [me, current, section]);
 
   const go = (id: string) => { setSection(id); setMobileNav(false); history.replaceState(null, "", `#${id}`); window.scrollTo({ top: 0 }); };
+
+  // New-ticket alerts: tickets waiting on us show on Support and in the tab title; a ticket newer than the last one
+  // this browser saw raises a desktop notification (once alerts are allowed). Polled every 30 s while open.
+  const canSupport = gate === "ok" && !!me?.permissions.includes("support.read");
+  const waiting = useLoad<{ open: number; newest: { number: number; subject: string } | null }>(canSupport ? "/support/waiting" : null, 30000);
+  const [alerts, setAlerts] = useState<NotificationPermission | "unsupported">("unsupported");
+  useEffect(() => { setAlerts(typeof Notification === "undefined" ? "unsupported" : Notification.permission); }, []);
+  const newest = waiting.data?.newest;
+  useEffect(() => {
+    if (!newest) return;
+    let seen = 0;
+    try { seen = Number(localStorage.getItem("cc-seen-ticket") || 0); localStorage.setItem("cc-seen-ticket", String(newest.number)); } catch { /* private mode */ }
+    if (!seen || newest.number <= seen || typeof Notification === "undefined" || Notification.permission !== "granted") return;
+    const n = new Notification(`New support ticket #${newest.number}`, { body: newest.subject, tag: `ticket-${newest.number}` });
+    n.onclick = () => { window.focus(); setSection("support"); history.replaceState(null, "", "#support"); n.close(); };
+  }, [newest]);
+  const open = waiting.data?.open ?? 0;
+  useEffect(() => { document.title = `${open ? `(${open}) ` : ""}${document.title.replace(/^\(\d+\) /, "")}`; }, [open]);
   const onUser = useCallback((id: string) => setOpenUser(id), []);
   const toggleCollapse = () => { setCollapsed(!collapsed); try { localStorage.setItem("cc-collapsed", collapsed ? "0" : "1"); } catch { /* */ } };
 
@@ -162,6 +180,7 @@ function Shell() {
                   {(filtered ?? nav.filter((n) => n.group === g)).map((n) => (
                     <button key={n.id} className="cc-link" aria-current={n.id === current?.id ? "page" : undefined} onClick={() => { go(n.id); setSearch(""); }} title={n.label}>
                       <i aria-hidden="true">{n.icon}</i><span className="cc-hide">{n.label}</span>
+                      {n.id === "support" && open > 0 && <b className="cc-badge" aria-label={`${open} waiting`}>{open}</b>}
                     </button>
                   ))}
                 </div>
@@ -180,6 +199,7 @@ function Shell() {
             <button className="cc-burger" onClick={() => setMobileNav(true)} aria-label="Open menu">☰</button>
             <div><h1>{current.label}</h1>{current.sub && <p>{current.sub}</p>}</div>
             <span className="c-grow" />
+            {canSupport && alerts === "default" && <button className="c-pill cc-nudge" onClick={async () => setAlerts(await Notification.requestPermission())}>🔔 Alert me about new tickets</button>}
             {me && !me.twoFactor.enabled && <button className="c-pill warn cc-nudge" onClick={() => go("account")}>▲ Turn on 2FA</button>}
           </header>
         )}
@@ -234,6 +254,7 @@ const CSS = `
 .cc-side nav { flex: 1; overflow-y: auto; padding: 4px 8px 12px; scrollbar-width: thin; }
 .cc-group { margin-bottom: 10px; } .cc-group p { margin: 10px 10px 4px; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--faint); }
 .cc-link { display: flex; align-items: center; gap: 10px; width: 100%; border: 0; background: transparent; color: var(--ink-2); padding: 7px 10px; border-radius: 8px; font: 500 13.5px inherit; cursor: pointer; text-align: left; white-space: nowrap; }
+.cc-badge { margin-left: auto; min-width: 18px; padding: 0 6px; border-radius: 9px; background: #d93025; color: #fff; font: 700 11px/18px inherit; text-align: center; }
 .cc-link i { font-style: normal; width: 18px; text-align: center; color: var(--muted); flex: none; }
 .cc-link:hover { background: var(--hover); color: var(--ink); }
 .cc-link[aria-current="page"] { background: var(--raised); color: var(--ink); box-shadow: inset 2px 0 0 var(--accent); } .cc-link[aria-current="page"] i { color: var(--accent); }
