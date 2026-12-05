@@ -3,7 +3,9 @@ import { adminPrisma } from '../lib/prisma';
 import logger from '../lib/logger';
 
 export interface AiUsage {
-  provider: string; model: string; source: 'server' | 'mac'; feature?: string | null; userId?: string | null;
+  // 'user' rows are one per request, what the person saw (model = answered | busy | limited), apart from the
+  // per-provider attempt rows; analytics keep them out of the provider totals.
+  provider: string; model: string; source: 'server' | 'mac' | 'user'; feature?: string | null; userId?: string | null;
   ok: boolean; latencyMs: number; tokensIn?: number; tokensOut?: number; errorCode?: string | null;
 }
 

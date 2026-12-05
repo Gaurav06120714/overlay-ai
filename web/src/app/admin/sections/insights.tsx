@@ -196,7 +196,9 @@ type AiRes = {
   daily: { day: string; provider: string; requests: number; failed: number; avgMs: number }[];
   errors: { provider: string; code: string; count: number }[];
   bySource: Record<string, number>; byFeature: { feature: string; count: number }[]; costNote: string;
+  outcomes?: { day: string; feature: string; answered: number; busy: number; limited: number; people: number }[];
 };
+const WHERE: Record<string, string> = { web_practice: "Web practice", mac_app: "Mac app (Overlay cloud)", study_buddy: "Study Buddy" };
 const usd = (v: number) => (v < 1 ? `$${v.toFixed(3)}` : `$${v.toLocaleString(undefined, { maximumFractionDigits: 2 })}`);
 const ms = (v: number) => (v >= 1000 ? `${(v / 1000).toFixed(1)}s` : `${v}ms`);
 
@@ -227,6 +229,18 @@ export function Ai() {
               <Stat label="Tokens out" value={compact(d.totals.tokensOut)} />
               <Stat label="Est. cost" value={usd(d.totals.estCostUsd)} sub={`last ${d.days} days`} />
             </Stats>
+            {!!d.outcomes?.length && (
+              <Card title="What people saw" sub="One row per question asked. Busy: every free AI service failed, so they got an error. Limited: they hit 20 a minute or 400 a day." pad={false}>
+                <Table rows={d.outcomes} keyOf={(o) => o.day + o.feature} cols={[
+                  { h: "Day", c: (o) => o.day },
+                  { h: "Where", c: (o) => WHERE[o.feature] ?? o.feature.replace(/_/g, " ") },
+                  { h: "People", c: (o) => o.people.toLocaleString(), cls: "num" },
+                  { h: "Answered", c: (o) => o.answered.toLocaleString(), cls: "num" },
+                  { h: "Busy", c: (o) => (o.busy ? <Pill tone={o.busy / (o.answered + o.busy) > 0.05 ? "bad" : "warn"}>{o.busy.toLocaleString()}</Pill> : "0"), cls: "num" },
+                  { h: "Limited", c: (o) => (o.limited ? <Pill tone="warn">{o.limited.toLocaleString()}</Pill> : "0"), cls: "num" },
+                ]} />
+              </Card>
+            )}
             <Card title="Requests per day by provider">
               <Bars labels={dayList} stack={provs.map((p, i) => ({ name: p, color: SERIES[i], values: dayList.map((day) => d.daily.find((x) => x.day === day && x.provider === p)?.requests ?? 0) }))} />
             </Card>

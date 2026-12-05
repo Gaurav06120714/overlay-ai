@@ -37,7 +37,7 @@
   /** POST to our own server with the session cookie and the CSRF header it asks for. One retry after a token refresh. */
   async function post(path, body, retried = false) {
     if (!cookie("csrf-token")) await fetch("/api/csrf-token", { credentials: "include" }).catch(() => {});
-    const r = await fetch(path, { method: "POST", credentials: "include", headers: { "content-type": "application/json", "x-csrf-token": cookie("csrf-token") }, body: JSON.stringify(body) });
+    const r = await fetch(path, { method: "POST", credentials: "include", headers: { "content-type": "application/json", "x-csrf-token": cookie("csrf-token"), "x-overlay-client": "web" }, body: JSON.stringify(body) });
     if (r.status === 401 && !retried) { await fetch("/api/auth/refresh", { method: "POST", credentials: "include" }).catch(() => {}); return post(path, body, true); }
     return r;
   }

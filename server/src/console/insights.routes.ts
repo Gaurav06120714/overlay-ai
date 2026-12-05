@@ -180,8 +180,9 @@ router.get('/ai', requirePerm('ai.read'), async (req, res) => {
   const days = daysOf(req, 7, 90);
   const start = since(days);
   const source = req.query.source === 'mac' || req.query.source === 'server' ? String(req.query.source) : null;
-  const src = source ? Prisma.sql`AND source = ${source}` : Prisma.empty;
-  const [models, daily, errors, bySource, byFeature] = await Promise.all([
+  // 'user' rows (one per request, what the person saw) only feed `outcomes`; the rest are per-provider attempts.
+  const src = source ? Prisma.sql`AND source = ${source}` : Prisma.sql`AND source <> 'user'`;
+  const [models, daily, errors, bySource, byFeature, outcomes] = await Promise.all([
     adminPrisma.$queryRaw<{ provider: string; model: string; requests: bigint; ok: bigint; avg_ms: number; p95_ms: number; tin: bigint; tout: bigint }[]>`
       SELECT provider, model, COUNT(*) AS requests, COUNT(*) FILTER (WHERE ok) AS ok, AVG("latencyMs")::float AS avg_ms,
              percentile_cont(0.95) WITHIN GROUP (ORDER BY "latencyMs")::float AS p95_ms, SUM("tokensIn") AS tin, SUM("tokensOut") AS tout
@@ -192,9 +193,13 @@ router.get('/ai', requirePerm('ai.read'), async (req, res) => {
     adminPrisma.$queryRaw<{ provider: string; code: string; count: bigint }[]>`
       SELECT provider, COALESCE("errorCode", 'error') AS code, COUNT(*) AS count FROM ai_request_logs
       WHERE "createdAt" >= ${start} AND NOT ok ${src} GROUP BY 1, 2 ORDER BY 3 DESC LIMIT 20`,
-    adminPrisma.$queryRaw<{ source: string; count: bigint }[]>`SELECT source, COUNT(*) AS count FROM ai_request_logs WHERE "createdAt" >= ${start} GROUP BY 1`,
+    adminPrisma.$queryRaw<{ source: string; count: bigint }[]>`SELECT source, COUNT(*) AS count FROM ai_request_logs WHERE "createdAt" >= ${start} AND source <> 'user' GROUP BY 1`,
     adminPrisma.$queryRaw<{ feature: string; count: bigint }[]>`
       SELECT COALESCE(feature, 'other') AS feature, COUNT(*) AS count FROM ai_request_logs WHERE "createdAt" >= ${start} ${src} GROUP BY 1 ORDER BY 2 DESC`,
+    adminPrisma.$queryRaw<{ day: Date; feature: string; answered: bigint; busy: bigint; limited: bigint; people: bigint }[]>`
+      SELECT "createdAt"::date AS day, COALESCE(feature, 'other') AS feature, COUNT(*) FILTER (WHERE model = 'answered') AS answered,
+             COUNT(*) FILTER (WHERE model = 'busy') AS busy, COUNT(*) FILTER (WHERE model = 'limited') AS limited, COUNT(DISTINCT "userId") AS people
+      FROM ai_request_logs WHERE "createdAt" >= ${start} AND source = 'user' GROUP BY 1, 2 ORDER BY 1 DESC, 2`,
   ]);
   const rows = models.map((m) => {
     const [pin, pout] = priceFor(m.provider);
@@ -216,6 +221,7 @@ router.get('/ai', requirePerm('ai.read'), async (req, res) => {
     errors: errors.map((e) => ({ provider: e.provider, code: e.code, count: n(e.count) })),
     bySource: Object.fromEntries(bySource.map((s) => [s.source, n(s.count)])),
     byFeature: byFeature.map((f) => ({ feature: f.feature, count: n(f.count) })),
+    outcomes: outcomes.map((o) => ({ day: iso(o.day), feature: o.feature, answered: n(o.answered), busy: n(o.busy), limited: n(o.limited), people: n(o.people) })),
     costNote: 'Estimated at list prices per million tokens (override with AI_PRICES). Free tiers cost $0 until their limits.',
   });
 });

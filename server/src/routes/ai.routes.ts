@@ -1,5 +1,6 @@
-import { Router, Request, Response } from 'express';
+import { Router, Request, Response, NextFunction } from 'express';
 import { chainComplete, chainStream, ChainError, type ChatMessage } from '../lib/aiChain';
+import { recordAiUsage } from '../console/aiUsage';
 import { adminPrisma } from '../lib/prisma';
 import { AiController } from '../controllers/ai.controller';
 import { requireAuth } from '../middlewares/auth.middleware';
@@ -28,9 +29,22 @@ router.get('/recommend', hintLimiter, AiController.recommend);
 const chatMinute = rateLimit({ windowSec: 60, max: 20, keyPrefix: 'ai-chat-min' });
 const chatDay = rateLimit({ windowSec: 86400, max: 400, keyPrefix: 'ai-chat-day' });
 
+/** Logs what the person saw for each request (for the console's AI page): answered, busy (every provider failed) or limited (our cap). */
+export const outcome = (feature: (req: Request) => string) => (req: Request, res: Response, next: NextFunction) => {
+  const t0 = Date.now();
+  res.on('finish', () => {
+    const s = res.statusCode;
+    const what = s < 300 ? 'answered' : s === 429 ? 'limited' : s === 503 ? 'busy' : null;
+    if (what) recordAiUsage({ provider: 'overlay', model: what, source: 'user', feature: feature(req), userId: req.user?.userId ?? null, ok: what === 'answered', latencyMs: Date.now() - t0 });
+  });
+  next();
+};
+// The practice page on overlayai.dev says so in a header; everything else is the Mac app.
+const chatClient = (req: Request) => (req.get('x-overlay-client') === 'web' ? 'web_practice' : 'mac_app');
+
 router.get('/v1/models', (_req, res) => { res.json({ object: 'list', data: [{ id: 'overlay', object: 'model', owned_by: 'overlay' }] }); });
 
-router.post('/v1/chat/completions', chatMinute, chatDay, async (req: Request, res: Response) => {
+router.post('/v1/chat/completions', outcome(chatClient), chatMinute, chatDay, async (req: Request, res: Response) => {
   const messages = (req.body?.messages ?? []) as ChatMessage[];
   if (!Array.isArray(messages) || !messages.length || messages.length > 60) {
     res.status(400).json({ error: { message: 'Send 1–60 messages.' } }); return;
@@ -83,7 +97,7 @@ export function tutorSystemPrompt(who: { name: string; handle: string; solved: R
   ].join('\n\n');
 }
 
-router.post('/tutor', tutorMinute, tutorDay, async (req: Request, res: Response) => {
+router.post('/tutor', outcome(() => 'study_buddy'), tutorMinute, tutorDay, async (req: Request, res: Response) => {
   const raw = Array.isArray(req.body?.messages) ? req.body.messages : [];
   const turns = raw
     .filter((m: { role?: string; content?: unknown }) => (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string' && m.content.trim())
