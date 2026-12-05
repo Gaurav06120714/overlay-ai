@@ -10,7 +10,7 @@ export const EVENT_NAMES = [
   'app_open', 'app_quit', 'interview_started', 'interview_completed', 'ai_answer', 'practice_started',
   'practice_completed', 'resume_uploaded', 'screenshot_taken', 'extension_problem', 'feature_used',
   'update_available', 'update_installed', 'update_failed', 'crash', 'sign_in', 'settings_changed',
-  'web_practice_started', 'web_practice_completed', 'download_clicked', 'extension_installed',
+  'web_practice_started', 'web_practice_completed', 'download_clicked', 'extension_installed', 'answer_evaluated',
 ] as const;
 const NAMES = new Set<string>(EVENT_NAMES);
 

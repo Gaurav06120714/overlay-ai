@@ -557,6 +557,13 @@ function performance() {
 /** Readiness for the target role, from every graded practice answer and every reviewed mock interview. */
 ipcMain.handle("readiness:get", () => performance().ready);
 
+/** How grading went, for the admin's evaluation analytics: type, score, tries, readable or not, capped. No text. */
+ipcMain.handle("eval:note", (_e, x: { mode?: string; ok?: boolean; count?: number; score?: number; kind?: string }) => {
+  const mode = ["general", "coding", "behavioral", "system_design", "hr"].includes(String(x?.mode)) ? String(x.mode) : "general";
+  track("answer_evaluated", { mode, ok: !!x?.ok, count: Math.min(5, Math.max(1, Number(x?.count) || 1)),
+    ...(typeof x?.score === "number" ? { score: Math.max(0, Math.min(10, Math.round(x.score))) } : {}),
+    ...(x?.kind === "capped" || x?.kind === "scored" ? { kind: x.kind } : {}) });
+});
 // The coach's plan is saved, and marked out of date once there are new results.
 const coachFile = () => path.join(app.getPath("userData"), "coach.json");
 ipcMain.handle("coach:get", () => {

@@ -197,7 +197,10 @@ type AiRes = {
   errors: { provider: string; code: string; count: number }[];
   bySource: Record<string, number>; byFeature: { feature: string; count: number }[]; costNote: string;
   outcomes?: { day: string; feature: string; answered: number; busy: number; limited: number; people: number }[];
+  grading?: { mode: string; graded: number; unreadable: number; retried: number; capped: number; avgScore: number | null }[];
+  scoreHistogram?: number[];
 };
+const MODE_LABEL: Record<string, string> = { general: "General", coding: "Coding", behavioral: "Behavioral", system_design: "System design", hr: "HR round" };
 const WHERE: Record<string, string> = { web_practice: "Web practice", mac_app: "Mac app (Overlay cloud)", study_buddy: "Study Buddy" };
 const usd = (v: number) => (v < 1 ? `$${v.toFixed(3)}` : `$${v.toLocaleString(undefined, { maximumFractionDigits: 2 })}`);
 const ms = (v: number) => (v >= 1000 ? `${(v / 1000).toFixed(1)}s` : `${v}ms`);
@@ -240,6 +243,23 @@ export function Ai() {
                   { h: "Limited", c: (o) => (o.limited ? <Pill tone="warn">{o.limited.toLocaleString()}</Pill> : "0"), cls: "num" },
                 ]} />
               </Card>
+            )}
+            {!!d.grading?.length && (
+              <Grid>
+                <Card title="Answer grading" sub="Practice answers graded in the Mac app by the shared rubric. Unreadable: the AI's reply couldn't be read even after a retry. Capped: a confident but wrong answer was held down." pad={false}>
+                  <Table rows={d.grading} keyOf={(g) => g.mode} cols={[
+                    { h: "Type", c: (g) => MODE_LABEL[g.mode] ?? g.mode },
+                    { h: "Graded", c: (g) => g.graded.toLocaleString(), cls: "num" },
+                    { h: "Avg score", c: (g) => (g.avgScore == null ? "—" : `${g.avgScore}/10`), cls: "num" },
+                    { h: "Unreadable", c: (g) => <Pill tone={g.unreadable / g.graded > 0.05 ? "bad" : g.unreadable ? "warn" : "good"}>{pct(g.unreadable / g.graded, 1)}</Pill> },
+                    { h: "Retried", c: (g) => pct(g.retried / g.graded, 1), cls: "num" },
+                    { h: "Capped", c: (g) => pct(g.capped / g.graded, 1), cls: "num" },
+                  ]} />
+                </Card>
+                <Card title="Score distribution" sub="Every graded practice answer, 0 to 10.">
+                  <Bars labels={Array.from({ length: 11 }, (_, i) => String(i))} values={d.scoreHistogram ?? []} color={SERIES[1]} />
+                </Card>
+              </Grid>
             )}
             <Card title="Requests per day by provider">
               <Bars labels={dayList} stack={provs.map((p, i) => ({ name: p, color: SERIES[i], values: dayList.map((day) => d.daily.find((x) => x.day === day && x.provider === p)?.requests ?? 0) }))} />

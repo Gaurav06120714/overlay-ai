@@ -132,6 +132,43 @@ function CallQuestions({ recap }: { recap: string }) {
   );
 }
 
+type ReadinessResult = { score: number | null; band: string | null; confidence: string | null; profileLabel: string; reasons: string[]; next: string };
+type ReadinessEngine = { readiness: (x: { answers: { mode: string; score: number; started: number }[]; mocks: { score: number; at: number }[]; role: string }) => ReadinessResult };
+
+/** Readiness from the synced scores, by the same engine as the Mac app (/readiness.js, from the site's docs). */
+function Readiness({ items }: { items: Item[] }) {
+  const [r, setR] = useState<ReadinessResult | null>(null);
+  useEffect(() => {
+    const run = () => {
+      const R = (window as unknown as { Readiness?: ReadinessEngine }).Readiness;
+      if (!R) return;
+      const answers = items.filter((i) => i.kind === "practice").flatMap((p) => (p.rounds || []).filter((x) => x.score != null)
+        .map((x) => ({ mode: p.mode || "general", score: x.score as number, started: Date.parse(p.startedAt) })));
+      const mocks = items.filter((i) => i.review).map((i) => ({ score: (i.review as Review).score, at: Date.parse(i.startedAt) }));
+      setR(R.readiness({ answers, mocks, role: "" }));
+    };
+    if ((window as unknown as { Readiness?: ReadinessEngine }).Readiness) { run(); return; }
+    const s = document.createElement("script");
+    s.src = "/readiness.js"; s.async = true; s.onload = run;
+    document.head.appendChild(s);
+  }, [items]);
+  if (!r) return null;
+  return (
+    <section className="panel">
+      <h2 className="h">Interview readiness</h2>
+      <div style={{ display: "flex", gap: 16, alignItems: "flex-start", flexWrap: "wrap" }}>
+        <div style={{ fontSize: 30, fontWeight: 800, minWidth: 72 }}>{r.score ?? "—"}{r.score != null && <span style={{ fontSize: 15, color: "var(--muted)" }}> / 100</span>}</div>
+        <div style={{ flex: "1 1 300px", fontSize: 13.5 }}>
+          {r.score != null && <div style={{ fontWeight: 600 }}>{r.band} <span style={{ fontWeight: 400, color: "var(--muted)" }}>· {r.profileLabel} interview · {r.confidence} confidence</span></div>}
+          {r.reasons.length > 0 && <ul style={{ margin: "6px 0", paddingLeft: 18 }}>{r.reasons.map((x) => <li key={x}>{x}</li>)}</ul>}
+          <div style={{ color: r.score == null ? "var(--muted)" : "inherit" }}>{r.next}</div>
+          <div style={{ color: "var(--muted)", fontSize: 12, marginTop: 6 }}>Weighted for a software engineering interview. Overlay for Mac weights it for the role in your profile.</div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 export default function InterviewsPage() {
   const [items, setItems] = useState<Item[] | null>(null);
   const [error, setError] = useState("");
@@ -180,6 +217,7 @@ export default function InterviewsPage() {
             <div className="stat"><div className="l">Practice questions answered</div><div className="n">{answered}</div><div className="d">in {practice.length} run{practice.length === 1 ? "" : "s"}</div></div>
             <div className="stat"><div className="l">Mock interviews</div><div className="n">{items.length - practice.length}</div></div>
           </div>
+          <Readiness items={items} />
           {reviewed && <ThisWeek item={reviewed} />}
           <Weakest runs={practice} />
           <Trend runs={practice} />

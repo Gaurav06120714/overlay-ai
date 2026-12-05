@@ -182,7 +182,7 @@ router.get('/ai', requirePerm('ai.read'), async (req, res) => {
   const source = req.query.source === 'mac' || req.query.source === 'server' ? String(req.query.source) : null;
   // 'user' rows (one per request, what the person saw) only feed `outcomes`; the rest are per-provider attempts.
   const src = source ? Prisma.sql`AND source = ${source}` : Prisma.sql`AND source <> 'user'`;
-  const [models, daily, errors, bySource, byFeature, outcomes] = await Promise.all([
+  const [models, daily, errors, bySource, byFeature, outcomes, grading, histogram] = await Promise.all([
     adminPrisma.$queryRaw<{ provider: string; model: string; requests: bigint; ok: bigint; avg_ms: number; p95_ms: number; tin: bigint; tout: bigint }[]>`
       SELECT provider, model, COUNT(*) AS requests, COUNT(*) FILTER (WHERE ok) AS ok, AVG("latencyMs")::float AS avg_ms,
              percentile_cont(0.95) WITHIN GROUP (ORDER BY "latencyMs")::float AS p95_ms, SUM("tokensIn") AS tin, SUM("tokensOut") AS tout
@@ -200,6 +200,18 @@ router.get('/ai', requirePerm('ai.read'), async (req, res) => {
       SELECT "createdAt"::date AS day, COALESCE(feature, 'other') AS feature, COUNT(*) FILTER (WHERE model = 'answered') AS answered,
              COUNT(*) FILTER (WHERE model = 'busy') AS busy, COUNT(*) FILTER (WHERE model = 'limited') AS limited, COUNT(DISTINCT "userId") AS people
       FROM ai_request_logs WHERE "createdAt" >= ${start} AND source = 'user' GROUP BY 1, 2 ORDER BY 1 DESC, 2`,
+    // Answer grading (the shared evaluator in the Mac app): per interview type, how often the AI's reply was
+    // unreadable, needed a second try, or was capped for a confident but wrong answer. No question or answer text.
+    adminPrisma.$queryRaw<{ mode: string; graded: bigint; unreadable: bigint; retried: bigint; capped: bigint; avg_score: number | null }[]>`
+      SELECT COALESCE(props->>'mode', 'general') AS mode, COUNT(*) AS graded,
+             COUNT(*) FILTER (WHERE COALESCE(props->>'ok', 'false') <> 'true') AS unreadable,
+             COUNT(*) FILTER (WHERE COALESCE((props->>'count')::float, 1) > 1) AS retried,
+             COUNT(*) FILTER (WHERE props->>'kind' = 'capped') AS capped,
+             AVG((props->>'score')::float) AS avg_score
+      FROM product_events WHERE name = 'answer_evaluated' AND "createdAt" >= ${start} GROUP BY 1 ORDER BY 2 DESC`,
+    adminPrisma.$queryRaw<{ score: number; count: bigint }[]>`
+      SELECT ROUND((props->>'score')::float)::int AS score, COUNT(*) AS count FROM product_events
+      WHERE name = 'answer_evaluated' AND "createdAt" >= ${start} AND props->>'score' IS NOT NULL GROUP BY 1 ORDER BY 1`,
   ]);
   const rows = models.map((m) => {
     const [pin, pout] = priceFor(m.provider);
@@ -222,6 +234,9 @@ router.get('/ai', requirePerm('ai.read'), async (req, res) => {
     bySource: Object.fromEntries(bySource.map((s) => [s.source, n(s.count)])),
     byFeature: byFeature.map((f) => ({ feature: f.feature, count: n(f.count) })),
     outcomes: outcomes.map((o) => ({ day: iso(o.day), feature: o.feature, answered: n(o.answered), busy: n(o.busy), limited: n(o.limited), people: n(o.people) })),
+    grading: grading.map((g) => ({ mode: g.mode, graded: n(g.graded), unreadable: n(g.unreadable), retried: n(g.retried), capped: n(g.capped),
+      avgScore: g.avg_score == null ? null : Math.round(g.avg_score * 10) / 10 })),
+    scoreHistogram: Array.from({ length: 11 }, (_, s) => n(histogram.find((h) => h.score === s)?.count ?? 0)),
     costNote: 'Estimated at list prices per million tokens (override with AI_PRICES). Free tiers cost $0 until their limits.',
   });
 });

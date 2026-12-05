@@ -99,14 +99,16 @@ $("practiceGrade").onclick = async () => {
   $("practiceGrade").disabled = true; $("practiceFeedback").innerHTML = "";
   // The shared evaluator (docs/evaluate.js): a rubric for this practice type, scored in parts, checked JSON back.
   const task = { kind: "feedback", question: round.question, answer: round.answer, delivery: deliveryText(round)?.line || "" };
-  let r, ev = null;
+  let r, ev = null, tries = 0;
   for (let attempt = 0; attempt < 2 && !ev; attempt++) {
     let got = 0;
     $("practiceState").textContent = attempt ? "Grading again…" : "Grading your answer against the rubric…";
     r = await runTask(task, t => { got += t.length; $("practiceState").textContent = `Grading your answer against the rubric… ${"·".repeat(Math.min(12, got >> 7))}`; });
     if (!r.ok || lastRound() !== round) break;
+    tries++;
     try { ev = Evaluate.parseEvaluation(r.text, practice?.mode || S.mode, round.answer); } catch (e) { r = { ok: false, error: e.message }; }
   }
+  if (tries) overlay.noteEval({ mode: practice?.mode || S.mode, ok: !!ev, count: tries, ...(ev ? { score: ev.overall, kind: ev.caps.length ? "capped" : "scored" } : {}) });
   $("practiceGrade").disabled = false;
   if (lastRound() !== round) return;
   if (!r.ok) { $("practiceState").textContent = r.cancelled ? "" : r.error || ""; return; }

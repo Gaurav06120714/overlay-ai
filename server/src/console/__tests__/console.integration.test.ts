@@ -155,14 +155,16 @@ describe('telemetry + remote config', () => {
         { name: 'resume_uploaded', props: { pages: 2, resume_text: 'John Doe', file: '/Users/x/cv.pdf' } },
         { name: 'not_a_real_event', props: {} },
         { name: 'crash', props: { kind: 'TypeError', reason: 'boom at /Users/gaurav/app.js for me@x.com' } },
+        { name: 'answer_evaluated', props: { mode: 'coding', ok: true, count: 2, score: 4, kind: 'capped', answer_text: 'my secret answer' } },
+        { name: 'answer_evaluated', props: { mode: 'coding', ok: false, count: 2 } },
       ],
       ai: [{ provider: 'Ollama', model: 'qwen2.5:7b', ok: true, latencyMs: 900, tokensIn: 300, tokensOut: 120, feature: 'answer' }],
     });
     expect(r.status).toBe(200);
-    expect(r.body.stored).toBe(3);
+    expect(r.body.stored).toBe(5);
     const ev = await prisma.productEvent.findMany({ where: { deviceId: `dev-${tag}` } });
     const all = JSON.stringify(ev.map((e) => e.props));
-    expect(all).not.toMatch(/secret words|John Doe|cv\.pdf|gaurav|me@x\.com/);
+    expect(all).not.toMatch(/secret words|John Doe|cv\.pdf|gaurav|me@x\.com|my secret answer/);
     expect(all).toContain('1200');
     await new Promise((res) => setTimeout(res, 1500));
     expect(await prisma.aiRequestLog.count({ where: { model: 'qwen2.5:7b', source: 'mac' } })).toBeGreaterThan(0);
@@ -269,6 +271,12 @@ describe('insights + exports', () => {
     expect(usage.body.totals.interview_completed.events).toBeGreaterThan(0);
     const ai = await request(app).get('/api/admin/ai').set(auth(owner));
     expect(ai.body.models.some((m: { model: string }) => m.model === 'qwen2.5:7b')).toBe(true);
+    const coding = ai.body.grading.find((g: { mode: string }) => g.mode === 'coding');
+    expect(coding.graded).toBeGreaterThanOrEqual(2);
+    expect(coding.unreadable).toBeGreaterThanOrEqual(1);
+    expect(coding.capped).toBeGreaterThanOrEqual(1);
+    expect(ai.body.scoreHistogram).toHaveLength(11);
+    expect(ai.body.scoreHistogram[4]).toBeGreaterThanOrEqual(1);
     const v = await request(app).get('/api/admin/versions').set(auth(owner));
     expect(v.body.versions.some((x: { version: string }) => x.version === '1.7.0')).toBe(true);
   });

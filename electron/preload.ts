@@ -67,6 +67,7 @@ contextBridge.exposeInMainWorld("overlay", {
   practiceHistory: call("practice:history"),
   readiness: call("readiness:get"),
   coach: call("coach:get"),
+  noteEval: call("eval:note"),
   writeCoach: call("coach:write"),
   syncStatus: call("sync:status"),
 });
