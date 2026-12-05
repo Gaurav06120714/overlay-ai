@@ -52,7 +52,7 @@ async function nextQuestion() {
   speechSynthesis.cancel();
   $("practiceNum").textContent = `Question ${practice.rounds.length + 1}`;
   $("practiceAnswer").value = ""; $("practiceFeedback").innerHTML = ""; $("practiceState").textContent = "";
-  $("practiceHintBox").hidden = true; $("practiceRetry").hidden = true;
+  $("practiceHintBox").hidden = true; $("practiceRetry").hidden = true; $("practiceDelivery").hidden = true;
   $("practiceGrade").disabled = true; $("practiceHint").disabled = true;
   let q = practice.queue.shift();
   if (!q) {
@@ -89,6 +89,7 @@ $("practiceGrade").onclick = async () => {
   await stopRecording();
   speechSynthesis.cancel();
   round.answer = $("practiceAnswer").value.trim();
+  showDelivery(round);
   $("practiceGrade").disabled = true; $("practiceState").textContent = "Grading your answer…";
   const r = await runTask({ kind: "feedback", question: round.question, answer: round.answer }, t => ($("practiceFeedback").innerHTML = renderMarkdown(t)));
   $("practiceGrade").disabled = false;
@@ -100,6 +101,23 @@ $("practiceGrade").onclick = async () => {
   await savePractice();
   await recordRun();
 };
+
+/** For an answer said out loud: time, words, pace, filler words and long pauses, worked out on this Mac (no AI).
+ *  Typed answers, or a mic that never heard speech, show nothing rather than made-up numbers. */
+function deliveryText(round) {
+  if (!round.answer || !round.clock?.seconds) return null;
+  const d = answerDelivery(round.answer, round.clock);
+  round.delivery = d; // kept with the round for the session file
+  const parts = [`${mmss(d.seconds)} speaking`, `${d.words} words`, d.wpm != null && `${d.wpm} words a minute (${d.pace})`,
+    d.fillers ? `at least ${d.fillers} filler word${d.fillers > 1 ? "s" : ""} (${d.topFillers.map(([w, n]) => `${w} ×${n}`).join(", ")})` : "no filler words heard",
+    d.longPauses ? `${d.longPauses} long pause${d.longPauses > 1 ? "s" : ""} (3 s or more)` : "no long pauses"].filter(Boolean);
+  return { line: parts.join(" · "), tips: d.tips };
+}
+function showDelivery(round) {
+  const d = deliveryText(round), box = $("practiceDelivery");
+  box.hidden = !d;
+  if (d) box.innerHTML = `<b>🎙 How you said it</b> ${esc(d.line)}${d.tips.length ? `<br><span class="muted">Tip: ${esc(d.tips.join("; "))}.</span>` : ""}`;
+}
 
 // Stuck: what a strong answer covers and in what order, without writing it (the answer box keeps what you typed).
 $("practiceHint").onclick = async () => {
@@ -254,7 +272,7 @@ async function writePractice() {
   if (!practice?.rounds.some(r => r.answer || r.feedback)) return;
   const who = [S.name, S.role && `for ${S.role}`, S.company && `at ${S.company}`].filter(Boolean).join(" ");
   const md = [`# Practice ${new Date(practice.started).toLocaleString()}`, who && `_${who}_`, averageText() && `**${averageText()}**`, "",
-    ...practice.rounds.filter(r => r.answer || r.feedback).flatMap((r, i) => [`## ${i + 1}. ${r.question}`, "", `**Your answer:** ${r.answer || "_(none)_"}`, "", r.feedback, ""])]
+    ...practice.rounds.filter(r => r.answer || r.feedback).flatMap((r, i) => [`## ${i + 1}. ${r.question}`, "", `**Your answer:** ${r.answer || "_(none)_"}`, "", ...(deliveryText(r) ? [`_🎙 ${deliveryText(r).line}_`, ""] : []), r.feedback, ""])]
     .join("\n");
   practice.file = await overlay.savePractice(md, practice.file);
 }
@@ -283,9 +301,11 @@ async function startRecording() {
   const ctx = new AudioContext({ sampleRate: 16000 }); // whisper wants 16 kHz; Chromium resamples properly
   await ctx.audioWorklet.addModule("pcm-worklet.js");
   const node = new AudioWorkletNode(ctx, "pcm-framer");
-  node.port.onmessage = e => overlay.sttFrame("me", e.data);
+  const round = lastRound();
+  const clock = round ? (round.clock ||= new VoiceClock()) : null; // speaking time and long pauses, from loudness
+  node.port.onmessage = e => { clock?.hear(frameRms(new Int16Array(e.data))); overlay.sttFrame("me", e.data); };
   ctx.createMediaStreamSource(stream).connect(node);
-  recorder = { stream, ctx };
+  recorder = { stream, ctx, clock };
   $("practiceMic").textContent = "■ done speaking"; $("practiceMic").classList.add("live");
   $("practiceState").textContent = "Listening… say your answer";
 }
@@ -295,6 +315,7 @@ async function stopRecording(stopWhisper = false) {
   if (recorder) {
     recorder.stream.getTracks().forEach(t => t.stop());
     recorder.ctx.close();
+    recorder.clock?.stop();
     recorder = null;
     $("practiceMic").textContent = "🎙 answer out loud"; $("practiceMic").classList.remove("live");
     $("practiceState").textContent = "Writing down your answer…";

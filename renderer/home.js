@@ -616,6 +616,8 @@ window.addEventListener("focus", () => { if (page === "interview") renderChecks(
 
 // ================= start =================
 (async () => {
+  // practice.js loads after this file: wait for it, or the first page could be drawn before it exists.
+  if (document.readyState === "loading") await new Promise(r => addEventListener("DOMContentLoaded", r, { once: true }));
   await refreshInfo();
   $("version").textContent = `Version ${info.version}`;
   showSideAccount(await overlay.accountInfo());

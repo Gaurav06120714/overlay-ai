@@ -14,30 +14,12 @@ export interface ReviewFile { meta: ReviewMeta; review?: Review; done?: boolean[
 
 export const VERDICTS: Record<Verdict, string> = { strong_hire: "Strong hire", hire: "Hire", no_hire: "No hire", strong_no_hire: "Strong no hire" };
 
-// Whisper drops many "um"s, so this counts what it wrote down: a floor, not the exact number.
-const FILLERS = /\b(um+|uh+|uhm|erm|hmm+|you know|i mean|kind of|sort of|basically|literally|actually)\b|(?:^|,\s*)like(?=,)/gi;
-const words = (s: string) => s.split(/\s+/).filter(Boolean).length;
-
+// Filler words, pace and answer length: one engine shared with Practice (the window loads the same file).
+// From dist/electron/review.js (and inside the app's asar) the renderer folder is two levels up.
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const speech = require("../../renderer/speech-stats.js") as { speakingStats: (answers: Pick<ReviewAnswer, "a" | "sec">[]) => Stats };
 /** Filler words, pace and answer length, from the transcribed answers. */
-export function speakingStats(answers: ReviewAnswer[]): Stats {
-  const said = answers.filter(a => a.a.trim());
-  const total = said.reduce((t, a) => t + words(a.a), 0);
-  const counts = new Map<string, number>();
-  for (const a of said) for (const m of a.a.matchAll(FILLERS)) {
-    const w = (m[1] ?? "like").toLowerCase().replace(/^(u|e)(h|r)?m+$/, "um").replace(/^uh+$/, "uh").replace(/^hm+$/, "hmm");
-    counts.set(w, (counts.get(w) ?? 0) + 1);
-  }
-  const fillers = [...counts.values()].reduce((a, b) => a + b, 0);
-  const timed = said.filter(a => a.sec >= 3);
-  const sec = timed.reduce((t, a) => t + a.sec, 0);
-  return {
-    words: total, fillers, fillersPer100: total ? Math.round((fillers / total) * 1000) / 10 : 0,
-    topFillers: [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3),
-    wpm: sec >= 10 ? Math.round(timed.reduce((t, a) => t + words(a.a), 0) / (sec / 60)) : null,
-    avgAnswerSec: timed.length ? Math.round(sec / timed.length) : null,
-    shortAnswers: answers.filter(a => words(a.a) < 15).length,
-  };
-}
+export const speakingStats = (answers: ReviewAnswer[]): Stats => speech.speakingStats(answers);
 
 export const REVIEW_SYSTEM = `You are the interview panel writing an honest debrief of a mock interview, to help the candidate improve.
 Reply with JSON only, no Markdown, in exactly this shape:

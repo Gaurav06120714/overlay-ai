@@ -142,6 +142,8 @@ code { font: 12px ui-monospace, Menlo, monospace; background: var(--sunk); borde
 button.live { background: var(--bad); border-color: var(--bad); color: #fff; }
 .hintbox { margin-top: 10px; padding: 10px 14px; border-radius: 10px; background: #FFF8E6; border: 1px solid #F1DFAE; }
 .hintbox ul { margin: 4px 0; } .hintbox p { margin: 4px 0; }
+.delivery { margin: 10px 0 0; padding: 10px 14px; border-radius: 10px; background: #EEF3FF; border: 1px solid #D5E0FA; font-size: 13px; line-height: 1.55; color: var(--text-2); }
+.delivery b { color: var(--text); margin-right: 6px; }
 .keys { font-size: 11.5px; margin: 10px 0 0; }
 kbd { display: inline-block; min-width: 18px; padding: 0 4px; margin: 0 1px; border: 1px solid var(--line-2); border-bottom-width: 2px; border-radius: 4px; background: var(--panel); font: 11px -apple-system, system-ui, sans-serif; text-align: center; color: var(--text-2); }
 .own { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 10px; }
