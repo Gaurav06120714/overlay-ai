@@ -31,9 +31,32 @@ export function AppNotices() {
       .catch(() => {});
   }, []);
 
-  if (!m?.enabled && !invite) return null;
+  // A new deploy while this tab was open (the build writes /version.txt): offer a refresh. Same check as the site's account.js.
+  const [updated, setUpdated] = useState(false);
+  useEffect(() => {
+    let seen = "";
+    const check = () => fetch(`/version.txt?t=${Date.now()}`, { cache: "no-store" }).then((r) => r.text()).then((t) => {
+      const v = t.trim();
+      if (!/^\d+$/.test(v)) return;
+      if (!seen) seen = v; else if (v !== seen) setUpdated(true);
+    }).catch(() => {});
+    const onShow = () => { if (!document.hidden) check(); };
+    check();
+    const t = setInterval(check, 5 * 60_000);
+    document.addEventListener("visibilitychange", onShow);
+    return () => { clearInterval(t); document.removeEventListener("visibilitychange", onShow); };
+  }, []);
+  const updateBar = updated && (
+    <div role="status" style={{ position: "fixed", left: "50%", bottom: 20, transform: "translateX(-50%)", zIndex: 100, display: "flex", alignItems: "center", gap: 14, width: "max-content", maxWidth: "calc(100vw - 32px)", padding: "10px 10px 10px 18px", borderRadius: 99, background: "#12151C", color: "#fff", fontSize: 14.5, fontWeight: 500, boxShadow: "0 12px 32px -12px rgba(18,21,28,.45)" }}>
+      Overlay has been updated.
+      <button onClick={() => location.reload()} style={{ flex: "none", border: 0, borderRadius: 99, padding: "8px 16px", background: "#fff", color: "#12151C", fontWeight: 600, fontSize: 14, cursor: "pointer" }}>Refresh</button>
+    </div>
+  );
+
+  if (!m?.enabled && !invite) return updateBar || null;
   return (
     <div style={{ display: "grid", gap: 10, marginBottom: 16 }}>
+      {updateBar}
       {m?.enabled && (
         <div role="status" style={{ padding: "12px 16px", borderRadius: 12, background: "#FEF4E6", color: "#93520B", fontWeight: 600, fontSize: 14 }}>
           {m.mode === "full" ? "Overlay is down for maintenance." : "Overlay is in read-only mode for maintenance — changes won’t save right now."}

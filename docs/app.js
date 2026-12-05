@@ -78,8 +78,9 @@
   // ---------------- status + tabs ----------------
   function status() {
     const acct = ls.get("overlay.account", null);
+    $("gate").hidden = signedIn();
     $("status").innerHTML = [
-      acct?.server ? `<span class="chip ok">Signed in as ${esc(acct.name || acct.email)} · free AI on</span>` : `<span class="chip warn">Sign in with Google at the top to use the free AI and keep your progress</span>`,
+      acct?.server ? `<span class="chip ok">Signed in as ${esc(acct.name || acct.email)} · free AI on</span>` : `<span class="chip warn">Not signed in</span>`,
       D.profile.resume ? `<span class="chip ok">Resume: ${D.profile.resume.split(/\s+/).length} words</span>` : `<span class="chip warn">No resume yet</span>`,
     ].join("");
   }

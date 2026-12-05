@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "site": "cp -R ../docs/. public/ && rm -f public/CNAME public/ARCHITECTURE.md",
+    "site": "cp -R ../docs/. public/ && rm -f public/CNAME public/ARCHITECTURE.md && date +%s > public/version.txt",
     "predev": "npm run site",
     "dev": "next dev",
     "prebuild": "npm run site",

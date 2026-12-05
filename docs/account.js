@@ -81,7 +81,9 @@
     .acct-out { margin-top: 10px; width: 100%; min-height: 40px; border-radius: 10px; border: 1px solid #C8CDD7; background: #fff; font: 600 14.5px "Instrument Sans", system-ui, sans-serif; cursor: pointer; color: #12151C; }
     .acct-out:hover { border-color: #AEB4C0; }
     .acct-note { color: #5B6170; font-size: 12.5px; margin: 8px 2px 0; }
-    .acct-err { color: #B8322A; font-size: 13px; max-width: 220px; }`;
+    .acct-err { color: #B8322A; font-size: 13px; max-width: 220px; }
+    #ovl-update { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 100; display: flex; align-items: center; gap: 14px; width: max-content; max-width: calc(100vw - 32px); padding: 10px 10px 10px 18px; border-radius: 99px; background: #12151C; color: #fff; font: 500 14.5px "Instrument Sans", system-ui, sans-serif; box-shadow: 0 12px 32px -12px rgba(18,21,28,.45); }
+    #ovl-update button { flex: none; border: 0; border-radius: 99px; padding: 8px 16px; background: #fff; color: #12151C; font: 600 14px "Instrument Sans", system-ui, sans-serif; cursor: pointer; }`;
   document.head.appendChild(css);
 
   /** The ID token's claims, checked for this site's client and Google as issuer. */
@@ -156,9 +158,35 @@
       auto_select: false,
     });
     google.accounts.id.renderButton(slot, { type: "standard", theme: "outline", size: "large", shape: "pill", text: "signin_with", logo_alignment: "left" });
+    // In-page sign-in spots (the Practise page's "Sign in to start" card) get the same button.
+    document.querySelectorAll("[data-signin]").forEach(el => google.accounts.id.renderButton(el, { type: "standard", theme: "filled_blue", size: "large", shape: "pill", text: "signin_with", logo_alignment: "left" }));
+  }
+
+  // A new deploy while this tab was open (the build writes /version.txt): offer a refresh rather than keep showing
+  // pages that may have changed or gone. Checks every 5 minutes and whenever the tab comes back into view.
+  function watchVersion() {
+    let seen;
+    const check = async () => {
+      try {
+        const v = (await (await fetch(`/version.txt?t=${Date.now()}`, { cache: "no-store" })).text()).trim();
+        if (!/^\d+$/.test(v)) return; // a static copy without the file
+        if (!seen) seen = v;
+        else if (v !== seen && !document.getElementById("ovl-update")) {
+          const b = document.createElement("div");
+          b.id = "ovl-update"; b.setAttribute("role", "status");
+          b.innerHTML = `<span>Overlay has been updated.</span><button type="button">Refresh</button>`;
+          b.querySelector("button").onclick = () => location.reload();
+          document.body.appendChild(b);
+        }
+      } catch {}
+    };
+    check();
+    setInterval(check, 5 * 60_000);
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) check(); });
   }
 
   function start() {
+    watchVersion();
     slot = document.getElementById("account");
     if (!slot || document.documentElement.classList.contains("phone")) return;
     slot.classList.add("acct");

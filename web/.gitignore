@@ -51,3 +51,4 @@ next-env.d.ts
 /public/robots.txt
 /public/sitemap.xml
 /public/screenshots/
+/public/version.txt
