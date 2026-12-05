@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.0.5 (2026-12-05)
+
+- **Readiness score.** Your progress opens with a 0–100 score for your target role, with the reasons behind
+  it and how sure it is. Until there are enough graded answers it shows what to practise next instead of a number.
+- **Your coach.** A short plan built from your own results: two or three things to work on, the scores or
+  questions that show it, a 10–20 minute drill for each, and practice questions aimed at the gaps.
+- **Fairer scoring.** Practice, the mock interview review and the website now grade answers the same way, with
+  a rubric for each interview type. A confident answer with the wrong core idea can't score high.
+- **Speaking feedback in practice.** Spoken answers show speaking time, pace, filler words and long pauses.
+- **A sharper interviewer.** The mock interviewer probes thin answers, goes deeper on strong ones and moves on
+  after two follow-ups.
+- **Fix:** system design and HR practice rounds were saved as general questions in your progress.
+
 ## 2.0.4 (2026-12-05)
 
 - **Progress by interview type.** Your progress shows how many answers you've given in each type and,
