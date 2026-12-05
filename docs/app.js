@@ -43,7 +43,8 @@
   }
   async function cloud(prompt, { system = "", json = false, onText } = {}) {
     const messages = [...(system || json ? [{ role: "system", content: `${system}${json ? "\nReply with one JSON object only, no code fences and no other text." : ""}` }] : []), { role: "user", content: prompt }];
-    const r = await post("/api/ai/v1/chat/completions", { messages, stream: !!onText, max_tokens: 2500 });
+    // JSON replies (problems, roadmaps) are long and useless when cut off, so they get the server's full allowance.
+    const r = await post("/api/ai/v1/chat/completions", { messages, stream: !!onText, max_tokens: json ? 4000 : 2500 });
     if (!r.ok) {
       let msg = ""; try { msg = (await r.json()).error?.message || ""; } catch {}
       throw new Error(r.status === 429 ? "You've reached the free limit for now (20 a minute, 400 a day). Wait a little and try again." : r.status === 401 ? "Sign in again at the top to use the free AI." : msg || `Overlay cloud error ${r.status}`);
@@ -67,7 +68,8 @@
     if (!signedIn()) throw new Error("Sign in with Google at the top to use the free AI. Nothing else to set up.");
     return cloud(prompt, opts);
   }
-  const parseJSON = t => { try { return JSON.parse(t); } catch { const m = t.match(/\{[\s\S]*\}/); return m ? JSON.parse(m[0]) : null; } };
+  /** The AI's JSON, or null when it isn't readable (e.g. cut off), so callers show their own "try again". */
+  const parseJSON = t => { try { return JSON.parse(t); } catch { try { const m = t.match(/\{[\s\S]*\}/); return m ? JSON.parse(m[0]) : null; } catch { return null; } } };
   const RESUME_MAX = 12000;
   const ctx = () => {
     const p = D.profile;
@@ -269,18 +271,22 @@
     $("newProblem").disabled = true; $("cState").textContent = "Writing a problem…"; $("reviewOut").innerHTML = "";
     try {
       const done = D.coding.slice(-15).map(x => x.title).join(", ") || "none";
-      const t = await ai(`${ctx()}\n\nDifficulty: ${$("diff").value}. Topic: ${$("topic").value.trim() || "pick one that fits their level and the role"}. Already practised (don't repeat): ${done}.`, {
+      const lk = LANG_KEY[D.profile.lang] || "python";
+      const note = { java: " It uses class Main.", javascript: " It reads all of stdin with require('fs').readFileSync(0,'utf8')." }[lk] || "";
+      // Only the starter for the chosen language: four of them made the reply long enough to be cut off.
+      const ask = () => ai(`${ctx()}\n\nDifficulty: ${$("diff").value}. Topic: ${$("topic").value.trim() || "pick one that fits their level and the role"}. Already practised (don't repeat): ${done}.`, {
         json: true,
-        system: `You write coding interview problems. Return JSON only: {"title":"…","topic":"…","difficulty":"Easy|Medium|Hard","statement":"Markdown problem statement with constraints","inputFormat":"how stdin is laid out","outputFormat":"what to print","examples":[{"input":"exact stdin text","output":"exact expected stdout"}],"starter":{"python":"…","javascript":"…","java":"…","cpp":"…"}}. Give 3 examples whose outputs are definitely correct. Each starter reads stdin, calls a solve function left for the candidate, and prints the result. The Java starter uses class Main. JavaScript reads all of stdin with require('fs').readFileSync(0,'utf8').`,
+        system: `You write coding interview problems. Return JSON only: {"title":"…","topic":"…","difficulty":"Easy|Medium|Hard","statement":"Markdown problem statement with constraints","inputFormat":"how stdin is laid out","outputFormat":"what to print","examples":[{"input":"exact stdin text","output":"exact expected stdout"}],"starter":"${D.profile.lang} code"}. Give 3 short examples whose outputs are definitely correct. The starter is ${D.profile.lang}: it reads stdin, calls a solve function left for the candidate, and prints the result.${note} Keep the statement under 250 words.`,
       });
-      const p = parseJSON(t);
-      if (!p?.statement || !p.examples?.length) throw new Error("The AI sent an incomplete problem. Try again.");
+      const ok = p => p?.statement && p.examples?.length;
+      let p = parseJSON(await ask());
+      if (!ok(p)) p = parseJSON(await ask()); // one more try: a cut-off or malformed reply is usually a one-off
+      if (!ok(p)) throw new Error("The AI sent an incomplete problem. Try again.");
       prob = p;
       $("problem").innerHTML = `<h3>${esc(p.title)} · ${esc(p.difficulty)} · ${esc(p.topic)}</h3>` + md(p.statement) +
         (p.inputFormat ? `<p><b>Input:</b> ${esc(p.inputFormat)}</p>` : "") + (p.outputFormat ? `<p><b>Output:</b> ${esc(p.outputFormat)}</p>` : "") +
         p.examples.map((e, i) => `<p><b>Example ${i + 1}</b></p><pre><code>Input:\n${esc(e.input)}\nOutput:\n${esc(e.output)}</code></pre>`).join("");
-      const lk = LANG_KEY[D.profile.lang] || "python";
-      $("code").value = p.starter?.[lk] || ""; $("codeLang").textContent = D.profile.lang;
+      $("code").value = typeof p.starter === "string" ? p.starter : p.starter?.[lk] || ""; $("codeLang").textContent = D.profile.lang;
       $("codeArea").hidden = false; $("console").textContent = lk === "python" || lk === "javascript" ? "Press Run examples." : `${D.profile.lang} can't run in the browser: use Review my code to check it.`;
       $("run").disabled = !(lk === "python" || lk === "javascript");
       D.coding.push({ title: p.title, topic: p.topic, difficulty: p.difficulty, at: Date.now(), passed: null }); save();
