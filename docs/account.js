@@ -96,6 +96,7 @@
   let slot;
   function render() {
     const user = store.get(KEY);
+    dispatchEvent(new Event("overlay:account")); // pages that show sign-in state (Practise) redraw it
     slot.innerHTML = "";
     if (!user) return renderSignIn();
     const first = (user.name || user.email || "You").split(" ")[0];

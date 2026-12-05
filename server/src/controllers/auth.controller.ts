@@ -220,6 +220,9 @@ export class AuthController {
         },
       });
       if (!user) { res.status(404).json({ error: 'User not found' }); return; }
+      // Sessions from before the signed-in hint existed lack it, so the website's pages thought they were
+      // signed out. Any "who am I?" from the hub adds it.
+      if (!req.cookies?.[SIGNED_IN_HINT]) res.cookie(SIGNED_IN_HINT, '1', { ...base('/', COOKIE_DOMAIN), httpOnly: false, maxAge: REFRESH_COOKIE_MAX_AGE });
       res.json({ user });
     } catch (error) {
       logger.error(error, 'Auth me error');

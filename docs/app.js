@@ -1,5 +1,5 @@
-// Overlay on the web: resume-based mock interviews, coding practice and a roadmap, using the user's own Gemini key.
-// No server: the key, profile and progress live in this browser's localStorage (per Google account when signed in).
+// Overlay on the web: resume-based mock interviews, coding practice and a roadmap. The AI is Overlay cloud, free for
+// signed-in people. The profile and progress live in this browser's localStorage (per Google account when signed in).
 (() => {
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -31,28 +31,6 @@
     return out.join("");
   }
 
-  // ---------------- Gemini ----------------
-  const API = "https://generativelanguage.googleapis.com/v1beta";
-  const key = () => ls.get("overlay.web.key", "");
-  async function pickModel() {
-    const cached = ls.get("overlay.web.model", "");
-    if (cached) return cached;
-    const r = await fetch(`${API}/models?pageSize=200`, { headers: { "x-goog-api-key": key() } });
-    if (!r.ok) throw await apiError(r);
-    const { models = [] } = await r.json();
-    const ok = models.filter(m => (m.supportedGenerationMethods || []).includes("generateContent") && /gemini-[\d.]+-flash/.test(m.name) && !/lite|image|tts|audio|live|exp|preview|thinking/.test(m.name));
-    const ver = n => parseFloat((n.match(/gemini-([\d.]+)/) || [0, 0])[1]);
-    ok.sort((a, b) => ver(b.name) - ver(a.name));
-    const name = ok[0]?.name || "models/gemini-2.0-flash";
-    ls.set("overlay.web.model", name);
-    return name;
-  }
-  async function apiError(r) {
-    let msg = ""; try { msg = (await r.json()).error?.message || ""; } catch {}
-    if (r.status === 400 && /API key/i.test(msg) || r.status === 403) return new Error("Your Gemini key was refused. Check it in Your profile.");
-    if (r.status === 429) return new Error("Gemini's free limit was reached. Wait a minute and try again.");
-    return new Error(`Gemini error ${r.status}${msg ? `: ${msg.slice(0, 160)}` : ""}`);
-  }
   // ---------------- Overlay cloud: free AI for signed-in people, no key (the server's free AI chain) ----------------
   const signedIn = () => !!ls.get("overlay.account", null)?.server;
   const cookie = n => decodeURIComponent((document.cookie.match(new RegExp(`(?:^|; )${n}=([^;]*)`)) || [])[1] || "");
@@ -84,38 +62,10 @@
     return all;
   }
 
-  /** One request. onText streams the answer as it's written. json:true asks for JSON back. Signed in: Overlay cloud
-   *  (free, no key), falling back to the person's own Gemini key if they saved one; signed out: their Gemini key. */
+  /** One request to Overlay cloud. onText streams the answer as it's written. json:true asks for JSON back. */
   async function ai(prompt, opts = {}) {
-    if (signedIn()) {
-      try { return await cloud(prompt, opts); }
-      catch (e) { if (!key()) throw e; } // busy or limited: their own key still works
-    }
-    return gemini(prompt, opts);
-  }
-  async function gemini(prompt, { system = "", json = false, onText } = {}) {
-    if (!key()) throw new Error("Sign in at the top for free AI with nothing to set up, or add your own Gemini key in Your profile.");
-    const model = await pickModel();
-    const body = { contents: [{ role: "user", parts: [{ text: prompt }] }], generationConfig: { temperature: json ? 0.7 : 0.8, ...(json ? { responseMimeType: "application/json" } : {}) } };
-    if (system) body.systemInstruction = { parts: [{ text: system }] };
-    const url = `${API}/${model}:${onText ? "streamGenerateContent?alt=sse" : "generateContent"}`;
-    const r = await fetch(url, { method: "POST", headers: { "content-type": "application/json", "x-goog-api-key": key() }, body: JSON.stringify(body) });
-    if (!r.ok) { if (r.status === 404) ls.set("overlay.web.model", ""); throw await apiError(r); }
-    if (!onText) {
-      const j = await r.json();
-      return (j.candidates?.[0]?.content?.parts || []).map(p => p.text || "").join("");
-    }
-    const reader = r.body.getReader(), dec = new TextDecoder(); let buf = "", all = "";
-    for (;;) {
-      const { value, done } = await reader.read(); if (done) break;
-      buf += dec.decode(value, { stream: true });
-      let i; while ((i = buf.indexOf("\n")) >= 0) {
-        const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
-        if (!line.startsWith("data:")) continue;
-        try { const t = (JSON.parse(line.slice(5)).candidates?.[0]?.content?.parts || []).map(p => p.text || "").join(""); if (t) { all += t; onText(all); } } catch {}
-      }
-    }
-    return all;
+    if (!signedIn()) throw new Error("Sign in with Google at the top to use the free AI. Nothing else to set up.");
+    return cloud(prompt, opts);
   }
   const parseJSON = t => { try { return JSON.parse(t); } catch { const m = t.match(/\{[\s\S]*\}/); return m ? JSON.parse(m[0]) : null; } };
   const RESUME_MAX = 12000;
@@ -129,8 +79,7 @@
   function status() {
     const acct = ls.get("overlay.account", null);
     $("status").innerHTML = [
-      acct ? `<span class="chip ok">Signed in as ${esc(acct.name || acct.email)}</span>` : `<span class="chip">Not signed in: progress is saved for this browser (sign in at the top to keep it per account)</span>`,
-      acct?.server ? `<span class="chip ok">Free AI: Overlay cloud</span>` : key() ? `<span class="chip ok">Gemini key saved</span>` : `<span class="chip warn">Sign in for free AI, or add a Gemini key</span>`,
+      acct?.server ? `<span class="chip ok">Signed in as ${esc(acct.name || acct.email)} · free AI on</span>` : `<span class="chip warn">Sign in with Google at the top to use the free AI and keep your progress</span>`,
       D.profile.resume ? `<span class="chip ok">Resume: ${D.profile.resume.split(/\s+/).length} words</span>` : `<span class="chip warn">No resume yet</span>`,
     ].join("");
   }
@@ -146,7 +95,6 @@
     const p = D.profile;
     $("role").value = p.role; $("company").value = p.company; $("level").value = p.level; $("lang").value = p.lang; $("resume").value = p.resume;
     $("resumeInfo").textContent = p.resume ? `${p.resume.split(/\s+/).length} words saved.` : "";
-    $("key").placeholder = key() ? "saved · paste a new key to replace it" : "AIza…";
   }
   $("saveProfile").onclick = () => {
     D.profile = { role: $("role").value.trim(), company: $("company").value.trim(), level: $("level").value, lang: $("lang").value, resume: $("resume").value.trim() };
@@ -167,14 +115,6 @@
       $("resume").value = text;
       $("resumeInfo").textContent = `${f.name}: ${text.split(/\s+/).length} words read. Check it, then Save profile.`;
     } catch { $("resumeInfo").textContent = "Couldn't read that file. Paste the text instead."; }
-  };
-  $("saveKey").onclick = async () => {
-    const k = $("key").value.trim();
-    if (k) { ls.set("overlay.web.key", k); ls.set("overlay.web.model", ""); $("key").value = ""; }
-    $("keyState").textContent = "Testing…";
-    try { const m = await pickModel(); $("keyState").innerHTML = `<span style="color:#137A49">✓ Works</span> · ${esc(m.replace("models/", ""))}`; }
-    catch (e) { $("keyState").innerHTML = `<span class="err">${esc(e.message)}</span>`; }
-    loadProfile(); status();
   };
 
   // ---------------- mock interview ----------------
@@ -278,7 +218,7 @@
         system: `You write coding interview problems. Return JSON only: {"title":"…","topic":"…","difficulty":"Easy|Medium|Hard","statement":"Markdown problem statement with constraints","inputFormat":"how stdin is laid out","outputFormat":"what to print","examples":[{"input":"exact stdin text","output":"exact expected stdout"}],"starter":{"python":"…","javascript":"…","java":"…","cpp":"…"}}. Give 3 examples whose outputs are definitely correct. Each starter reads stdin, calls a solve function left for the candidate, and prints the result. The Java starter uses class Main. JavaScript reads all of stdin with require('fs').readFileSync(0,'utf8').`,
       });
       const p = parseJSON(t);
-      if (!p?.statement || !p.examples?.length) throw new Error("Gemini sent an incomplete problem. Try again.");
+      if (!p?.statement || !p.examples?.length) throw new Error("The AI sent an incomplete problem. Try again.");
       prob = p;
       $("problem").innerHTML = `<h3>${esc(p.title)} · ${esc(p.difficulty)} · ${esc(p.topic)}</h3>` + md(p.statement) +
         (p.inputFormat ? `<p><b>Input:</b> ${esc(p.inputFormat)}</p>` : "") + (p.outputFormat ? `<p><b>Output:</b> ${esc(p.outputFormat)}</p>` : "") +
@@ -363,7 +303,7 @@
         system: `You are a placement mentor. From the resume, target role and level, build a week-by-week interview prep roadmap that fills their gaps and builds on what they know. Return JSON only: {"summary":"2 sentences on their strengths and the main gaps","weeks":[{"title":"Week 1: …","goal":"…","topics":["…"],"problems":[{"name":"exact LeetCode problem title","difficulty":"Easy|Medium|Hard"}],"project":"optional resume-related task or empty"}]}. 3-5 topics and 4-6 real, well-known LeetCode problems per week.`,
       });
       const p = parseJSON(t);
-      if (!p?.weeks?.length) throw new Error("Gemini sent an incomplete roadmap. Try again.");
+      if (!p?.weeks?.length) throw new Error("The AI sent an incomplete roadmap. Try again.");
       D.plan = p; D.planDone = {}; save(); renderPlan(); $("rState").textContent = "";
     } catch (e) { $("rState").innerHTML = `<span class="err">${esc(e.message)}</span>`; }
     $("makePlan").disabled = false;
@@ -387,7 +327,7 @@
   window.__overlayWeb = { runPython, runJS, md }; // for checks from the console
   loadProfile(); status(); history_(); renderPlan();
   const start = location.hash.slice(1);
-  tab(["profile", "interview", "coding", "roadmap"].includes(start) ? start : ((key() || signedIn()) && D.profile.resume ? "interview" : "profile"));
+  tab(["profile", "interview", "coding", "roadmap"].includes(start) ? start : (signedIn() && D.profile.resume ? "interview" : "profile"));
   // "Practise again" from the Interviews page: /app?q=<question>&type=<type>#interview opens straight on that question.
   const qs = new URLSearchParams(location.search);
   if (qs.get("q")) {
@@ -401,4 +341,6 @@
   // Signing in or out in the top bar switches whose data is shown.
   let lastWho = who();
   setInterval(() => { if (who() !== lastWho) { lastWho = who(); D = ls.get(DATA(), {}); location.reload(); } }, 1500);
+  addEventListener("overlay:account", status); // the top bar confirmed (or ended) the session after this page drew
+  try { localStorage.removeItem("overlay.web.key"); localStorage.removeItem("overlay.web.model"); } catch {} // keys aren't used any more
 })();

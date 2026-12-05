@@ -38,7 +38,7 @@
   <p>If you sign in with GitHub and turn on syncing, your accepted solutions are written to a repository in your own GitHub account. The GitHub token is stored encrypted.</p>
 
   <h2>Overlay on the web (practice)</h2>
-  <p>On the practice page (/app.html), your profile, resume text, Gemini key and practice progress are stored only in your browser (local storage on overlayai.dev). When you ask for a question, a problem, a review or a roadmap, the page sends your profile, resume text and the request <b>directly from your browser to Google's Gemini API</b> with your own key, under Google's terms. The Overlay server never receives them. Resume PDFs are read inside your browser.</p>
+  <p>On the practice page (/app.html), your profile, resume text and practice progress are stored in your browser (local storage on overlayai.dev). It works when you're signed in with Google; no key is needed. When you ask for a question, a problem, a review or a roadmap, the page sends your profile, resume text and the request to the Overlay server, which passes it to a free AI service to write the answer, the same way as Overlay cloud in the app (below). Interview scores are saved to your account so they show on your Interviews page. Resume PDFs are read inside your browser.</p>
 
   <h2>The Overlay app</h2>
   <ul>

@@ -62,7 +62,7 @@ export default function Login() {
       const g = (window as unknown as { google?: Gis }).google;
       if (!g || !googleBtn.current) return;
       g.accounts.id.initialize({ client_id: GOOGLE_CLIENT_ID, callback: signIn, ux_mode: "popup", auto_select: false });
-      g.accounts.id.renderButton(googleBtn.current, { type: "standard", theme: "outline", size: "large", shape: "pill", text: "continue_with", width: 320 });
+      g.accounts.id.renderButton(googleBtn.current, { type: "standard", theme: "outline", size: "large", shape: "pill", text: "continue_with", width: Math.max(200, Math.min(320, googleBtn.current.clientWidth)) });
     };
     if ((window as unknown as { google?: Gis }).google) return render();
     const s = document.createElement("script");
@@ -96,19 +96,27 @@ export default function Login() {
 
       {/* RIGHT FORM */}
       <div className="form-side">
+        <a className="auth-back" href="/">
+          <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
+          Back to home
+        </a>
         <div className="form">
-          <a className="back" href="/">← Back to home</a>
-          <div className="m-brand"><span className="mark" role="img" aria-label="Overlay Logo">O</span> Overlay</div>
+          <span className="form-logo" role="img" aria-label="Overlay" />
           <h2>Sign in to Overlay</h2>
-          <div className="sub">One account for the whole site — your coding hub, practice and progress. No passwords to manage.</div>
+          <div className="sub">One account for the whole site: your coding hub, practice and progress. No passwords to manage.</div>
 
-          <div ref={googleBtn} style={{ display: "flex", justifyContent: "center", minHeight: 44 }} />
-          {googleError && <p style={{ color: "var(--brand)", fontSize: 13, margin: "6px 0 0", textAlign: "center" }}>{googleError}</p>}
+          <div ref={googleBtn} className="g-slot" />
+          {googleError && <p className="g-err">{googleError}</p>}
 
-          <p className="why" style={{ textAlign: "center", marginTop: 10 }}>Used GitHub to sign in before? Use Google with the same email address and you&apos;ll get the same account.</p>
+          <ul className="perks">
+            <li>All your coding stats on one page</li>
+            <li>Free AI interview practice</li>
+            <li>Study rooms with friends</li>
+          </ul>
 
-          <div className="alt">New to Overlay? Signing in creates your account. <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a></div>
+          <p className="why">Used GitHub to sign in before? Use Google with the same email and you&apos;ll get the same account.</p>
         </div>
+        <div className="alt">New to Overlay? Signing in creates your account. <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a></div>
       </div>
     </div>
   );
