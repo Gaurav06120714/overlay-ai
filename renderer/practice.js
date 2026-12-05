@@ -180,8 +180,33 @@ document.addEventListener("keydown", e => {
 async function recordRun() {
   if (!practice) return;
   await overlay.recordPractice({ id: practice.id, started: practice.started, mode: practice.mode,
-    rounds: practice.rounds.filter(r => r.feedback).map(r => ({ question: r.question, score: r.score, seconds: r.seconds ?? 0 })) });
+    rounds: practice.rounds.filter(r => r.feedback).map(r => ({ question: r.question, score: r.score, seconds: r.seconds ?? 0,
+      gaps: [...(r.eval?.incorrect || []), ...(r.eval?.missing || []), ...(r.eval?.concepts || [])].slice(0, 6), // for the coach
+      ...(r.delivery?.wpm ? { words: r.delivery.words, wpm: r.delivery.wpm, fillers: r.delivery.fillers } : {}) })) });
   renderProgress();
+}
+
+// ---------------- your coach: a plan from your own results (the AI writes it; nothing made up) ----------------
+async function renderCoach(busy = false, error = "") {
+  const el = $("coach"), { coach, newResults, ready } = await overlay.coach();
+  const btn = label => `<button id="coachWrite" class="${coach ? "" : "primary"}" ${busy || ready.score == null ? "disabled" : ""}>${busy ? "Writing your plan…" : label}</button>`;
+  const err = error ? `<p class="off">${esc(error)}</p>` : "";
+  if (!coach) {
+    el.innerHTML = `<p class="muted">${ready.score == null ? esc(ready.next) : "A plan built from your graded answers, what the grader said you missed, how you speak and your mock interviews. Uses your AI model."}</p>${err}<div class="actions">${btn("Get my coaching plan")}</div>`;
+  } else {
+    el.innerHTML = `${coach.summary ? `<p>${esc(coach.summary)}</p>` : ""}
+      <ol class="focus">${coach.focus.map(f => `<li><b>${esc(f.title)}</b>${f.evidence ? `<br><span class="muted">${esc(f.evidence)}</span>` : ""}<br>${esc(f.drill)}</li>`).join("")}</ol>
+      ${coach.habit ? `<p>🎙 ${esc(coach.habit)}</p>` : ""}${err}
+      <div class="actions"><button id="coachPractice" class="primary">Practise these ${coach.questions.length} questions</button>${btn(newResults ? `Update with ${newResults} new result${newResults > 1 ? "s" : ""}` : "Write it again")}
+      <span class="muted">${new Date(coach.at).toLocaleDateString()} · ${esc(coach.by)}</span></div>`;
+    $("coachPractice").onclick = () => startPractice(coach.questions);
+  }
+  const w = $("coachWrite");
+  if (w) w.onclick = async () => {
+    await renderCoach(true);
+    const r = await overlay.writeCoach();
+    renderCoach(false, r.ok ? "" : r.error);
+  };
 }
 
 // ---------------- your progress: chart of run averages, weak spots, every answer ----------------
@@ -215,6 +240,7 @@ function readinessHtml(r) {
 }
 async function renderProgress() {
   const el = $("progress");
+  renderCoach();
   const ready = readinessHtml(await overlay.readiness());
   const runs = (await overlay.practiceHistory()).map(r => ({ ...r, scored: r.rounds.filter(x => x.score != null) })).filter(r => r.scored.length).sort((a, b) => a.started - b.started);
   if (!runs.length) { el.innerHTML = `${ready}<p class="muted">Grade your first practice answer and your scores show up here: a chart over time, your weak spots and how long you take to answer.</p>`; return; }

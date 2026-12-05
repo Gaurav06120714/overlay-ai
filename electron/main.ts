@@ -14,6 +14,7 @@ import { loadLibrary, type Library } from "./library";
 import { SITE, signInUrl, takeState, exchange, whoAmI, revoke } from "./account";
 import { collect, push, type SyncState } from "./sync";
 import { loadVoice, voiceReady, speak, Sentences, MODEL_MB, type VoiceName } from "./voice";
+import { coachDigest, coachPrompt, parseCoach, coachBasis, coachHabit, type Coach, type CoachRound, type ReadinessResult } from "./coach";
 import { reviewPrompt, parseReview, speakingStats, recapMarkdown, weakQuestions, type Review, type ReviewFile, type ReviewMeta } from "./review";
 
 app.setName("Overlay"); // keeps settings in ~/Library/Application Support/Overlay for dev and packaged builds
@@ -508,7 +509,8 @@ ipcMain.handle("sessions:list", () => {
   } catch { return []; }
 });
 // Practice history (scores and answer times over time) for the progress chart.
-type PracticeRound = { question: string; score: number | null; seconds: number };
+// gaps: what the grader said was missing or wrong (kept on this Mac, not synced); words/wpm/fillers: spoken answers only.
+type PracticeRound = CoachRound;
 type PracticeRun = { id: string; started: number; mode: string; rounds: PracticeRound[] };
 const historyFile = () => path.join(app.getPath("userData"), "practice-history.json");
 const readHistory = (): PracticeRun[] => { try { return JSON.parse(fs.readFileSync(historyFile(), "utf8")); } catch { return []; } };
@@ -518,7 +520,12 @@ function cleanRun(r: PracticeRun): PracticeRun | null {
   const num = (n: unknown, max: number) => (typeof n === "number" && Number.isFinite(n) ? Math.max(0, Math.min(max, n)) : null);
   return {
     id: r.id.slice(0, 40), started: num(r.started, 1e14) ?? Date.now(), mode: ["general", "coding", "behavioral", "system_design", "hr"].includes(r.mode) ? r.mode : "general",
-    rounds: r.rounds.slice(0, 200).map(x => ({ question: String(x?.question ?? "").slice(0, 400), score: num(x?.score, 10), seconds: num(x?.seconds, 36000) ?? 0 })),
+    rounds: r.rounds.slice(0, 200).map(x => {
+      const gaps = Array.isArray(x?.gaps) ? x.gaps.filter(g => typeof g === "string" && g.trim()).slice(0, 6).map(g => g.slice(0, 160)) : [];
+      const words = num(x?.words, 1e5), wpm = num(x?.wpm, 1000), fillers = num(x?.fillers, 1e5);
+      return { question: String(x?.question ?? "").slice(0, 400), score: num(x?.score, 10), seconds: num(x?.seconds, 36000) ?? 0,
+        ...(gaps.length ? { gaps } : {}), ...(words && wpm != null ? { words, wpm, fillers: fillers ?? 0 } : {}) };
+    }),
   };
 }
 ipcMain.handle("practice:record", (_e, run: PracticeRun) => {
@@ -535,16 +542,49 @@ ipcMain.handle("practice:record", (_e, run: PracticeRun) => {
 });
 ipcMain.handle("practice:history", () => readHistory());
 // eslint-disable-next-line @typescript-eslint/no-require-imports
-const Readiness = require("../../docs/readiness.js") as { readiness: (x: { answers: { mode: string; score: number; started: number }[]; mocks: { score: number; at: number }[]; role: string }) => unknown };
-/** Readiness for the target role, from every graded practice answer and every reviewed mock interview. */
-ipcMain.handle("readiness:get", () => {
-  const answers = readHistory().flatMap(r => r.rounds.filter(x => typeof x.score === "number").map(x => ({ mode: r.mode, score: x.score as number, started: r.started })));
+const Readiness = require("../../docs/readiness.js") as { readiness: (x: { answers: { mode: string; score: number; started: number }[]; mocks: { score: number; at: number }[]; role: string }) => ReadinessResult };
+/** Everything the candidate has been scored on: practice history, mock interview reviews, and readiness from both. */
+function performance() {
+  const runs = readHistory();
   let files: string[] = [];
   try { files = fs.readdirSync(sessionsDir()).filter(f => f.endsWith(".review.json")); } catch { /* no sessions yet */ }
-  const mocks = files.map(f => { try { return (JSON.parse(fs.readFileSync(path.join(sessionsDir(), f), "utf8")) as ReviewFile).review; } catch { return undefined; } })
-    .filter((r): r is Review => typeof r?.score === "number").map(r => ({ score: r.score, at: r.at }));
-  return Readiness.readiness({ answers, mocks, role: aiSettings().role });
+  const reviews = files.map(f => { try { return (JSON.parse(fs.readFileSync(path.join(sessionsDir(), f), "utf8")) as ReviewFile).review; } catch { return undefined; } })
+    .filter((r): r is Review => typeof r?.score === "number");
+  const answers = runs.flatMap(r => r.rounds.filter(x => typeof x.score === "number").map(x => ({ mode: r.mode, score: x.score as number, started: r.started })));
+  const ready = Readiness.readiness({ answers, mocks: reviews.map(r => ({ score: r.score, at: r.at })), role: aiSettings().role });
+  return { runs, reviews, ready, basis: coachBasis(runs, reviews) };
+}
+/** Readiness for the target role, from every graded practice answer and every reviewed mock interview. */
+ipcMain.handle("readiness:get", () => performance().ready);
+
+// The coach's plan is saved, and marked out of date once there are new results.
+const coachFile = () => path.join(app.getPath("userData"), "coach.json");
+ipcMain.handle("coach:get", () => {
+  const { ready, basis } = performance();
+  let coach: Coach | null = null;
+  try { coach = JSON.parse(fs.readFileSync(coachFile(), "utf8")); } catch { /* none yet */ }
+  return { coach, newResults: coach ? Math.max(0, basis - coach.basis) : 0, ready };
 });
+ipcMain.handle("coach:write", () => wrap(async () => {
+  const { runs, reviews, ready, basis } = performance();
+  const digest = coachDigest(runs, reviews, ready);
+  if (!digest) throw new Error(ready.next);
+  const settings = aiSettings(), { system, user } = coachPrompt(digest, contextOf(settings));
+  const t0 = Date.now();
+  let coach: Coach | null = null, lastErr: Error | null = null;
+  for (let attempt = 0; attempt < 2 && !coach; attempt++) {
+    let text = "";
+    try {
+      const by = await streamAnswer({ transcript: [], prompt: { system, user }, json: true }, { settings, key: getKey }, t => { text += t; }, new AbortController().signal);
+      coach = parseCoach(text, by, basis, coachHabit(runs, reviews));
+    } catch (e) { lastErr = e as Error; }
+  }
+  noteAi("coach", t0, !!coach, 0, coach ? undefined : "error");
+  if (!coach) throw lastErr ?? new Error("The coach failed.");
+  fs.writeFileSync(coachFile(), JSON.stringify(coach));
+  track("feature_used", { feature: "coach" });
+  return { coach };
+}));
 
 /** Saves a practice run as a session; the first save picks the file name, later saves pass it back. */
 ipcMain.handle("practice:save", (_e, markdown: string, name?: string) => {

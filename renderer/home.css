@@ -154,6 +154,7 @@ kbd { display: inline-block; min-width: 18px; padding: 0 4px; margin: 0 1px; bor
 .roundtop { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .timer { font: 600 15px ui-monospace, Menlo, monospace; color: var(--muted); font-variant-numeric: tabular-nums; }
 .timer.slow { color: var(--warn); }
+.focus { padding-left: 20px; } .focus li { margin-bottom: 10px; line-height: 1.45; }
 .ready { display: flex; gap: 16px; align-items: flex-start; border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; margin-bottom: 16px; }
 .ready-score { flex: none; min-width: 72px; text-align: center; }
 .ready-score b { font-size: 34px; line-height: 1; color: var(--text); font-variant-numeric: tabular-nums; }
