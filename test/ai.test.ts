@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { streamAnswer, warmOllama, ollamaModels, systemPrompt, userText, taskPrompt, chatModels, CLOUD, REWRITES, LANGUAGES, languageLine, PREP_SYSTEM, FEEDBACK_SYSTEM, MAX_RESUME, MAX_JOB, type AiSettings } from "../electron/ai";
+import { streamAnswer, warmOllama, ollamaModels, systemPrompt, userText, taskPrompt, chatModels, CLOUD, REWRITES, LANGUAGES, languageLine, PREP_SYSTEM, FEEDBACK_SYSTEM, HINT_SYSTEM, MAX_RESUME, MAX_JOB, type AiSettings } from "../electron/ai";
 
 const base: AiSettings = {
   provider: "ollama", ollamaModel: "qwen2.5-coder:7b", ollamaVisionModel: "gemma3:4b",
@@ -94,6 +94,20 @@ test("prep and practice prompts carry the resume, the job, the question and the 
   assert.equal(f.system, FEEDBACK_SYSTEM);
   assert.match(f.user, /Question: Explain a hash map\.\n\nCandidate's answer: It maps keys to values\.$/);
   assert.match(taskPrompt({ kind: "feedback", question: "Q", answer: " " }, s).user, /\(no answer\)/);
+});
+
+test("a hint names the question and the resume but asks for talking points, not the answer", () => {
+  const s = { ...base, resume: "Built a BLE messenger in Rust" };
+  const h = taskPrompt({ kind: "hint", question: "Tell me about a hard bug." }, s);
+  assert.equal(h.system, HINT_SYSTEM);
+  assert.match(h.system, /not the answer/);
+  assert.match(h.user, /Question: Tell me about a hard bug\./); assert.match(h.user, /BLE messenger/);
+});
+
+test("system design and HR practice ask their own kind of question", () => {
+  assert.match(taskPrompt({ kind: "question", asked: [] }, { ...base, mode: "system_design" as const }).system, /system design/);
+  assert.match(taskPrompt({ kind: "question", asked: [] }, { ...base, mode: "hr" as const }).system, /salary expectations/);
+  assert.match(systemPrompt({ ...base, mode: "system_design" as const }), /requirements and scale/);
 });
 
 test("rewrite keeps the live-answer system prompt (cached by Ollama) and asks for the chosen style", () => {

@@ -6,7 +6,7 @@ export type Provider = "ollama" | "claude" | "cloud";
 // "overlay": overlayai.dev's free AI (several free providers behind one endpoint), signed in with Google, no key.
 export type CloudPreset = "overlay" | "gemini" | "groq" | "openrouter" | "openai";
 export type Stt = "local" | "speechmatics" | "off";
-export type Mode = "general" | "coding" | "behavioral";
+export type Mode = "general" | "coding" | "behavioral" | "system_design" | "hr";
 
 export interface Settings {
   version: number;

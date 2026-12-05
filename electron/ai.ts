@@ -69,6 +69,8 @@ const MODES: Record<Mode, string> = {
   general: "Start with 2-4 short bullet points the candidate can say out loud, then one or two sentences of detail only if it helps.",
   coding: "This is a coding conversation. If there is a problem (in the transcript or on the screenshot), give: the approach in 1-2 lines, clean working code in the language shown (default Python), and time/space complexity. Keep prose short.",
   behavioral: "This is a behavioral interview. Answer the latest question as a short STAR story (Situation, Task, Action, Result) the user can say in about a minute, using the resume for real details. Never invent employers, numbers or projects that aren't in the resume. If the latest question is technical rather than about experience, just answer it directly.",
+  system_design: "This is a system design interview. Answer in the order a strong candidate talks: clarify requirements and scale, the main components, the data model, how a request flows, then bottlenecks and trade-offs. Short bullets the user can say out loud.",
+  hr: "This is an HR round (fit, motivation, salary, notice period, relocation, strengths and weaknesses). Give a short, honest, positive answer the user can say in under a minute, using real details from the resume. Never invent numbers or offers.",
 };
 
 /** Keeps very long resumes / job posts from overflowing a local model's memory (which silently drops the prompt's start). */
@@ -133,6 +135,7 @@ export type Task =
   | { kind: "prep" }                                       // likely questions with talking points
   | { kind: "question"; asked: string[] }                  // practice: the AI interviewer's next question
   | { kind: "feedback"; question: string; answer: string } // practice: score one answer
+  | { kind: "hint"; question: string }                     // practice: talking points, not the answer
   | { kind: "rewrite"; style: Rewrite; question: string; answer: string }; // popup: redo the shown answer
 
 export const REWRITES: Record<Rewrite, string> = {
@@ -157,10 +160,18 @@ A better answer the candidate could say in about 45 seconds.
 Use only facts that appear in their resume or in their own answer. Never invent employers, projects, numbers, team sizes, dates or results. Where a specific detail would help but isn't given, write a placeholder in square brackets such as [project name] or [result, e.g. % faster] for the candidate to fill in.
 Be direct and specific. If the answer is empty or off-topic, say so and score it low.`;
 
+export const HINT_SYSTEM = `You are an interview coach. The candidate is stuck on a practice question. Give a hint, not the answer:
+- 3 short bullet points: what a strong answer should cover, in the order to say it
+- for a story question, which experience from their resume to use
+- for a technical question, the key idea or approach only, no code
+Use only facts from the resume. Under 70 words. No introduction.`;
+
 const FOCUS: Record<Mode, string> = {
   general: "Mix questions about their resume, the role and how they work.",
   coding: "Ask technical and coding questions that fit the role and their skills (a small problem to solve, a concept to explain, a design trade-off).",
   behavioral: "Ask behavioral questions (teamwork, conflict, failure, leadership, impact) tied to their resume.",
+  system_design: "Ask system design questions sized to their level (design a URL shortener, a chat app, a rate limiter, a feed), or a follow-up on scaling, data models or trade-offs in a system from their resume.",
+  hr: "Ask HR-round questions: why this company and role, strengths and weaknesses, where they see themselves, salary expectations, notice period, relocation, gaps or switches in their resume.",
 };
 
 /** The system and user prompts for a prep / practice task. */
@@ -174,6 +185,7 @@ export function taskPrompt(t: Task, s: AiSettings): { system: string; user: stri
   const ctx = contextOf(s) || "The candidate gave no resume or job description.";
   if (t.kind === "prep") return { system: PREP_SYSTEM, user: ctx };
   if (t.kind === "feedback") return { system: FEEDBACK_SYSTEM, user: `${ctx}\n\nQuestion: ${t.question}\n\nCandidate's answer: ${t.answer.trim() || "(no answer)"}` };
+  if (t.kind === "hint") return { system: HINT_SYSTEM, user: `${ctx}\n\nQuestion: ${t.question}` };
   const job = [s.role, s.company && `at ${s.company}`].filter(Boolean).join(" ");
   return {
     system: `You are a friendly but rigorous interviewer${job ? ` hiring for ${job}` : ""}. ${FOCUS[s.mode]}${s.practiceRecord ? " When you ask a technical question, prefer the candidate's least practised topics." : ""} Ask exactly one question, in one or two sentences. Reply with the question only: no greeting, no numbering, no answer.`,

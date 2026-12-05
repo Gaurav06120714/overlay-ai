@@ -46,12 +46,14 @@ function keepAnswer() { const r = lastRound(); if (r && !r.feedback) r.answer = 
 async function nextQuestion() {
   const my = ++questionSeq;
   await stopRecording();
+  if (!practice || my !== questionSeq) return; // ended or moved on while the mic was being turned off
   keepAnswer();
   savePractice();
   speechSynthesis.cancel();
   $("practiceNum").textContent = `Question ${practice.rounds.length + 1}`;
   $("practiceAnswer").value = ""; $("practiceFeedback").innerHTML = ""; $("practiceState").textContent = "";
-  $("practiceGrade").disabled = true;
+  $("practiceHintBox").hidden = true; $("practiceRetry").hidden = true;
+  $("practiceGrade").disabled = true; $("practiceHint").disabled = true;
   let q = practice.queue.shift();
   if (!q) {
     $("practiceQuestion").innerHTML = `<span class="muted">The interviewer is thinking…</span>`;
@@ -63,7 +65,7 @@ async function nextQuestion() {
   const round = { question: q, answer: "", feedback: "", score: null, shownAt: Date.now(), seconds: null };
   practice.rounds.push(round);
   $("practiceQuestion").textContent = q;
-  $("practiceGrade").disabled = false;
+  $("practiceGrade").disabled = false; $("practiceHint").disabled = false;
   // When the question is read out loud, your time starts when the voice finishes (no clock jumping back to 0:00).
   if (S.speakQuestions) {
     stopTimer(); $("practiceTimer").textContent = "Reading…"; $("practiceTimer").classList.remove("slow");
@@ -92,11 +94,52 @@ $("practiceGrade").onclick = async () => {
   $("practiceGrade").disabled = false;
   if (!r.ok) { $("practiceState").textContent = r.error || ""; return; }
   round.feedback = r.text; round.score = feedbackScore(r.text);
+  $("practiceRetry").hidden = false;
   $("practiceState").textContent = `Answered in ${mmss(round.seconds)} · ${r.by}`;
   $("practiceScore").textContent = averageText();
   await savePractice();
   await recordRun();
 };
+
+// Stuck: what a strong answer covers and in what order, without writing it (the answer box keeps what you typed).
+$("practiceHint").onclick = async () => {
+  const round = lastRound();
+  if (!round) return;
+  $("practiceHint").disabled = true;
+  const box = $("practiceHintBox");
+  box.hidden = false; box.innerHTML = `<p class="muted">Thinking of a hint…</p>`;
+  const r = await runTask({ kind: "hint", question: round.question }, t => { if (lastRound() === round) box.innerHTML = renderMarkdown(t); });
+  $("practiceHint").disabled = false;
+  if (lastRound() !== round) return;
+  if (!r.ok) box.innerHTML = r.cancelled ? "" : `<p class="off">${esc(r.error)}</p>`;
+  else round.hinted = true;
+};
+
+// Try the same question again after the feedback: a new round, so the better score counts on its own.
+$("practiceRetry").onclick = () => {
+  const round = lastRound();
+  if (!practice || !round) return;
+  practice.queue.unshift(round.question);
+  nextQuestion();
+};
+
+// Your own questions, one per line (numbering and bullets are dropped).
+$("ownStart").onclick = () => {
+  const qs = $("ownQuestions").value.split("\n").map(l => l.replace(/^\s*(?:[-*•]|\d+[.)])\s*/, "").trim()).filter(l => l.length > 3);
+  if (!qs.length) { $("ownState").textContent = "Add at least one question, one per line."; return; }
+  $("ownState").textContent = `${qs.length} question${qs.length === 1 ? "" : "s"}, then the AI's own.`;
+  startPractice(qs);
+};
+
+// Keyboard: ⌘↩ gets feedback, or the next question once the feedback is in; ⌘D turns the microphone on or off.
+document.addEventListener("keydown", e => {
+  if (page !== "practice" || !practice || !e.metaKey || e.shiftKey || e.altKey) return;
+  if (e.key === "Enter") {
+    e.preventDefault();
+    const btn = lastRound()?.feedback ? $("practiceNext") : $("practiceGrade");
+    if (!btn.disabled) btn.click();
+  } else if (e.key.toLowerCase() === "d") { e.preventDefault(); $("practiceMic").click(); }
+});
 
 /** Saves this run's scores and times to the history behind "Your progress". */
 async function recordRun() {
@@ -107,7 +150,17 @@ async function recordRun() {
 }
 
 // ---------------- your progress: chart of run averages, weak spots, every answer ----------------
-const MODE_NAME = { general: "General", coding: "Coding", behavioral: "Behavioral" };
+const MODE_NAME = { general: "General", coding: "Coding", behavioral: "Behavioral", system_design: "System design", hr: "HR round" };
+/** Days in a row with at least one graded answer, up to today (or yesterday, so the streak holds until tonight). */
+function streak(runs) {
+  const key = t => new Date(t).toDateString();
+  const days = new Set(runs.map(r => key(r.started)));
+  const d = new Date();
+  if (!days.has(key(d))) d.setDate(d.getDate() - 1);
+  let n = 0;
+  while (days.has(key(d))) { n++; d.setDate(d.getDate() - 1); }
+  return n;
+}
 const mean = a => a.reduce((s, x) => s + x, 0) / a.length;
 
 async function renderProgress() {
@@ -124,6 +177,7 @@ async function renderProgress() {
     [answers.length, `answer${answers.length > 1 ? "s" : ""} graded`],
     [`${mean(answers.map(x => x.score)).toFixed(1)}/10`, trend == null ? "average score" : `average · ${trend >= 0 ? "up" : "down"} ${Math.abs(trend).toFixed(1)} since your first runs`],
     [timed.length ? mmss(mean(timed.map(x => x.seconds))) : "–", "average answer time"],
+    [`${streak(runs)} 🔥`, streak(runs) === 1 ? "day streak · practise tomorrow to keep it" : "day streak"],
   ];
 
   // Weak spots: the interview type you score lowest in, and the questions to try again.
@@ -144,7 +198,7 @@ async function renderProgress() {
     </div>
     <details><summary class="muted">All graded answers (${answers.length})</summary>
       <table class="alltable"><thead><tr><th>Date</th><th>Type</th><th>Question</th><th>Score</th><th>Time</th></tr></thead><tbody>
-      ${answers.slice().reverse().map(x => `<tr><td>${new Date(x.started).toLocaleDateString()}</td><td>${MODE_NAME[x.mode]}</td><td>${esc(x.question)}</td><td class="n">${x.score}</td><td class="n">${x.seconds ? mmss(x.seconds) : "–"}</td></tr>`).join("")}
+      ${answers.slice().reverse().map(x => `<tr><td>${new Date(x.started).toLocaleDateString()}</td><td>${MODE_NAME[x.mode] ?? "General"}</td><td>${esc(x.question)}</td><td class="n">${x.score}</td><td class="n">${x.seconds ? mmss(x.seconds) : "–"}</td></tr>`).join("")}
       </tbody></table></details>`;
   if (lowest.length) $("retryLow").onclick = () => startPractice(lowest.map(x => x.question));
   wireChart(runs.slice(-30), avgs.slice(-30));
@@ -172,7 +226,7 @@ function wireChart(runs, avgs) {
   box.querySelectorAll(".hit").forEach(c => {
     c.addEventListener("mouseenter", () => {
       const i = +c.dataset.i, run = runs[i], sr = svg.getBoundingClientRect(), k = sr.width / 640;
-      tip.innerHTML = `<b>${avgs[i].toFixed(1)}/10</b> · ${run.scored.length} answer${run.scored.length > 1 ? "s" : ""} · ${MODE_NAME[run.mode]}<br><span class="muted">${new Date(run.started).toLocaleString()}</span>`;
+      tip.innerHTML = `<b>${avgs[i].toFixed(1)}/10</b> · ${run.scored.length} answer${run.scored.length > 1 ? "s" : ""} · ${MODE_NAME[run.mode] ?? "General"}<br><span class="muted">${new Date(run.started).toLocaleString()}</span>`;
       tip.style.left = `${c.cx.baseVal.value * k}px`; tip.style.top = `${c.cy.baseVal.value * k}px`; tip.hidden = false;
     });
     c.addEventListener("mouseleave", () => (tip.hidden = true));

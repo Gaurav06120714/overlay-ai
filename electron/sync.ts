@@ -30,7 +30,7 @@ export type PracticeRun = { id: string; started: number; mode: string; rounds: {
 /** What was already sent, per account: clientId → hash of what was sent. */
 export type SyncState = { account: string; sent: Record<string, string> };
 
-const PRACTICE_TITLE: Record<string, string> = { general: "Practice interview", coding: "Coding practice", behavioral: "Behavioral practice" };
+const PRACTICE_TITLE: Record<string, string> = { general: "Practice interview", coding: "Coding practice", behavioral: "Behavioral practice", system_design: "System design practice", hr: "HR round practice" };
 
 export function practiceItem(r: PracticeRun): SyncItem | null {
   if (!r.rounds?.length) return null;

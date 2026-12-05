@@ -61,11 +61,12 @@ $("startBtn").onclick = async () => {
   await ctx.resume();
   started = Date.now();
   show("live");
-  setInterval(tick, 1000); tick();
+  clock = setInterval(tick, 1000); tick();
   interviewerTurn();
 };
 
 // ---------------- the clock ----------------
+let clock = null; // stopped when the interview ends
 const mmss = ms => { const s = Math.max(0, Math.floor(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
 function tick() {
   const used = Date.now() - started, total = cfg.minutes * 60000;
@@ -226,6 +227,7 @@ const save = () => { if (turns.some(t => t.who === "candidate")) overlay.roomSav
 // ---------------- finishing and leaving ----------------
 function finish() {
   phase = "done"; setButtons();
+  clearInterval(clock);
   save();
   const answered = turns.filter(t => t.who === "candidate" && t.text).length;
   $("doneText").textContent = `${mmss(Date.now() - started)} · ${answered} answer${answered === 1 ? "" : "s"}. Your review is ready in Overlay.`;

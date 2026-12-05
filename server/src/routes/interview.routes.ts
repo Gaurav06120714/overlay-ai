@@ -20,7 +20,7 @@ export const Item = z.object({
   clientId: z.string().min(1).max(200),
   kind: z.enum(['practice', 'interview']),
   title: z.string().max(120),
-  mode: z.enum(['general', 'coding', 'behavioral']).nullish(),
+  mode: z.enum(['general', 'coding', 'behavioral', 'system_design', 'hr']).nullish(),
   startedAt: z.number().int().min(0).max(1e14), // ms since 1970
   durationSec: z.number().int().min(0).max(86400).nullish(),
   questions: z.number().int().min(0).max(500),

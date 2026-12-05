@@ -54,7 +54,7 @@
       <div class="grid">
         <div class="card">
           <h2>You</h2>
-          <label>Your name <input id="name" placeholder="e.g. Gaurav"></label>
+          <label>Your name <input id="name" placeholder="e.g. Alex"></label>
           <label>Role you're interviewing for <input id="role" placeholder="e.g. Software Engineer Intern"></label>
           <label>Company <input id="company" placeholder="e.g. Google"></label>
         </div>
@@ -119,13 +119,20 @@
           <select id="mode" aria-label="Kind of questions">
             <option value="general">General questions</option>
             <option value="coding">Coding / technical</option>
-            <option value="behavioral">Behavioral / HR</option>
+            <option value="behavioral">Behavioral (STAR stories)</option>
+            <option value="system_design">System design</option>
+            <option value="hr">HR round</option>
           </select>
           <button id="practiceStart" class="primary">Start practice</button>
           <label class="row" style="margin:0"><input type="checkbox" id="speakQuestions"> Read questions out loud</label>
           <span class="grow"></span>
           <span id="practiceScore" class="muted"></span>
         </div>
+        <details class="own" id="ownBox">
+          <summary>Practise your own questions</summary>
+          <textarea id="ownQuestions" rows="4" placeholder="One question per line, e.g. from a friend's interview or the company's past questions"></textarea>
+          <div class="actions"><button id="ownStart">Practise these</button><span id="ownState" class="muted"></span></div>
+        </details>
       </div>
       <div class="card" id="practiceRound" hidden>
         <div class="roundtop"><h3 id="practiceNum">Question</h3><span id="practiceTimer" class="timer" aria-live="off"></span></div>
@@ -133,12 +140,16 @@
         <textarea id="practiceAnswer" rows="5" placeholder="Type your answer, or press 🎙 and say it"></textarea>
         <div class="actions">
           <button id="practiceMic">🎙 answer out loud</button>
-          <button id="practiceGrade" class="primary">Get feedback</button>
+          <button id="practiceHint" title="What a strong answer covers, without the answer">💡 Hint</button>
+          <button id="practiceGrade" class="primary" title="⌘↩">Get feedback</button>
+          <button id="practiceRetry" title="Answer the same question again" hidden>↻ Try again</button>
           <button id="practiceNext">Next question</button>
           <button id="practiceEnd">End practice</button>
           <span id="practiceState" class="muted"></span>
         </div>
+        <div id="practiceHintBox" class="md hintbox" hidden></div>
         <div id="practiceFeedback" class="md"></div>
+        <p class="muted keys"><kbd>⌘</kbd><kbd>↩</kbd> feedback, then next question · <kbd>⌘</kbd><kbd>D</kbd> microphone on or off</p>
       </div>
       <div class="card" id="progressCard">
         <h2>Your progress</h2>

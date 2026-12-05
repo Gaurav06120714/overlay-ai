@@ -725,6 +725,9 @@ const installUpdate = () => wrap(async () => {
 // ================= start =================
 
 app.whenReady().then(() => {
+  // Electron's default menu has View → Reload (⌘R), which wipes an interview in progress, and the developer tools.
+  // The shipped app keeps only what people use: the app menu, Edit (copy and paste in the text boxes) and Window.
+  if (app.isPackaged) Menu.setApplicationMenu(Menu.buildFromTemplate([{ role: "appMenu" }, { role: "editMenu" }, { role: "windowMenu" }]));
   initTelemetry({ enabled: () => getSettings().shareUsage !== false, token: () => (getSettings().account ? getKey("library") : ""), version: appVersion() });
   { const s = getSettings(); track("app_open", { arch: process.arch, ...aiLabel(), stt: s.stt, mode: s.mode }); }
   noteVersion();

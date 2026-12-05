@@ -1,5 +1,20 @@
 # Changelog
 
+## 2.0.3 (2026-12-05)
+
+- **System design and HR rounds.** Practice has two new kinds of questions: system design (a URL
+  shortener, a chat app, scaling follow-ups) and the HR round (why this company, salary expectations,
+  notice period, gaps in your resume).
+- **Hints.** Stuck on a practice question? 💡 Hint shows what a strong answer covers and in what order,
+  without writing it for you.
+- **Try again.** After the feedback, answer the same question again and see the new score.
+- **Your own questions.** Paste questions, one per line, and practise those first.
+- **Keyboard.** ⌘↩ gets feedback, then the next question; ⌘D turns the microphone on or off.
+- **A day streak** in Your progress.
+- Start mock interview stays at the bottom of the window while you fill in the form, and it waits until
+  the AI is ready, instead of opening full screen and failing on the first question.
+- ⌘R no longer reloads the window (it could wipe an interview in progress).
+
 ## 2.0.2 (2026-12-04)
 
 - The update bar is simpler: after an update it says which version you're on, without a link to a release page.

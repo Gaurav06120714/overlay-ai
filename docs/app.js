@@ -124,11 +124,13 @@
     behavioral: "Ask a behavioral question (teamwork, conflict, failure, leadership, deadlines) they should answer with a STAR story.",
     technical: "Ask a technical concepts question for the role (CS fundamentals, systems, the tools on their resume).",
     coding: "Ask them to explain how they'd solve a coding problem (data structures and algorithms), out loud, without writing code.",
+    system_design: "Ask a system design question sized to their level (a URL shortener, a chat app, a rate limiter, a news feed), or a scaling follow-up on a system from their resume.",
+    hr: "Ask an HR-round question: why this company and role, strengths and weaknesses, salary expectations, notice period, relocation, or a gap or switch in their resume.",
   };
   let current = null;
   $("nextQ").onclick = async () => {
     const type = $("ivType").value;
-    $("nextQ").disabled = true; $("ivState").textContent = ""; $("feedback").innerHTML = ""; $("qBox").hidden = false; $("question").textContent = "Thinking of a question…"; $("answer").value = "";
+    $("nextQ").disabled = true; $("ivState").textContent = ""; $("feedback").innerHTML = ""; $("hintBox").hidden = true; $("qBox").hidden = false; $("question").textContent = "Thinking of a question…"; $("answer").value = "";
     try {
       const asked = D.interviews.slice(-12).map(x => `- ${x.q}`).join("\n") || "(none)";
       const q = (await ai(`${ctx()}\n\nQuestions already asked (don't repeat):\n${asked}\n\nAsk the next question.`, {
@@ -139,6 +141,18 @@
       if ($("speakQ").checked && "speechSynthesis" in window) speechSynthesis.speak(new SpeechSynthesisUtterance(q));
     } catch (e) { $("question").innerHTML = `<span class="err">${esc(e.message)}</span>`; }
     $("nextQ").disabled = false;
+  };
+  // Stuck: what a strong answer covers, without writing it for them.
+  $("hint").onclick = async () => {
+    if (!current) return;
+    $("hint").disabled = true; $("hintBox").hidden = false; $("hintBox").innerHTML = `<p class="muted">Thinking of a hint…</p>`;
+    try {
+      await ai(`${ctx()}\n\nQuestion: ${current.q}`, {
+        system: "You are an interview coach. The candidate is stuck. Give a hint, not the answer: 3 short bullet points on what a strong answer covers and in what order, which experience from their resume to use for a story question, or the key idea (no code) for a technical one. Only facts from the resume. Under 70 words.",
+        onText: t => ($("hintBox").innerHTML = md(t)),
+      });
+    } catch (e) { $("hintBox").innerHTML = `<span class="err">${esc(e.message)}</span>`; }
+    $("hint").disabled = false;
   };
   $("grade").onclick = async () => {
     if (!current) return;
@@ -158,8 +172,8 @@
   };
   // Signed in: graded answers also go to the account's Interviews page, one "run" per day and question type
   // (only what's new or changed is sent). Scores and questions only; answers stay in this browser.
-  const MODE = { general: "general", behavioral: "behavioral", technical: "general", coding: "coding" };
-  const TITLE = { general: "Web practice", behavioral: "Web practice · Behavioral", technical: "Web practice · Technical", coding: "Web practice · Coding approach" };
+  const MODE = { general: "general", behavioral: "behavioral", technical: "general", coding: "coding", system_design: "system_design", hr: "hr" };
+  const TITLE = { general: "Web practice", behavioral: "Web practice · Behavioral", technical: "Web practice · Technical", coding: "Web practice · Coding approach", system_design: "Web practice · System design", hr: "Web practice · HR round" };
   const day = t => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
   async function syncInterviews() {
     if (!signedIn()) return;
@@ -332,7 +346,7 @@
   // "Practise again" from the Interviews page: /app?q=<question>&type=<type>#interview opens straight on that question.
   const qs = new URLSearchParams(location.search);
   if (qs.get("q")) {
-    const type = ["general", "behavioral", "technical", "coding"].includes(qs.get("type")) ? qs.get("type") : "general";
+    const type = Object.keys(FOCUS).includes(qs.get("type")) ? qs.get("type") : "general";
     current = { q: qs.get("q").slice(0, 400), type, t0: Date.now() };
     $("ivType").value = type; $("qBox").hidden = false; $("question").textContent = current.q;
     tab("interview");

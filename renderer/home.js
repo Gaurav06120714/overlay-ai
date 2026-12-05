@@ -103,8 +103,8 @@ document.addEventListener("drop", e => e.preventDefault());
 async function renderChecks() {
   const [ol, perms] = await Promise.all([overlay.ollamaStatus(), overlay.permissions()]);
   const models = ol.running ? (await overlay.ollamaModels()).models : [];
-  const checks = [];
-  const add = (state, what, fix = "") => checks.push(`<div class="check"><span class="dot ${state}"></span><span class="what">${what}</span>${fix}</div>`);
+  const checks = [], states = [];
+  const add = (state, what, fix = "") => { states.push(state); checks.push(`<div class="check"><span class="dot ${state}"></span><span class="what">${what}</span>${fix}</div>`); };
   const fix = (pageName, label = "Fix") => `<a href="#" data-go="${pageName}">${label[0].toUpperCase() + label.slice(1)}</a>`;
 
   // Ollama not ready: the free, no-setup Overlay cloud is one click away.
@@ -119,6 +119,7 @@ async function renderChecks() {
     if (S.cloudPreset === "overlay") add(S.account ? "on" : "off", S.account ? `AI: ${p.name} (no key needed)` : `${p.name} needs you to sign in`, S.account ? "" : `<button id="signInCheck" class="primary">Sign in with Google</button>`);
     else add(info.keys[S.cloudPreset] && S.cloudModel ? "on" : "off", info.keys[S.cloudPreset] && S.cloudModel ? `AI: ${p.name} · <code>${esc(S.cloudModel)}</code>` : `${p.name} needs a key and a model`, fix("models"));
   } else add(info.keys.anthropic ? "on" : "off", info.keys.anthropic ? `AI: Claude · <code>${esc(S.claudeModel)}</code>` : "Claude needs an API key", fix("models"));
+  const aiOk = states[0] === "on"; // the interviewer can't ask anything without it
 
   const langName = S.language !== "en" ? ` · ${esc(info.languages[S.language] ?? S.language)}` : "";
   add(info.localStt.ok ? "on" : "off", info.localStt.ok ? `Listening: local whisper (free, on this Mac)${langName}` : info.localStt.multilingual ? "Other languages need the multilingual speech model" : "Listening to your answers isn't set up yet", info.localStt.ok ? "" : fix("listening", info.localStt.multilingual && info.localStt.binary ? "download" : "set up"));
@@ -129,8 +130,8 @@ async function renderChecks() {
   add(S.jobDescription.trim() ? "on" : "warn", S.jobDescription.trim() ? "Job description added" : "No job description yet (questions stay general without one)");
 
   $("checks").innerHTML = checks.join("");
-  $("startBtn").disabled = !info.localStt.ok;
-  $("startBtn").title = info.localStt.ok ? "" : "Set up listening first";
+  $("startBtn").disabled = !info.localStt.ok || !aiOk;
+  $("startBtn").title = !aiOk ? "Set up the AI first (see Ready? above)" : info.localStt.ok ? "" : "Set up listening first";
   $("startOllamaCheck")?.addEventListener("click", async e => { e.target.disabled = true; e.target.textContent = "Starting…"; await overlay.startOllama(); renderChecks(); });
   $$("#checks .useOverlayCloud").forEach(b => (b.onclick = async () => { await chooseAi("overlay"); renderChecks(); }));
   $("signInCheck")?.addEventListener("click", () => startSignIn($("startHint")));
@@ -604,9 +605,9 @@ overlay.on("interview-ended", async file => {
   if (!file) return go("interview");
   go("sessions");
   await renderSessions(file);
-  const md = await overlay.readSession(file);
+  const md = (await overlay.readSession(file)) || "";
   // The review (or, for older sessions, the recap) writes itself.
-  if (current === file && (currentReview ? !currentReview.review : !md.includes("\n## Recap\n") && /^### \d+\.|\*\*Them:\*\*/m.test(md))) $("recapBtn").click();
+  if (md && current === file && (currentReview ? !currentReview.review : !md.includes("\n## Recap\n") && /^### \d+\.|\*\*Them:\*\*/m.test(md))) $("recapBtn").click();
 });
 overlay.on("settings-changed", s => { S = s; });
 overlay.on("go", name => go(name)); // the menu bar's "Start mock interview"

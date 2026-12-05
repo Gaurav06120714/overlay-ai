@@ -126,14 +126,15 @@
   <section class="pane" id="pane-interview" role="tabpanel" hidden>
     <div class="card">
       <div class="row" style="margin-top:0">
-        <select class="t" id="ivType" style="max-width:260px;margin:0"><option value="general">General and resume</option><option value="behavioral">Behavioral (STAR)</option><option value="technical">Technical concepts</option><option value="coding">Coding approach</option></select>
+        <select class="t" id="ivType" style="max-width:260px;margin:0"><option value="general">General and resume</option><option value="behavioral">Behavioral (STAR)</option><option value="technical">Technical concepts</option><option value="coding">Coding approach</option><option value="system_design">System design</option><option value="hr">HR round</option></select>
         <button class="b p" id="nextQ">Ask me a question</button>
         <label class="muted" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="speakQ"> Read it out loud</label>
       </div>
       <div id="qBox" hidden>
         <p class="question" id="question"></p>
         <textarea class="t" id="answer" placeholder="Type your answer, or press Speak and answer out loud"></textarea>
-        <div class="row"><button class="b" id="speak">🎙 Speak</button><button class="b p" id="grade">Grade my answer</button><span class="muted" id="ivState"></span></div>
+        <div class="row"><button class="b" id="speak">🎙 Speak</button><button class="b" id="hint">💡 Hint</button><button class="b p" id="grade">Grade my answer</button><span class="muted" id="ivState"></span></div>
+        <div class="out md" id="hintBox" hidden></div>
       </div>
       <div class="out md" id="feedback"></div>
     </div>
@@ -175,6 +176,6 @@
 </main>
 
 <footer><div class="bar"><span>© 2026 Gaurav. All rights reserved.</span><span class="end"><a href="/">Home</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/faq">FAQ</a></span></div></footer>
-<script src="/app.js?v=3"></script>
+<script src="/app.js?v=4"></script>
 </body>
 </html>
